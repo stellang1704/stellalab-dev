@@ -2,7 +2,7 @@
   "name": "stellalab-dev",
   "private": true,
   "version": "0.1.0",
-  "description": "STELLALAB.DEV — Technical portfolio (Three.js + GSAP)",
+  "description": "STELLALAB.DEV — Interactive 3D, real-time graphics and computational imaging lab (Three.js + GSAP)",
   "type": "module",
   "repository": {
     "type": "git",

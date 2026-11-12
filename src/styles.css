@@ -78,7 +78,8 @@ input[type='range'] { width: 100%; accent-color: var(--accent); }
 .card h3 { margin: 8px 0 6px; font-size: 17px; }
 .card p { color: var(--muted); font-size: 13px; margin: 0; }
 .bar { height: 3px; background: var(--line); border-radius: 2px; margin-top: 14px; overflow: hidden; }
-.bar i { display: block; height: 100%; background: var(--accent); }
+.bar i { display: block; height: 100%; width: 36px; background: var(--accent); transition: width 0.3s ease; }
+.card:hover .bar i { width: 100%; }
 
 .about { max-width: 720px; }
 .about .panel { max-width: none; margin-bottom: 16px; }

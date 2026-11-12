@@ -1,7 +1,7 @@
 # STELLALAB.DEV
 
-**Interactive 3D · Real-time Graphics · Computational Imaging · Spatial Lighting**  
-An independent graphics and spatial computing lab.
+**Interactive 3D · Real-Time Graphics · Computational Imaging · Spatial Computing**  
+An independent graphics engineering and technical R&D lab by Stella ([@stellang1704](https://github.com/stellang1704)).
 
 Live site: [stellalab.dev](https://stellalab.dev)  
 Repository: [github.com/stellang1704/stellalab-dev](https://github.com/stellang1704/stellalab-dev)
@@ -10,26 +10,26 @@ Repository: [github.com/stellang1704/stellalab-dev](https://github.com/stellang1
 
 ## Overview
 
-STELLALAB.DEV demonstrates the transition from conventional 3D CGI production into real-time rendering architecture, computational imaging, and interactive spatial systems. The portfolio is structured around three core technical case studies:
+STELLALAB.DEV showcases the convergence of spatial design, real-time rendering architecture, computational imaging, and interactive graphics systems. Each project is engineered with mathematical rigor, custom shaders, and transparent numerical validation:
 
-| No. | Project | Academic Pillar | Focus | Allocation |
-| :--- | :--- | :--- | :--- | :--- |
-| **01** | **Hybrid Architectural Lighting** | Light / Spatial Environment | Precomputed indirect GI (`uv1`), dynamic direct sun, relative illuminance heatmap, and $1/d^2 \cdot \cos\theta$ linear-space validation | **60%** (Anchor) |
-| **02** | **Drone Spatial Scanning & 3D Reconstruction** | Computational Imaging / Spatial Data | `FloatType` optical depth pass, OpenGL coordinate back-projection ($-Z$ fwd, $+Y$ up), metric calibration plane RMSE & span verification | **25%** (Main) |
-| **03** | **Articulated Industrial Robotic Arm** | Robotics / Extended Reality | Pure JS homogeneous matrix chain ($T_0^n$) cross-checked against scene graph `matrixWorld`, dynamic clipping planes, component telemetry | **15%** (Supporting) |
+| No. | Project | Domain | Core Technical Highlights |
+| :--- | :--- | :--- | :--- |
+| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Rendering | Decoupled precomputed indirect GI (`uv1`), dynamic direct solar irradiance with `PCFSoftShadowMap`, relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
+| **02** | **Drone Spatial Scanning & 3D Reconstruction** | Computational Imaging & Spatial Data | Linear optical-axis depth acquisition via `FloatType` render target, direct OpenGL camera-space back-projection ($-Z$ fwd, $+Y$ up), metric calibration plane RMSE and lateral span ($\Delta X / \Delta Y$) verification |
+| **03** | **Articulated Industrial Robotic Arm** | Kinematics & Interactive Graphics | Chained $4 \times 4$ homogeneous transforms ($T_0^n$) in pure JavaScript cross-checked against scene graph `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 < 10^{-9}\text{ m}$), dynamic GPU clipping planes, Raycaster picking HUD |
 
 ---
 
 ## Technical Architecture
 
-- **Core Engine:** Three.js (WebGL 2.0) + GSAP for camera choreography and transition interpolation.
-- **Rendering & Color Pipeline:**
-  - Calculations evaluated in **Linear sRGB** (`ColorManagement.enabled = true`).
+- **Core Engine:** Three.js (WebGL 2.0) with GSAP for camera transitions and kinematic interpolation.
+- **Rendering & Radiometric Pipeline:**
+  - Calculations strictly evaluated in **Linear sRGB** (`ColorManagement.enabled = true`).
   - Output display: `outputColorSpace = SRGBColorSpace` with `ACESFilmicToneMapping`.
   - All radiometric and depth readbacks use `WebGLRenderTarget` with `FloatType` in linear space prior to tone mapping.
-- **Asset Pipeline:** Draco compressed geometries (`DRACOLoader` self-hosted under `/draco/` for standalone operation without CDN dependencies).
-- **Architecture:** Zero-framework Single Page Application (SPA) driven by native ES Modules, History API routing, and custom WebGL scene management.
-- **Deployment:** Fully configured for Vercel deployment with deep link rewrite support (`vercel.json`).
+- **Asset Pipeline:** Draco compressed meshes (`DRACOLoader` self-hosted under `/draco/` for standalone, zero-CDN operation).
+- **Architecture:** Zero-framework Single Page Application (SPA) built with native ES Modules, History API routing, and a unified WebGL scene lifecycle manager.
+- **Deployment:** Fully configured for high-performance SPA hosting on Vercel with deep link rewrites and immutable asset caching (`vercel.json`).
 
 ---
 
@@ -59,11 +59,11 @@ STELLALAB.DEV demonstrates the transition from conventional 3D CGI production in
     │   ├── roboticArmFK.js      # Forward kinematics chain & Euclidean error evaluation
     │   └── spatialImagingMath.js# Camera intrinsics, back-projection, calibration metrics
     └── routes/                  # 5 portfolio routes
-        ├── HomeRoute.js         # / (Executive summary & project index)
+        ├── HomeRoute.js         # / (Overview & project index)
         ├── LightspaceRoute.js   # /projects/lightspace (Project 01)
         ├── SpatialImagingRoute.js # /projects/spatial-imaging (Project 02)
         ├── RoboticArmRoute.js   # /projects/robotic-arm (Project 03)
-        ├── AboutRoute.js        # /about (Academic & CGI background)
+        ├── AboutRoute.js        # /about (Background & engineering focus)
         └── NotFoundRoute.js     # 404 fallback route
 ```
 
@@ -99,7 +99,7 @@ Open `http://localhost:5173` in your browser.
 
 ### Automated Math Verification
 
-To verify the mathematical accuracy of all three projects (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
+To verify the mathematical models across all three projects (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
 
 ```bash
 npm run verify:math

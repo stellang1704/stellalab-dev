@@ -30,9 +30,9 @@ export default {
             <li>Coursera — Linear Algebra, Calculus, Probability.</li>
             <li>Architectural lighting physics — inverse-square law, Lambert's cosine law, radiative transfer fundamentals.</li>
           </ul>
-          <h2>Research interest</h2>
-          <p>Research interest: <em>real-time spatial illumination and depth-guided environment reconstruction for
-          Extended Reality</em>. Projects 01 and 02 are preliminary engineering prototypes, not completed research.</p>
+          <h2>Engineering &amp; Research Focus</h2>
+          <p>Core focus: <em>real-time spatial illumination, radiometric simulation, and depth-guided environment reconstruction for
+          spatial computing and interactive 3D</em>. All case studies are engineered as independent technical prototypes with reproducible numerical verification.</p>
           <p class="muted mono">Contact · CV · GitHub: <a href="https://github.com/stellang1704" target="_blank" rel="noopener">stellang1704</a></p>
         </div>
       </section>`;

@@ -5,9 +5,9 @@ import { disposeObject } from '../core/SceneManager.js';
 let scene, camera, tl, onMove;
 
 const PROJECTS = [
-  { href: '/projects/lightspace', no: '01', alloc: 60, pillar: 'Light', title: 'Hybrid Architectural Lighting', text: 'Baked uv1 GI + runtime sun, relative illuminance heatmap, 1/d² · cos θ validation.' },
-  { href: '/projects/spatial-imaging', no: '02', alloc: 25, pillar: 'Imaging', title: 'Drone Spatial Scanning & Reconstruction', text: 'FloatType depth pass, OpenGL back-projection, calibration-plane RMSE and ΔX/ΔY.' },
-  { href: '/projects/robotic-arm', no: '03', alloc: 15, pillar: 'XR / Interaction', title: 'Articulated Robotic Arm', text: 'Homogeneous FK chain verified against matrixWorld, clipping inspection, picking HUD.' },
+  { href: '/projects/lightspace', no: '01', domain: 'Real-Time Lighting', title: 'Hybrid Architectural Lighting', text: 'Baked uv1 GI + runtime sun, relative illuminance heatmap, 1/d² · cos θ validation.' },
+  { href: '/projects/spatial-imaging', no: '02', domain: 'Computational Imaging', title: 'Drone Spatial Scanning & Reconstruction', text: 'FloatType depth pass, OpenGL back-projection, calibration-plane RMSE and ΔX/ΔY.' },
+  { href: '/projects/robotic-arm', no: '03', domain: 'Interactive Kinematics', title: 'Articulated Robotic Arm', text: 'Homogeneous FK chain verified against matrixWorld, clipping inspection, picking HUD.' },
 ];
 
 export default {
@@ -24,10 +24,10 @@ export default {
       <section class="pillars">
         ${PROJECTS.map((p) => `
           <a class="card" href="${p.href}" data-link>
-            <span class="alloc">${p.no} · ${p.pillar} · ${p.alloc}%</span>
+            <span class="alloc">${p.no} · ${p.domain}</span>
             <h3>${p.title}</h3>
             <p>${p.text}</p>
-            <div class="bar"><i style="width:${p.alloc}%"></i></div>
+            <div class="bar"><i></i></div>
           </a>`).join('')}
       </section>`;
 
