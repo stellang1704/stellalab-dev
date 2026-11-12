@@ -1,0 +1,27 @@
+{
+  "name": "stellalab-dev",
+  "private": true,
+  "version": "0.1.0",
+  "description": "STELLALAB.DEV — Technical portfolio (Three.js + GSAP)",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/stellang1704/stellalab-dev.git"
+  },
+  "author": "stellang1704",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "copy:draco": "node scripts/copy-draco.mjs",
+    "postinstall": "node scripts/copy-draco.mjs",
+    "verify:math": "node .agents/skills/verify-3d-math/scripts/verify-math.mjs"
+  },
+  "dependencies": {
+    "gsap": "^3.15.0",
+    "three": "^0.186.1"
+  },
+  "devDependencies": {
+    "vite": "^8.3.8"
+  }
+}

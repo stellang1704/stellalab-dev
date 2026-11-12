@@ -1,0 +1,85 @@
+import * as THREE from 'three';
+import { setWebGLInfo, setFps } from './telemetry.js';
+
+/**
+ * Single shared WebGLRenderer for the whole SPA (AGENTS.md §1).
+ * Linear sRGB working space → ACES Filmic → sRGB output.
+ * Routes provide { scene, camera, update(dt, t), resize(w, h) } via setView().
+ */
+export class SceneManager {
+  constructor(canvas) {
+    THREE.ColorManagement.enabled = true;
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.localClippingEnabled = true;
+    setWebGLInfo(this.renderer);
+
+    this._start = this._last = performance.now() / 1000;
+    this.view = null;
+    this._fpsAcc = 0;
+    this._fpsFrames = 0;
+
+    this._onResize = () => this.resize();
+    window.addEventListener('resize', this._onResize);
+    this.resize();
+    this.renderer.setAnimationLoop(() => this._tick());
+  }
+
+  setView(view) {
+    this.view = view;
+    this.resize();
+  }
+
+  clearView() {
+    this.view = null;
+    this.renderer.setRenderTarget(null);
+    this.renderer.clear();
+  }
+
+  resize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    const cam = this.view?.camera;
+    if (cam?.isPerspectiveCamera) {
+      cam.aspect = w / h;
+      cam.updateProjectionMatrix();
+    }
+    this.view?.resize?.(w, h);
+  }
+
+  _tick() {
+    const now = performance.now() / 1000;
+    const dt = Math.min(now - this._last, 0.1);
+    this._last = now;
+    const t = now - this._start;
+    this._fpsAcc += dt;
+    this._fpsFrames++;
+    if (this._fpsAcc >= 1) {
+      setFps(this._fpsFrames / this._fpsAcc, (this._fpsAcc / this._fpsFrames) * 1000);
+      this._fpsAcc = 0;
+      this._fpsFrames = 0;
+    }
+    if (!this.view) return;
+    this.view.update?.(dt, t);
+    this.renderer.setRenderTarget(null);
+    this.renderer.render(this.view.scene, this.view.camera);
+  }
+}
+
+/** Dispose every geometry/material/texture under an Object3D. */
+export function disposeObject(root) {
+  root.traverse((o) => {
+    o.geometry?.dispose?.();
+    const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of mats) {
+      for (const v of Object.values(m)) if (v?.isTexture) v.dispose();
+      m.dispose();
+    }
+  });
+}

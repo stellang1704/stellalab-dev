@@ -1,0 +1,25 @@
+# dependencies & build
+node_modules/
+dist/
+.vercel/
+*.local
+
+# env
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# logs
+*.log
+npm-debug.log*
+
+# raw 3D sources (never commit; export compressed .glb instead)
+*.blend
+*.blend1
+bake_sources/
