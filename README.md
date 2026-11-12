@@ -121,4 +121,4 @@ npm run preview
 
 ## License & Credits
 
-Designed and engineered by **Stella Ng** ([@stellang1704](https://github.com/stellang1704)).
+Designed and engineered by **Stella Nguyen** ([@stellang1704](https://github.com/stellang1704)).
