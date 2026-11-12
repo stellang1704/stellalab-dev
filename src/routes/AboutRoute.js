@@ -38,10 +38,10 @@ export default {
       </section>`;
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x07080c);
+    scene.background = new THREE.Color(0x141416);
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 50);
     camera.position.set(0, 0, 10);
-    const grid = new THREE.GridHelper(40, 40, 0x332a1c, 0x14161d);
+    const grid = new THREE.GridHelper(40, 40, 0x826df6, 0x22222a);
     grid.rotation.x = Math.PI / 2.4;
     grid.position.set(4, -3, -6);
     scene.add(grid);

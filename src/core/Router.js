@@ -2,18 +2,19 @@ import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
 
 /**
- * History-API SPA router for the 5 fixed routes. Each route module exports
+ * History-API SPA router supporting exact and parameterized routes (e.g. `/cgi/:slug`).
+ * Route modules export:
  *   { id, title, mount(ctx) → Promise<void> | void, unmount() }
- * ctx = { root: HTMLElement, sm: SceneManager, navigate }
- * Deep links / reloads work in dev (Vite appType 'spa') and on Vercel (vercel.json rewrite).
+ * ctx = { root: HTMLElement, sm: SceneManager, navigate, params: Object }
  */
 export class Router {
   constructor({ routes, root, sm, notFound }) {
-    this.routes = routes; // { '/path': () => import('...') }
+    this.routes = routes; // { '/path': () => import('...'), '/cgi/:slug': () => import('...') }
     this.root = root;
     this.sm = sm;
     this.notFound = notFound;
     this.current = null;
+    this.currentParams = {};
     this.busy = Promise.resolve();
 
     document.addEventListener('click', (e) => {
@@ -48,25 +49,76 @@ export class Router {
     return this.busy;
   }
 
+  _matchRoute(path) {
+    // 1. Direct exact match
+    if (this.routes[path]) {
+      return { loader: this.routes[path], params: {} };
+    }
+
+    // 2. Pattern match (e.g. '/cgi/:slug')
+    const pathSegments = path.split('/').filter(Boolean);
+
+    for (const [pattern, loader] of Object.entries(this.routes)) {
+      if (!pattern.includes(':')) continue;
+      const patternSegments = pattern.split('/').filter(Boolean);
+      if (patternSegments.length !== pathSegments.length) continue;
+
+      const params = {};
+      let matches = true;
+
+      for (let i = 0; i < patternSegments.length; i++) {
+        if (patternSegments[i].startsWith(':')) {
+          const paramName = patternSegments[i].slice(1);
+          params[paramName] = decodeURIComponent(pathSegments[i]);
+        } else if (patternSegments[i] !== pathSegments[i]) {
+          matches = false;
+          break;
+        }
+      }
+
+      if (matches) {
+        return { loader, params };
+      }
+    }
+
+    // Fallback to notFound
+    return { loader: this.notFound, params: {} };
+  }
+
   async _swap(path) {
-    const loader = this.routes[path] ?? this.notFound;
+    const { loader, params } = this._matchRoute(path);
     const mod = (await loader()).default;
 
     if (this.current) {
-      await gsap.to(this.root, { autoAlpha: 0, y: 12, duration: 0.3, ease: 'power2.in' });
+      await gsap.to(this.root, { autoAlpha: 0, y: 12, duration: 0.25, ease: 'power2.in' });
       this.current.unmount?.();
       this.sm.clearView();
     }
+
     this.root.innerHTML = '';
-    document.title = `${mod.title} · STELLALAB.DEV`;
+    const pageTitle = typeof mod.title === 'function' ? mod.title(params) : mod.title;
+    document.title = `${pageTitle} · STELLALAB.DEV`;
+
+    // Active state highlighting for navigation links
     document.querySelectorAll('a[data-link]').forEach((a) => {
-      a.classList.toggle('active', Router.normalize(new URL(a.href).pathname) === path);
+      const linkPath = Router.normalize(new URL(a.href).pathname);
+      const isActive = linkPath === path || (linkPath !== '/' && path.startsWith(linkPath));
+      a.classList.toggle('active', isActive);
     });
+
     document.body.dataset.route = mod.id;
     setCurrentRoute(mod.id);
     this.current = mod;
-    await mod.mount({ root: this.root, sm: this.sm, navigate: (p) => this.navigate(p) });
+    this.currentParams = params;
+
+    await mod.mount({
+      root: this.root,
+      sm: this.sm,
+      navigate: (p) => this.navigate(p),
+      params,
+    });
+
     window.scrollTo(0, 0);
-    await gsap.fromTo(this.root, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power2.out' });
+    await gsap.fromTo(this.root, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.38, ease: 'power2.out' });
   }
 }

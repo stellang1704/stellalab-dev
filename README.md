@@ -17,6 +17,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 | **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Rendering | Decoupled precomputed indirect GI (`uv1`), dynamic direct solar irradiance with `PCFSoftShadowMap`, relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
 | **02** | **Drone Spatial Scanning & 3D Reconstruction** | Computational Imaging & Spatial Data | Linear optical-axis depth acquisition via `FloatType` render target, direct OpenGL camera-space back-projection ($-Z$ fwd, $+Y$ up), metric calibration plane RMSE and lateral span ($\Delta X / \Delta Y$) verification |
 | **03** | **Articulated Industrial Robotic Arm** | Kinematics & Interactive Graphics | Chained $4 \times 4$ homogeneous transforms ($T_0^n$) in pure JavaScript cross-checked against scene graph `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 < 10^{-9}\text{ m}$), dynamic GPU clipping planes, Raycaster picking HUD |
+| **04** | **CGI & LookDev R&D** | Commercial 3D & LookDev | Speculative hard-surface mech lookdev, spectral interior archviz, micro-horology product CGI, spatial FOOH tracking, and multi-pass ACEScg compositing |
 
 ---
 
@@ -53,16 +54,20 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle & animation loop
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
     │   └── ui.js                # Reusable case-study layout components
+    ├── data/                    # Structured portfolio catalogs
+    │   └── cgiProjects.js       # CGI case studies (Game, Archviz, Commercial, FOOH)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
     │   ├── lightspaceMath.js    # Irradiance models, power-law fitting, trend curves
     │   ├── mat4.js              # 4x4 column-major matrix transforms (Float64Array)
     │   ├── roboticArmFK.js      # Forward kinematics chain & Euclidean error evaluation
     │   └── spatialImagingMath.js# Camera intrinsics, back-projection, calibration metrics
-    └── routes/                  # 5 portfolio routes
+    └── routes/                  # Flat SPA routes
         ├── HomeRoute.js         # / (Overview & project index)
-        ├── LightspaceRoute.js   # /projects/lightspace (Project 01)
-        ├── SpatialImagingRoute.js # /projects/spatial-imaging (Project 02)
-        ├── RoboticArmRoute.js   # /projects/robotic-arm (Project 03)
+        ├── LightspaceRoute.js   # /lightspace (01 · Real-Time Lighting)
+        ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
+        ├── RoboticArmRoute.js   # /robotic-arm (03 · Robotic Kinematics)
+        ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Gallery)
+        ├── CgiDetailRoute.js    # /cgi/:slug (04 · Case Study Deep-Dive)
         ├── AboutRoute.js        # /about (Background & engineering focus)
         └── NotFoundRoute.js     # 404 fallback route
 ```
