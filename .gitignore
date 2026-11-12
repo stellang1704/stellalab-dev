@@ -23,3 +23,10 @@ npm-debug.log*
 *.blend
 *.blend1
 bake_sources/
+
+# Internal agent configurations & private planning documents
+.agents/
+AGENTS.md
+*Master Project Plan*.md
+implementation_plan.md
+walkthrough.md
