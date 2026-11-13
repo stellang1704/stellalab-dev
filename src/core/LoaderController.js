@@ -119,6 +119,9 @@ export class LoaderController {
     if (this.overlayEl && typeof this.overlayEl.setAttribute === 'function') {
       this.overlayEl.setAttribute('aria-busy', 'true');
     }
+    if (this.overlayEl?.classList?.remove) {
+      this.overlayEl.classList.remove('is-hidden');
+    }
     if (this.renderer && typeof this.renderer.start === 'function') {
       this.renderer.start();
     }
@@ -151,6 +154,9 @@ export class LoaderController {
     if (this.overlayEl) {
       if (typeof this.overlayEl.setAttribute === 'function') {
         this.overlayEl.setAttribute('aria-busy', 'false');
+      }
+      if (this.overlayEl?.classList?.add) {
+        this.overlayEl.classList.add('is-hidden');
       }
       this.overlayEl.style.pointerEvents = 'none';
 

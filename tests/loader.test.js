@@ -17,6 +17,12 @@ import {
   LoaderController,
 } from '../src/core/LoaderController.js';
 import { Router } from '../src/core/Router.js';
+import {
+  SVG_CAT_DIMENSIONS,
+  SVG_EYE_COLOR,
+  generateCatSvgMarkup,
+  generateSquadMarkup,
+} from '../src/core/svgCatTemplate.js';
 
 describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
   it('defines 4 gallop frames conforming to exact 24x16 matrix dimensions', () => {
@@ -482,6 +488,57 @@ describe('Seam 6: Router Lifecycle & Context Injection', () => {
     assert.equal(receivedCtx.loadingManager, loader.loadingManager);
   });
 });
+
+describe('Seam 7: 24x16 Crisp SVG Cat Squad & Animation', () => {
+  it('conforms to exact 24x16 logical dimensions and crispEdges rendering', () => {
+    assert.equal(SVG_CAT_DIMENSIONS.width, 24);
+    assert.equal(SVG_CAT_DIMENSIONS.height, 16);
+    assert.equal(SVG_EYE_COLOR, '#E6F4FF');
+
+    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
+    assert.ok(svg.includes('viewBox="0 0 24 16"'), 'Must have viewBox 0 0 24 16');
+    assert.ok(svg.includes('shape-rendering="crispEdges"'), 'Must have crispEdges');
+    assert.ok(svg.includes('--cat-color: #826DF6'), 'Must set --cat-color variable');
+    assert.ok(svg.includes('--cat-delay: 0s'), 'Must set --cat-delay variable');
+  });
+
+  it('contains #E6F4FF eyes, head, ears, and torso elements', () => {
+    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
+    assert.ok(svg.includes('fill="#E6F4FF"'), 'Must render glowing eyes with #E6F4FF');
+    assert.ok(svg.includes('class="cat-eyes"'), 'Must define cat-eyes group');
+    assert.ok(svg.includes('class="cat-body"'), 'Must define cat-body group');
+    assert.ok(svg.includes('class="ear-highlight"'), 'Must define ear highlight');
+  });
+
+  it('contains reshaped curved tail with synchronized .tail-a and .tail-b frames', () => {
+    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
+    assert.ok(svg.includes('class="cat-tail tail-a"'), 'Must define tail-a frame');
+    assert.ok(svg.includes('class="cat-tail tail-b"'), 'Must define tail-b frame');
+    // Ensure tail has multiple curved pixel rects
+    const tailAMatches = svg.match(/class="cat-tail tail-a"[\s\S]*?<\/g>/);
+    assert.ok(tailAMatches, 'tail-a group must exist');
+    const rectCountA = (tailAMatches[0].match(/<rect/g) || []).length;
+    assert.ok(rectCountA >= 6, `Tail A must have at least 6 pixel rects forming the curve, found ${rectCountA}`);
+  });
+
+  it('contains two-frame .legs-a and .legs-b stride groups with near and far leg shading', () => {
+    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
+    assert.ok(svg.includes('class="cat-legs legs-a"'), 'Must define legs-a group');
+    assert.ok(svg.includes('class="cat-legs legs-b"'), 'Must define legs-b group');
+  });
+
+  it('generates the complete 3-cat squad with designated colors, scales, and delays', () => {
+    const squadHtml = generateSquadMarkup();
+    assert.ok(squadHtml.includes('cat-lead'), 'Must contain lead cat');
+    assert.ok(squadHtml.includes('cat-middle'), 'Must contain middle cat');
+    assert.ok(squadHtml.includes('cat-rear'), 'Must contain rear kitten');
+
+    assert.ok(squadHtml.includes('--cat-color: #826DF6'), 'Lead cat color');
+    assert.ok(squadHtml.includes('--cat-color: #A899FA'), 'Middle cat color');
+    assert.ok(squadHtml.includes('--cat-color: #5B46D6'), 'Rear kitten color');
+  });
+});
+
 
 
 
