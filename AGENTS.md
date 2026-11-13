@@ -35,3 +35,15 @@ Canonical 5-role triage vocabulary. See `docs/agents/triage-labels.md`.
 
 Single-context layout (`GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`.
 
+## Spec Creation & Approval Gate
+
+- **Never auto-create specs:** Do not create or publish a specification (whether as a file in `docs/specs/` or as a GitHub issue) without explicit user confirmation.
+- **Proposal first, regardless of complexity:** After any brainstorming, `/grill-me`, or similar discovery/planning session — for both trivial and complex tasks — present a concise **spec proposal** first (scope, goals, key decisions, acceptance criteria, and intended target location/format).
+- **Wait for confirmation:** Only write or publish the actual spec after the user explicitly confirms the proposal.
+
+## Ticket Execution Gate
+
+- **Never auto-execute tickets:** When asked to create tickets (e.g., via `/to-tickets` or manually), stop immediately once the tickets have been created/published.
+- **Wait for explicit instruction:** Do not start implementing, editing code, or running `/implement` / `/implement-spec` on any ticket until the user explicitly instructs you to execute it.
+
+

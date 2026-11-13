@@ -4,88 +4,107 @@
  */
 
 export const SPRITE_DIMENSIONS = {
-  width: 20,
-  height: 12,
+  width: 24,
+  height: 16,
 };
 
 /**
- * 4-frame gallop cycle for right-facing pixel cat (20 cols × 12 rows).
+ * 4-frame trot cycle for right-facing pixel cat (24 cols × 16 rows).
+ * Rounded 3/4 head, two crisp white eyes, pointed ears with bright inner highlights,
+ * S-curve tail with depth, and far-side legs rendered in deep-shadow shading (S).
  * Tokens:
  *  '.' : Transparent
  *  'B' : Primary coat (Body)
- *  'H' : Highlight (Ears, dorsal ridge, muzzle)
- *  'S' : Shadow (Belly, underlegs, depth)
- *  'E' : Eye
+ *  'H' : Highlight (Ears, dorsal ridge, muzzle, near paw)
+ *  'S' : Shadow (Belly, far-side legs, under-tail depth)
+ *  'E' : Eye (Crisp white eyes in 3/4 perspective)
  *  'N' : Collar tag / neck accent
  */
 export const CAT_FRAMES = [
-  // Frame 0: Full Extension / Reach Forward
+  // Frame 0: Stride 1 — Diagonal extension (Near Fore forward, Far Hind forward)
   [
-    '....................',
-    '...............H.H..',
-    '..............BH.BH.',
-    '..HH..........BBBBB.',
-    '.HBBHHHHHHHHHHBBEBB.',
-    '..BBBBBBBBBBBBBBNNB.',
-    '....SBBBBBBBBBBBSS..',
-    '...SS.SSSS.SS.BB....',
-    '..SS...SS...BB.BB...',
-    '.SS..........BB.BB..',
-    '..............SS.SS.',
-    '....................',
+    '........................',
+    '.................H...H..',
+    '..HH............BH..BH..',
+    '.HBBH..........BBH.BBH..',
+    '..SBBH........BBBBBBBBB.',
+    '...SBB.......BBBEBBEBH..',
+    '....SB.......BBBBHHHHH..',
+    '....SBBBBBBBBBBNNBBBB...',
+    '.....BBBBBBBBBBBBBBBB...',
+    '....SBBBBBBBBBBBBBBS....',
+    '....BB..SS....SS..BB....',
+    '...BB...SS....SS...BB...',
+    '..BB....SS....SS....BB..',
+    '.BB.....SS....SS.....BB.',
+    'BB......SS....SS......BB',
+    'BB............SS......BB',
   ],
 
-  // Frame 1: Ground Contact / Compression
+  // Frame 1: Contact & Compression 1 — Ground impact & passing phase
   [
-    '....................',
-    '....................',
-    '...............H.H..',
-    '..............BH.BH.',
-    '.HH...........BBBBB.',
-    '..HBBHHHHHHHHHBBEBB.',
-    '...BBBBBBBBBBBBNNB..',
-    '....SBBBBBBBBBBSS...',
-    '...SS.SSSS.SS.BB....',
-    '..SS...SS...BBBB....',
-    '.............SS.SS..',
-    '....................',
+    '........................',
+    '........................',
+    '.................H...H..',
+    '..HH............BH..BH..',
+    '.HBBH..........BBH.BBH..',
+    '..SBBH........BBBEBBEBH.',
+    '...SBB.......BBBBHHHHH..',
+    '....SBBBBBBBBBBNNBBBB...',
+    '.....BBBBBBBBBBBBBBBB...',
+    '....SBBBBBBBBBBBBBBS....',
+    '.....BB..SS...SS..BB....',
+    '.....BB..SS...SS..BB....',
+    '.....BB..SS...SS..BB....',
+    '....BB...SS...SS...BB...',
+    '...BB....SS...SS...BB...',
+    '...BB....SS...SS...BB...',
   ],
 
-  // Frame 2: Gathered / In-Air Flight Leap
+  // Frame 2: Stride 2 — Opposite diagonal extension (Far Fore forward, Near Hind forward)
   [
-    '....................',
-    '..............H.H...',
-    '.............BH.BH..',
-    '..HH.........BBBBB..',
-    '.HBBHHHHHHHHHBBEBB..',
-    '..BBBBBBBBBBBBNNB...',
-    '...SBBBBBBBBBBSS....',
-    '....SSSS..SSSS......',
-    '.....SS....SS.......',
-    '....SS....SS........',
-    '....................',
-    '....................',
+    '........................',
+    '.HH..............H...H..',
+    'HBBH............BH..BH..',
+    '.SBBH..........BBH.BBH..',
+    '..SBB.........BBBBBBBBB.',
+    '...SB........BBBEBBEBH..',
+    '....SB.......BBBBHHHHH..',
+    '....SBBBBBBBBBBNNBBBB...',
+    '.....BBBBBBBBBBBBBBBB...',
+    '....SBBBBBBBBBBBBBBS....',
+    '....SS..BB....BB..SS....',
+    '...SS...BB....BB...SS...',
+    '..SS....BB....BB....SS..',
+    '.SS.....BB....BB.....SS.',
+    'SS......BB....BB......SS',
+    'SS......BB............SS',
   ],
 
-  // Frame 3: Rear Push-Off / Propulsion Drive
+  // Frame 3: Contact & Compression 2 — Ground impact & passing phase
   [
-    '....................',
-    '...............H.H..',
-    '..............BH.BH.',
-    '..HH..........BBBBB.',
-    '.HBBHHHHHHHHHHBBEBB.',
-    '..BBBBBBBBBBBBBBNNB.',
-    '....SBBBBBBBBBBBSS..',
-    '...SS.SSSS....BB....',
-    '..SS...SS......BB...',
-    '.SS.............SS..',
-    'SS..................',
-    '....................',
+    '........................',
+    '........................',
+    '.................H...H..',
+    '...HH...........BH..BH..',
+    '..HBBH.........BBH.BBH..',
+    '...SBBH.......BBBEBBEBH.',
+    '....SBB......BBBBHHHHH..',
+    '....SBBBBBBBBBBNNBBBB...',
+    '.....BBBBBBBBBBBBBBBB...',
+    '....SBBBBBBBBBBBBBBS....',
+    '.....SS..BB...BB..SS....',
+    '.....SS..BB...BB..SS....',
+    '.....SS..BB...BB..SS....',
+    '....SS...BB...BB...SS...',
+    '...SS....BB...BB...SS...',
+    '...SS....BB...BB...SS...',
   ],
 ];
 
 /**
  * Squad member palettes, scales, and phase offsets according to spec.
+ * All squad cats feature crisp white eyes (#FFFFFF) and deep-shadow far-leg shading.
  */
 export const CAT_PALETTES = {
   // Lead Cat (Right, 4x scale, Electric Violet)
@@ -97,7 +116,7 @@ export const CAT_PALETTES = {
       B: '#826DF6',
       H: '#C4B5FD',
       S: '#4E3ABA',
-      E: '#F4F4F6',
+      E: '#FFFFFF',
       N: '#6FD3FF',
     },
   },
@@ -111,7 +130,7 @@ export const CAT_PALETTES = {
       B: '#A899FA',
       H: '#DDD6FE',
       S: '#6D58E0',
-      E: '#141416',
+      E: '#FFFFFF',
       N: '#826DF6',
     },
   },
@@ -125,7 +144,7 @@ export const CAT_PALETTES = {
       B: '#5B46D6',
       H: '#826DF6',
       S: '#38289C',
-      E: '#6FD3FF',
+      E: '#FFFFFF',
       N: '#A899FA',
     },
   },

@@ -17,9 +17,9 @@ import {
 } from '../src/core/LoaderController.js';
 
 describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
-  it('defines 4 gallop frames conforming to exact 20x12 matrix dimensions', () => {
-    assert.equal(SPRITE_DIMENSIONS.width, 20);
-    assert.equal(SPRITE_DIMENSIONS.height, 12);
+  it('defines 4 gallop frames conforming to exact 24x16 matrix dimensions', () => {
+    assert.equal(SPRITE_DIMENSIONS.width, 24);
+    assert.equal(SPRITE_DIMENSIONS.height, 16);
     assert.equal(CAT_FRAMES.length, 4);
 
     const validation = validateSpriteFrames(CAT_FRAMES);
@@ -41,7 +41,28 @@ describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
     });
   });
 
-  it('defines all three squad cat palettes with complete token mappings and designated scales/phases', () => {
+  it('contains far-side leg shadow tokens (S), ear highlights (H), and at least two eye pixels (E) in every frame', () => {
+    CAT_FRAMES.forEach((frame, frameIdx) => {
+      const tokens = new Set(frame.join(''));
+      assert.ok(tokens.has('S'), `Frame ${frameIdx} missing shadow tokens (S)`);
+      assert.ok(tokens.has('H'), `Frame ${frameIdx} missing highlight tokens (H)`);
+      assert.ok(tokens.has('E'), `Frame ${frameIdx} missing eye tokens (E)`);
+      assert.ok(tokens.has('N'), `Frame ${frameIdx} missing collar tokens (N)`);
+
+      let eyeCount = 0;
+      frame.forEach((row) => {
+        for (const char of row) {
+          if (char === 'E') eyeCount++;
+        }
+      });
+      assert.ok(
+        eyeCount >= 2,
+        `Frame ${frameIdx} must render at least two crisp white eye pixels in 3/4 perspective, found ${eyeCount}`
+      );
+    });
+  });
+
+  it('defines all three squad cat palettes with complete token mappings, crisp white eyes, and designated scales/phases', () => {
     const squad = ['lead', 'middle', 'rear'];
     for (const key of squad) {
       const paletteConfig = CAT_PALETTES[key];
@@ -51,6 +72,13 @@ describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
 
       const paletteValidation = validatePalette(paletteConfig.colors);
       assert.equal(paletteValidation.valid, true, `Palette for ${key} invalid: ${paletteValidation.error}`);
+
+      // All squad cats must have crisp white eyes matching the reference sheet
+      const eyeHex = paletteConfig.colors.E.toUpperCase();
+      assert.ok(
+        eyeHex === '#FFFFFF' || eyeHex === '#F4F4F6',
+        `Squad member "${key}" must have crisp white eye color, got ${paletteConfig.colors.E}`
+      );
     }
 
     // Spec requirements
@@ -65,6 +93,31 @@ describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
     assert.equal(CAT_PALETTES.rear.colors.B.toLowerCase(), '#5b46d6');
     assert.equal(CAT_PALETTES.rear.scale, 3);
     assert.equal(CAT_PALETTES.rear.phase, 2.6);
+  });
+
+  it('calculates horizontally centered squad bounds on both desktop and mobile viewports', () => {
+    const viewports = [360, 480, 768, 1024, 1440];
+
+    viewports.forEach((w) => {
+      const isMobile = w < 460;
+      const offsetMid = isMobile ? 40 : 56;
+      const offsetLead = isMobile ? 46 : 64;
+      const leadWidth = SPRITE_DIMENSIONS.width * CAT_PALETTES.lead.scale;
+      const totalSquadWidth = offsetMid + offsetLead + leadWidth;
+
+      const cx = Math.floor(w * 0.5);
+      const startX = Math.floor(cx - totalSquadWidth * 0.5);
+      const squadLeft = startX;
+      const squadRight = startX + totalSquadWidth;
+      const squadCenter = (squadLeft + squadRight) / 2;
+
+      // Squad center must equal viewport center
+      assert.equal(
+        Math.floor(squadCenter),
+        cx,
+        `Squad not centered on viewport width ${w}: center is ${squadCenter}, expected ${cx}`
+      );
+    });
   });
 });
 

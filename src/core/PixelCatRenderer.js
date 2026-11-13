@@ -84,6 +84,7 @@ export class PixelCatRenderer {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    this.particles = [];
   }
 
   destroy() {
@@ -109,20 +110,35 @@ export class PixelCatRenderer {
     }
   }
 
-  spawnDust(x, y, scale) {
+  spawnDust(x, y, scale, type = 'paw') {
     if (this.particles.length >= this.maxParticles) return;
-    const count = Math.floor(Math.random() * 2) + 1;
+    const deepViolets = ['#38289C', '#4E3ABA', '#5B46D6', '#826DF6'];
+    const count = type === 'tail' ? 1 : Math.floor(Math.random() * 2) + 1;
     for (let i = 0; i < count; i++) {
-      this.particles.push({
-        x: x + (Math.random() * 4 - 2) * scale,
-        y: y - (Math.random() * 2) * scale,
-        vx: -(this.groundScrollSpeed * 0.8 + Math.random() * 40),
-        vy: -(Math.random() * 25 + 10),
-        size: Math.max(2, Math.floor(scale * 0.6)),
-        alpha: 0.85,
-        decay: 1.8 + Math.random() * 0.8,
-        color: Math.random() > 0.5 ? '#826DF6' : '#A899FA',
-      });
+      const color = deepViolets[Math.floor(Math.random() * deepViolets.length)];
+      if (type === 'tail') {
+        this.particles.push({
+          x: x + (Math.random() * 2 - 1) * scale,
+          y: y + (Math.random() * 2 - 1) * scale,
+          vx: -(this.groundScrollSpeed * 0.6 + Math.random() * 25),
+          vy: -(Math.random() * 15 - 5),
+          size: Math.max(1, Math.floor(scale * 0.5)),
+          alpha: 0.75,
+          decay: 2.2 + Math.random() * 0.8,
+          color,
+        });
+      } else {
+        this.particles.push({
+          x: x + (Math.random() * 4 - 2) * scale,
+          y: y - (Math.random() * 2) * scale,
+          vx: -(this.groundScrollSpeed * 0.8 + Math.random() * 40),
+          vy: -(Math.random() * 25 + 10),
+          size: Math.max(2, Math.floor(scale * 0.65)),
+          alpha: 0.85,
+          decay: 1.8 + Math.random() * 0.8,
+          color,
+        });
+      }
     }
   }
 
@@ -172,16 +188,16 @@ export class PixelCatRenderer {
     // Ground baseline position
     const groundY = Math.floor(height * 0.72);
 
-    // 1. Draw scrolling dashed ground track
-    ctx.strokeStyle = 'rgba(130, 109, 246, 0.28)';
+    // 1. Draw clean lavender ground baseline
+    ctx.strokeStyle = 'rgba(196, 181, 253, 0.4)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, groundY + 0.5);
     ctx.lineTo(width, groundY + 0.5);
     ctx.stroke();
 
-    // Subtle dashed tick marks moving under the cats
-    ctx.fillStyle = 'rgba(130, 109, 246, 0.45)';
+    // Subtle dashed lavender tick marks moving under the cats
+    ctx.fillStyle = 'rgba(196, 181, 253, 0.55)';
     const dashSpacing = 24;
     const dashWidth = 8;
     const dashHeight = 2;
@@ -202,56 +218,66 @@ export class PixelCatRenderer {
       ctx.restore();
     }
 
-    // 3. Staggered Squad Formation
-    // Center point for squad
+    // 3. Staggered Squad Formation — Horizontally Centered
     const cx = Math.floor(width * 0.5);
-
-    // Dynamic horizontal spacing based on viewport width
     const isMobile = width < 460;
-    const spacingLead = isMobile ? 48 : 72;
-    const spacingRear = isMobile ? 54 : 82;
+
+    // Exact squad bounds:
+    // Rear kitten width = 24 * 3 = 72px
+    // Middle cat width = 24 * 4 = 96px
+    // Lead cat width = 24 * 4 = 96px
+    const offsetMid = isMobile ? 40 : 56;
+    const offsetLead = isMobile ? 46 : 64;
+    const totalSquadWidth = offsetMid + offsetLead + 24 * CAT_PALETTES.lead.scale;
+    const startX = Math.floor(cx - totalSquadWidth * 0.5);
 
     const cats = [
       {
         paletteKey: 'rear',
-        x: cx - spacingRear,
+        x: startX,
         scale: CAT_PALETTES.rear.scale,
         phase: CAT_PALETTES.rear.phase,
       },
       {
         paletteKey: 'middle',
-        x: cx - 4,
+        x: startX + offsetMid,
         scale: CAT_PALETTES.middle.scale,
         phase: CAT_PALETTES.middle.phase,
       },
       {
         paletteKey: 'lead',
-        x: cx + spacingLead,
+        x: startX + offsetMid + offsetLead,
         scale: CAT_PALETTES.lead.scale,
         phase: CAT_PALETTES.lead.phase,
       },
     ];
 
-    // Render each squad member
+    // Render each squad member from background to foreground
     for (const cat of cats) {
       const paletteConfig = CAT_PALETTES[cat.paletteKey];
       // 11 FPS stepped frame calculation with phase offset
       const frameIndex =
         Math.floor((this.elapsedTime * this.spriteFps + cat.phase) % CAT_FRAMES.length);
 
-      // Align cat bottom with groundY
+      // Align cat paws (bottom row) with groundY
       const spriteHeightPx = SPRITE_DIMENSIONS.height * cat.scale;
-      // Slight vertical bob on certain gallop frames for realistic bounce
+      // Slight vertical bob on stride extension frames for realistic trot rhythm
       const bob = (frameIndex === 0 || frameIndex === 2) ? -2 : 0;
       const catY = groundY - spriteHeightPx + bob;
 
-      // Spawn dust when paws hit ground
-      if (
-        (frameIndex === 1 || frameIndex === 3) &&
-        Math.random() < 0.25
-      ) {
-        const pawX = cat.x + 3 * cat.scale;
-        this.spawnDust(pawX, groundY, cat.scale);
+      // Spawn deep-violet trailing dust when paws strike ground
+      if (Math.random() < 0.28) {
+        const pawForeX = cat.x + 19 * cat.scale;
+        const pawHindX = cat.x + 3 * cat.scale;
+        this.spawnDust(pawForeX, groundY, cat.scale, 'paw');
+        this.spawnDust(pawHindX, groundY, cat.scale, 'paw');
+      }
+
+      // Spawn deep-violet dust trailing behind the S-curve tail
+      if (Math.random() < 0.2) {
+        const tailX = cat.x + 2 * cat.scale;
+        const tailY = catY + 3 * cat.scale;
+        this.spawnDust(tailX, tailY, cat.scale, 'tail');
       }
 
       this.drawCatSprite(
