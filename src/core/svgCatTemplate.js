@@ -1,6 +1,6 @@
 /**
  * 24×16 Crisp SVG Pixel Cat Component & Squad Generator.
- * Replaces canvas 2D loop with pure declarative SVG + CSS step animations.
+ * Built directly from user-defined 24×16 reference prototype with curved tail animation.
  */
 
 export const SVG_CAT_DIMENSIONS = {
@@ -15,148 +15,111 @@ export const SVG_EYE_COLOR = '#E6F4FF';
  *
  * @param {Object} options
  * @param {string} [options.color='#826DF6'] - CSS color for body coat
- * @param {string} [options.delay='0s'] - Animation delay for stride & tail sync
- * @param {number} [options.scale=4] - Pixel scale multiplier (e.g. 4 => 96x64px, 3 => 72x48px)
+ * @param {string|number} [options.delay='0s'] - Animation delay in seconds for stride & tail sync
  * @param {string} [options.className=''] - Additional CSS classes
- * @returns {string} Inline SVG markup
+ * @returns {string} Inline SVG markup wrapped in .cat-anim-wrapper > .cat-svg-slot
  */
 export function generateCatSvgMarkup({
   color = '#826DF6',
   delay = '0s',
-  scale = 4,
   className = '',
 } = {}) {
-  const width = SVG_CAT_DIMENSIONS.width * scale;
-  const height = SVG_CAT_DIMENSIONS.height * scale;
+  const delayStr = typeof delay === 'number' ? `${delay}s` : delay;
+  const classAttr = className ? ` ${className}` : '';
 
-  return `<svg class="cat-svg ${className}".trim() viewBox="0 0 24 16" width="${width}" height="${height}" shape-rendering="crispEdges" style="--cat-color: ${color}; --cat-delay: ${delay};">
-  <!-- Torso & Head Base (uses var(--cat-color)) -->
-  <g class="cat-body" fill="var(--cat-color, #826DF6)">
-    <!-- Ears -->
-    <rect x="15" y="1" width="1" height="1" />
-    <rect x="14" y="2" width="3" height="1" />
-    <rect x="18" y="2" width="1" height="1" />
-    <rect x="18" y="3" width="2" height="1" />
-    <!-- Head -->
-    <rect x="14" y="3" width="4" height="1" />
-    <rect x="13" y="4" width="8" height="1" />
-    <rect x="13" y="5" width="8" height="1" />
-    <rect x="13" y="6" width="9" height="1" />
-    <rect x="14" y="7" width="8" height="1" />
-    <rect x="14" y="8" width="6" height="1" />
-    <!-- Neck & Torso -->
-    <rect x="6" y="6" width="9" height="1" />
-    <rect x="6" y="7" width="10" height="3" />
-    <rect x="7" y="10" width="8" height="1" />
-  </g>
+  return `<div class="cat-anim-wrapper${classAttr}" style="--cat-color: ${color}; --cat-delay: ${delayStr};">
+    <div class="cat-svg-slot">
+      <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
+        <!-- Ears & Crown -->
+        <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="20" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="13" y="2" width="3" height="1" fill="var(--cat-color)" />
+        <rect x="19" y="2" width="3" height="1" fill="var(--cat-color)" />
 
-  <!-- Ear Inner Highlight -->
-  <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
+        <!-- Ear Highlight -->
+        <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
 
-  <!-- Collar Accent -->
-  <rect class="cat-collar" x="14" y="8" width="2" height="1" fill="#6FD3FF" />
+        <!-- Body & Head -->
+        <g class="cat-body">
+          <!-- Head -->
+          <rect class="cat-head" x="13" y="3" width="9" height="6" fill="var(--cat-color)" />
+          <!-- Torso -->
+          <rect class="cat-torso" x="7" y="9" width="11" height="4" fill="var(--cat-color)" />
+        </g>
 
-  <!-- Crisp Glowing Eyes #E6F4FF in 3/4 perspective -->
-  <g class="cat-eyes" fill="#E6F4FF">
-    <rect x="16" y="5" width="2" height="1" />
-    <rect x="19" y="5" width="1" height="1" />
-  </g>
+        <!-- Glowing Eyes -->
+        <g class="cat-eyes">
+          <rect x="16" y="5" width="1" height="1" fill="#E6F4FF" />
+          <rect x="20" y="5" width="1" height="1" fill="#E6F4FF" />
+        </g>
 
-  <!-- Curved Tail Frame A (Anchored to Torso at (6,7)) -->
-  <g class="cat-tail tail-a" fill="var(--cat-color, #826DF6)">
-    <rect x="5" y="7" width="1" height="1" />
-    <rect x="4" y="7" width="1" height="1" />
-    <rect x="3" y="6" width="1" height="1" />
-    <rect x="2" y="5" width="1" height="1" />
-    <rect x="2" y="4" width="1" height="1" />
-    <rect x="3" y="3" width="1" height="1" />
-    <rect x="4" y="2" width="1" height="1" />
-    <rect x="5" y="2" width="1" height="1" />
-  </g>
+        <!-- Curved Pixel Tail Frame A (Synced Run Movement) -->
+        <g class="cat-tail tail-a">
+          <rect x="7" y="8" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="7" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="3" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="2" width="2" height="1" fill="var(--cat-color)" />
+        </g>
 
-  <!-- Curved Tail Frame B (Anchored to Torso at (6,7), swayed down 1px at tip) -->
-  <g class="cat-tail tail-b" fill="var(--cat-color, #826DF6)">
-    <rect x="5" y="8" width="1" height="1" />
-    <rect x="4" y="8" width="1" height="1" />
-    <rect x="3" y="7" width="1" height="1" />
-    <rect x="2" y="6" width="1" height="1" />
-    <rect x="2" y="5" width="1" height="1" />
-    <rect x="3" y="4" width="1" height="1" />
-    <rect x="4" y="3" width="1" height="1" />
-    <rect x="5" y="3" width="1" height="1" />
-  </g>
+        <!-- Curved Pixel Tail Frame B (Synced Run Movement) -->
+        <g class="cat-tail tail-b">
+          <rect x="7" y="9" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="8" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="6" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="3" width="2" height="1" fill="var(--cat-color)" />
+        </g>
 
-  <!-- Legs Frame A (stride A) -->
-  <g class="cat-legs legs-a">
-    <!-- Near Front Leg (extended forward, body color) -->
-    <g fill="var(--cat-color, #826DF6)">
-      <rect x="16" y="11" width="2" height="3" />
-      <rect x="17" y="14" width="2" height="1" />
-      <!-- Near Back Leg (kicked back, body color) -->
-      <rect x="5" y="11" width="2" height="3" />
-      <rect x="4" y="14" width="2" height="1" />
-    </g>
-    <!-- Far Front Leg (deep shadow 0.5 opacity) -->
-    <g fill="var(--cat-color, #826DF6)" opacity="0.5">
-      <rect x="13" y="11" width="2" height="2" />
-      <rect x="12" y="13" width="2" height="1" />
-      <!-- Far Back Leg (reaching forward under belly) -->
-      <rect x="9" y="11" width="2" height="2" />
-      <rect x="10" y="13" width="2" height="1" />
-    </g>
-  </g>
+        <!-- Legs Frame A (Contact) -->
+        <g class="cat-legs legs-a">
+          <rect x="7" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="10" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="14" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="17" y="13" width="1" height="2" fill="var(--cat-color)" />
+        </g>
 
-  <!-- Legs Frame B (stride B) -->
-  <g class="cat-legs legs-b">
-    <!-- Near Front Leg (pushed back, body color) -->
-    <g fill="var(--cat-color, #826DF6)">
-      <rect x="13" y="11" width="2" height="3" />
-      <rect x="12" y="14" width="2" height="1" />
-      <!-- Near Back Leg (tucked forward under belly, body color) -->
-      <rect x="8" y="11" width="2" height="3" />
-      <rect x="9" y="14" width="2" height="1" />
-    </g>
-    <!-- Far Front Leg (reaching forward, deep shadow) -->
-    <g fill="var(--cat-color, #826DF6)" opacity="0.5">
-      <rect x="17" y="11" width="2" height="2" />
-      <rect x="18" y="13" width="2" height="1" />
-      <!-- Far Back Leg (kicked back, deep shadow) -->
-      <rect x="4" y="11" width="2" height="2" />
-      <rect x="3" y="13" width="2" height="1" />
-    </g>
-  </g>
-</svg>`;
+        <!-- Legs Frame B (Stride) -->
+        <g class="cat-legs legs-b">
+          <rect x="6" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="11" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="13" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="18" y="13" width="2" height="2" fill="var(--cat-color)" />
+        </g>
+      </svg>
+    </div>
+  </div>`;
 }
 
 /**
- * Generates markup for the 3-cat staggered squad (Rear kitten, Middle cat, Lead cat).
- * @returns {string} HTML markup containing the 3 cats in squad formation
+ * Generates markup for the 3-cat staggered squad track and glowing ground baseline.
+ * @returns {string} HTML markup containing the 3-cat track and ground line
  */
 export function generateSquadMarkup() {
-  const rearKitten = generateCatSvgMarkup({
-    color: '#5B46D6',
-    delay: '-0.18s',
-    scale: 3,
-    className: 'cat-rear',
-  });
-
-  const middleCat = generateCatSvgMarkup({
-    color: '#A899FA',
-    delay: '-0.09s',
-    scale: 4,
-    className: 'cat-middle',
-  });
-
-  const leadCat = generateCatSvgMarkup({
+  const catLead = generateCatSvgMarkup({
     color: '#826DF6',
     delay: '0s',
-    scale: 4,
     className: 'cat-lead',
   });
 
-  return `<div class="cat-squad">
-  ${rearKitten}
-  ${middleCat}
-  ${leadCat}
-</div>`;
+  const catMiddle = generateCatSvgMarkup({
+    color: '#A899FA',
+    delay: '0.14s',
+    className: 'cat-middle',
+  });
+
+  const catRear = generateCatSvgMarkup({
+    color: '#5B46D6',
+    delay: '0.28s',
+    className: 'cat-rear',
+  });
+
+  return `<div id="loader-cat-track" class="mode-loop">
+  ${catLead}
+  ${catMiddle}
+  ${catRear}
+</div>
+<div class="loader-ground-line"></div>`;
 }

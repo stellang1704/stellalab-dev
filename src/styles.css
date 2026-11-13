@@ -99,9 +99,10 @@ a {
   pointer-events: none;
 }
 
-/* Pause all animations when hidden to guarantee zero idle CPU/GPU consumption */
-#loader[aria-busy="false"] .loader-stage *,
-#loader.is-hidden .loader-stage * {
+/* Pause all animations when hidden or when mode-loop is inactive to guarantee zero idle CPU/GPU consumption */
+#loader[aria-busy="false"] *,
+#loader.is-hidden *,
+#loader-cat-track:not(.mode-loop) * {
   animation-play-state: paused !important;
 }
 
@@ -112,117 +113,90 @@ a {
   width: min(520px, 92vw);
 }
 
-.loader-stage {
-  position: relative;
-  width: 100%;
-  max-width: 480px;
-  height: 180px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  overflow: hidden;
-}
-
-.cat-squad {
+/* Track: height 44px, flex items-end justify-center, gap 20px, padding-bottom 2px */
+#loader-cat-track {
+  height: 44px;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 16px;
-  width: 100%;
-  padding-bottom: 24px;
+  gap: 20px;
+  padding-bottom: 2px;
 }
 
-.cat-svg {
-  display: block;
-  overflow: visible;
+/* Slot: width 48px, height 32px; subtle drop-shadow glow per cat */
+.cat-svg-slot {
+  width: 48px;
+  height: 32px;
+  filter: drop-shadow(0 0 6px rgba(130, 109, 246, 0.45));
+}
+
+.pixel-cat-svg {
+  image-rendering: pixelated;
   shape-rendering: crispEdges;
-  animation: cat-bob 0.28s steps(2) infinite;
-  animation-delay: var(--cat-delay, 0s);
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 
-.cat-svg.cat-rear {
-  transform: translateY(2px);
-}
-
-/* Subtle bobbing during stride */
-@keyframes cat-bob {
+@keyframes catBounce {
   0%, 100% {
-    transform: translateY(0);
+    transform: translateY(0px);
   }
   50% {
-    transform: translateY(-2px);
+    transform: translateY(-3px);
   }
 }
 
-/* Legs two-frame stride toggle with steps(1) */
-.cat-legs.legs-a {
-  animation: cat-toggle-a 0.28s steps(1) infinite;
-  animation-delay: var(--cat-delay, 0s);
-}
-
-.cat-legs.legs-b {
-  animation: cat-toggle-b 0.28s steps(1) infinite;
-  animation-delay: var(--cat-delay, 0s);
-}
-
-/* Tail curved sway two-frame motion synchronized with stride */
-.cat-tail.tail-a {
-  animation: cat-toggle-a 0.28s steps(1) infinite;
-  animation-delay: var(--cat-delay, 0s);
-}
-
-.cat-tail.tail-b {
-  animation: cat-toggle-b 0.28s steps(1) infinite;
-  animation-delay: var(--cat-delay, 0s);
-}
-
-@keyframes cat-toggle-a {
+@keyframes legToggleA {
   0%, 49.999% {
+    opacity: 1;
     visibility: visible;
   }
   50%, 100% {
+    opacity: 0;
     visibility: hidden;
   }
 }
 
-@keyframes cat-toggle-b {
+@keyframes legToggleB {
   0%, 49.999% {
+    opacity: 0;
     visibility: hidden;
   }
   50%, 100% {
+    opacity: 1;
     visibility: visible;
   }
 }
 
-/* Lavender Ground Baseline & Scrolling Track */
-.loader-ground-track {
+.mode-loop .cat-anim-wrapper {
+  animation: catBounce 0.36s steps(2, end) infinite;
+  animation-delay: var(--cat-delay, 0s);
+}
+
+.mode-loop .legs-a,
+.mode-loop .cat-legs.legs-a,
+.mode-loop .tail-a,
+.mode-loop .cat-tail.tail-a {
+  animation: legToggleA 0.36s steps(1, end) infinite;
+  animation-delay: var(--cat-delay, 0s);
+}
+
+.mode-loop .legs-b,
+.mode-loop .cat-legs.legs-b,
+.mode-loop .tail-b,
+.mode-loop .cat-tail.tail-b {
+  animation: legToggleB 0.36s steps(1, end) infinite;
+  animation-delay: var(--cat-delay, 0s);
+}
+
+/* Glowing 1px ground line */
+.loader-ground-line {
+  height: 1px;
   width: 100%;
-  height: 24px;
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  border-top: 1px solid rgba(196, 181, 253, 0.4);
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(196, 181, 253, 0.55) 0px,
-    rgba(196, 181, 253, 0.55) 8px,
-    transparent 8px,
-    transparent 24px
-  );
-  background-repeat: repeat-x;
-  background-position: 0 0;
-  animation: ground-scroll 0.6s linear infinite;
-}
-
-@keyframes ground-scroll {
-  from {
-    background-position: 0 0;
-  }
-  to {
-    background-position: -24px 0;
-  }
+  max-width: 440px;
+  background: linear-gradient(to right, transparent, rgba(130, 109, 246, 0.6), transparent);
+  margin-bottom: 14px;
 }
 
 .loader-hud {

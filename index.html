@@ -31,89 +31,202 @@
     <!-- Preloader Overlay: Zero external image dependencies, immediate first paint -->
     <div id="loader" class="loader-overlay" aria-live="polite" aria-busy="true">
       <div class="loader-card">
-        <div class="loader-stage" aria-label="Pixel art cats running">
-          <div class="cat-squad">
-            <!-- Rear Kitten (3x scale) -->
-            <svg class="cat-svg cat-rear" viewBox="0 0 24 16" width="72" height="48" shape-rendering="crispEdges" style="--cat-color: #5B46D6; --cat-delay: -0.18s;">
-              <g class="cat-body" fill="var(--cat-color, #5B46D6)">
-                <rect x="15" y="1" width="1" height="1" /><rect x="14" y="2" width="3" height="1" /><rect x="18" y="2" width="1" height="1" /><rect x="18" y="3" width="2" height="1" /><rect x="14" y="3" width="4" height="1" /><rect x="13" y="4" width="8" height="1" /><rect x="13" y="5" width="8" height="1" /><rect x="13" y="6" width="9" height="1" /><rect x="14" y="7" width="8" height="1" /><rect x="14" y="8" width="6" height="1" /><rect x="6" y="6" width="9" height="1" /><rect x="6" y="7" width="10" height="3" /><rect x="7" y="10" width="8" height="1" />
-              </g>
-              <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#826DF6" />
-              <rect class="cat-collar" x="14" y="8" width="2" height="1" fill="#A899FA" />
-              <g class="cat-eyes" fill="#E6F4FF">
-                <rect x="16" y="5" width="2" height="1" /><rect x="19" y="5" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-a" fill="var(--cat-color, #5B46D6)">
-                <rect x="5" y="7" width="1" height="1" /><rect x="4" y="7" width="1" height="1" /><rect x="3" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="2" y="4" width="1" height="1" /><rect x="3" y="3" width="1" height="1" /><rect x="4" y="2" width="1" height="1" /><rect x="5" y="2" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-b" fill="var(--cat-color, #5B46D6)">
-                <rect x="5" y="8" width="1" height="1" /><rect x="4" y="8" width="1" height="1" /><rect x="3" y="7" width="1" height="1" /><rect x="2" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="3" y="4" width="1" height="1" /><rect x="4" y="3" width="1" height="1" /><rect x="5" y="3" width="1" height="1" />
-              </g>
-              <g class="cat-legs legs-a">
-                <g fill="var(--cat-color, #5B46D6)"><rect x="16" y="11" width="2" height="3" /><rect x="17" y="14" width="2" height="1" /><rect x="5" y="11" width="2" height="3" /><rect x="4" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #5B46D6)" opacity="0.5"><rect x="13" y="11" width="2" height="2" /><rect x="12" y="13" width="2" height="1" /><rect x="9" y="11" width="2" height="2" /><rect x="10" y="13" width="2" height="1" /></g>
-              </g>
-              <g class="cat-legs legs-b">
-                <g fill="var(--cat-color, #5B46D6)"><rect x="13" y="11" width="2" height="3" /><rect x="12" y="14" width="2" height="1" /><rect x="8" y="11" width="2" height="3" /><rect x="9" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #5B46D6)" opacity="0.5"><rect x="17" y="11" width="2" height="2" /><rect x="18" y="13" width="2" height="1" /><rect x="4" y="11" width="2" height="2" /><rect x="3" y="13" width="2" height="1" /></g>
-              </g>
-            </svg>
+        <!-- 3-Cat Track + Glowing Ground Line -->
+        <div id="loader-cat-track" class="mode-loop">
+  <div class="cat-anim-wrapper cat-lead" style="--cat-color: #826DF6; --cat-delay: 0s;">
+    <div class="cat-svg-slot">
+      <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
+        <!-- Ears & Crown -->
+        <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="20" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="13" y="2" width="3" height="1" fill="var(--cat-color)" />
+        <rect x="19" y="2" width="3" height="1" fill="var(--cat-color)" />
 
-            <!-- Middle Cat (4x scale) -->
-            <svg class="cat-svg cat-middle" viewBox="0 0 24 16" width="96" height="64" shape-rendering="crispEdges" style="--cat-color: #A899FA; --cat-delay: -0.09s;">
-              <g class="cat-body" fill="var(--cat-color, #A899FA)">
-                <rect x="15" y="1" width="1" height="1" /><rect x="14" y="2" width="3" height="1" /><rect x="18" y="2" width="1" height="1" /><rect x="18" y="3" width="2" height="1" /><rect x="14" y="3" width="4" height="1" /><rect x="13" y="4" width="8" height="1" /><rect x="13" y="5" width="8" height="1" /><rect x="13" y="6" width="9" height="1" /><rect x="14" y="7" width="8" height="1" /><rect x="14" y="8" width="6" height="1" /><rect x="6" y="6" width="9" height="1" /><rect x="6" y="7" width="10" height="3" /><rect x="7" y="10" width="8" height="1" />
-              </g>
-              <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#DDD6FE" />
-              <rect class="cat-collar" x="14" y="8" width="2" height="1" fill="#826DF6" />
-              <g class="cat-eyes" fill="#E6F4FF">
-                <rect x="16" y="5" width="2" height="1" /><rect x="19" y="5" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-a" fill="var(--cat-color, #A899FA)">
-                <rect x="5" y="7" width="1" height="1" /><rect x="4" y="7" width="1" height="1" /><rect x="3" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="2" y="4" width="1" height="1" /><rect x="3" y="3" width="1" height="1" /><rect x="4" y="2" width="1" height="1" /><rect x="5" y="2" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-b" fill="var(--cat-color, #A899FA)">
-                <rect x="5" y="8" width="1" height="1" /><rect x="4" y="8" width="1" height="1" /><rect x="3" y="7" width="1" height="1" /><rect x="2" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="3" y="4" width="1" height="1" /><rect x="4" y="3" width="1" height="1" /><rect x="5" y="3" width="1" height="1" />
-              </g>
-              <g class="cat-legs legs-a">
-                <g fill="var(--cat-color, #A899FA)"><rect x="16" y="11" width="2" height="3" /><rect x="17" y="14" width="2" height="1" /><rect x="5" y="11" width="2" height="3" /><rect x="4" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #A899FA)" opacity="0.5"><rect x="13" y="11" width="2" height="2" /><rect x="12" y="13" width="2" height="1" /><rect x="9" y="11" width="2" height="2" /><rect x="10" y="13" width="2" height="1" /></g>
-              </g>
-              <g class="cat-legs legs-b">
-                <g fill="var(--cat-color, #A899FA)"><rect x="13" y="11" width="2" height="3" /><rect x="12" y="14" width="2" height="1" /><rect x="8" y="11" width="2" height="3" /><rect x="9" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #A899FA)" opacity="0.5"><rect x="17" y="11" width="2" height="2" /><rect x="18" y="13" width="2" height="1" /><rect x="4" y="11" width="2" height="2" /><rect x="3" y="13" width="2" height="1" /></g>
-              </g>
-            </svg>
+        <!-- Ear Highlight -->
+        <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
 
-            <!-- Lead Cat (4x scale) -->
-            <svg class="cat-svg cat-lead" viewBox="0 0 24 16" width="96" height="64" shape-rendering="crispEdges" style="--cat-color: #826DF6; --cat-delay: 0s;">
-              <g class="cat-body" fill="var(--cat-color, #826DF6)">
-                <rect x="15" y="1" width="1" height="1" /><rect x="14" y="2" width="3" height="1" /><rect x="18" y="2" width="1" height="1" /><rect x="18" y="3" width="2" height="1" /><rect x="14" y="3" width="4" height="1" /><rect x="13" y="4" width="8" height="1" /><rect x="13" y="5" width="8" height="1" /><rect x="13" y="6" width="9" height="1" /><rect x="14" y="7" width="8" height="1" /><rect x="14" y="8" width="6" height="1" /><rect x="6" y="6" width="9" height="1" /><rect x="6" y="7" width="10" height="3" /><rect x="7" y="10" width="8" height="1" />
-              </g>
-              <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
-              <rect class="cat-collar" x="14" y="8" width="2" height="1" fill="#6FD3FF" />
-              <g class="cat-eyes" fill="#E6F4FF">
-                <rect x="16" y="5" width="2" height="1" /><rect x="19" y="5" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-a" fill="var(--cat-color, #826DF6)">
-                <rect x="5" y="7" width="1" height="1" /><rect x="4" y="7" width="1" height="1" /><rect x="3" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="2" y="4" width="1" height="1" /><rect x="3" y="3" width="1" height="1" /><rect x="4" y="2" width="1" height="1" /><rect x="5" y="2" width="1" height="1" />
-              </g>
-              <g class="cat-tail tail-b" fill="var(--cat-color, #826DF6)">
-                <rect x="5" y="8" width="1" height="1" /><rect x="4" y="8" width="1" height="1" /><rect x="3" y="7" width="1" height="1" /><rect x="2" y="6" width="1" height="1" /><rect x="2" y="5" width="1" height="1" /><rect x="3" y="4" width="1" height="1" /><rect x="4" y="3" width="1" height="1" /><rect x="5" y="3" width="1" height="1" />
-              </g>
-              <g class="cat-legs legs-a">
-                <g fill="var(--cat-color, #826DF6)"><rect x="16" y="11" width="2" height="3" /><rect x="17" y="14" width="2" height="1" /><rect x="5" y="11" width="2" height="3" /><rect x="4" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #826DF6)" opacity="0.5"><rect x="13" y="11" width="2" height="2" /><rect x="12" y="13" width="2" height="1" /><rect x="9" y="11" width="2" height="2" /><rect x="10" y="13" width="2" height="1" /></g>
-              </g>
-              <g class="cat-legs legs-b">
-                <g fill="var(--cat-color, #826DF6)"><rect x="13" y="11" width="2" height="3" /><rect x="12" y="14" width="2" height="1" /><rect x="8" y="11" width="2" height="3" /><rect x="9" y="14" width="2" height="1" /></g>
-                <g fill="var(--cat-color, #826DF6)" opacity="0.5"><rect x="17" y="11" width="2" height="2" /><rect x="18" y="13" width="2" height="1" /><rect x="4" y="11" width="2" height="2" /><rect x="3" y="13" width="2" height="1" /></g>
-              </g>
-            </svg>
-          </div>
-          <!-- Lavender ground baseline with scrolling track -->
-          <div class="loader-ground-track"></div>
-        </div>
+        <!-- Body & Head -->
+        <g class="cat-body">
+          <!-- Head -->
+          <rect class="cat-head" x="13" y="3" width="9" height="6" fill="var(--cat-color)" />
+          <!-- Torso -->
+          <rect class="cat-torso" x="7" y="9" width="11" height="4" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Glowing Eyes -->
+        <g class="cat-eyes">
+          <rect x="16" y="5" width="1" height="1" fill="#E6F4FF" />
+          <rect x="20" y="5" width="1" height="1" fill="#E6F4FF" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame A (Synced Run Movement) -->
+        <g class="cat-tail tail-a">
+          <rect x="7" y="8" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="7" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="3" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="2" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame B (Synced Run Movement) -->
+        <g class="cat-tail tail-b">
+          <rect x="7" y="9" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="8" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="6" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="3" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame A (Contact) -->
+        <g class="cat-legs legs-a">
+          <rect x="7" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="10" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="14" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="17" y="13" width="1" height="2" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame B (Stride) -->
+        <g class="cat-legs legs-b">
+          <rect x="6" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="11" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="13" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="18" y="13" width="2" height="2" fill="var(--cat-color)" />
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="cat-anim-wrapper cat-middle" style="--cat-color: #A899FA; --cat-delay: 0.14s;">
+    <div class="cat-svg-slot">
+      <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
+        <!-- Ears & Crown -->
+        <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="20" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="13" y="2" width="3" height="1" fill="var(--cat-color)" />
+        <rect x="19" y="2" width="3" height="1" fill="var(--cat-color)" />
+
+        <!-- Ear Highlight -->
+        <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
+
+        <!-- Body & Head -->
+        <g class="cat-body">
+          <!-- Head -->
+          <rect class="cat-head" x="13" y="3" width="9" height="6" fill="var(--cat-color)" />
+          <!-- Torso -->
+          <rect class="cat-torso" x="7" y="9" width="11" height="4" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Glowing Eyes -->
+        <g class="cat-eyes">
+          <rect x="16" y="5" width="1" height="1" fill="#E6F4FF" />
+          <rect x="20" y="5" width="1" height="1" fill="#E6F4FF" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame A (Synced Run Movement) -->
+        <g class="cat-tail tail-a">
+          <rect x="7" y="8" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="7" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="3" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="2" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame B (Synced Run Movement) -->
+        <g class="cat-tail tail-b">
+          <rect x="7" y="9" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="8" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="6" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="3" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame A (Contact) -->
+        <g class="cat-legs legs-a">
+          <rect x="7" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="10" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="14" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="17" y="13" width="1" height="2" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame B (Stride) -->
+        <g class="cat-legs legs-b">
+          <rect x="6" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="11" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="13" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="18" y="13" width="2" height="2" fill="var(--cat-color)" />
+        </g>
+      </svg>
+    </div>
+  </div>
+  <div class="cat-anim-wrapper cat-rear" style="--cat-color: #5B46D6; --cat-delay: 0.28s;">
+    <div class="cat-svg-slot">
+      <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
+        <!-- Ears & Crown -->
+        <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="20" y="1" width="2" height="1" fill="var(--cat-color)" />
+        <rect x="13" y="2" width="3" height="1" fill="var(--cat-color)" />
+        <rect x="19" y="2" width="3" height="1" fill="var(--cat-color)" />
+
+        <!-- Ear Highlight -->
+        <rect class="ear-highlight" x="15" y="2" width="1" height="1" fill="#C4B5FD" />
+
+        <!-- Body & Head -->
+        <g class="cat-body">
+          <!-- Head -->
+          <rect class="cat-head" x="13" y="3" width="9" height="6" fill="var(--cat-color)" />
+          <!-- Torso -->
+          <rect class="cat-torso" x="7" y="9" width="11" height="4" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Glowing Eyes -->
+        <g class="cat-eyes">
+          <rect x="16" y="5" width="1" height="1" fill="#E6F4FF" />
+          <rect x="20" y="5" width="1" height="1" fill="#E6F4FF" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame A (Synced Run Movement) -->
+        <g class="cat-tail tail-a">
+          <rect x="7" y="8" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="7" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="3" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="2" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Curved Pixel Tail Frame B (Synced Run Movement) -->
+        <g class="cat-tail tail-b">
+          <rect x="7" y="9" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="6" y="8" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="5" y="6" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="5" width="1" height="2" fill="var(--cat-color)" />
+          <rect x="4" y="4" width="1" height="1" fill="var(--cat-color)" />
+          <rect x="5" y="3" width="2" height="1" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame A (Contact) -->
+        <g class="cat-legs legs-a">
+          <rect x="7" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="10" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="14" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="17" y="13" width="1" height="2" fill="var(--cat-color)" />
+        </g>
+
+        <!-- Legs Frame B (Stride) -->
+        <g class="cat-legs legs-b">
+          <rect x="6" y="13" width="2" height="2" fill="var(--cat-color)" />
+          <rect x="11" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="13" y="13" width="2" height="1" fill="var(--cat-color)" />
+          <rect x="18" y="13" width="2" height="2" fill="var(--cat-color)" />
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+<div class="loader-ground-line"></div>
         <div class="loader-hud">
           <div class="loader-hud-row">
             <span id="loader-status" class="loader-status">// INITIALIZING WEBGL2 RENDERING CONTEXT...</span>
