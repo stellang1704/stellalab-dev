@@ -116,6 +116,9 @@ export class LoaderController {
    */
   async show(statusText, pct = 0) {
     this.isVisible = true;
+    if (typeof document !== 'undefined' && document.body?.classList) {
+      document.body.classList.add('is-loading');
+    }
     if (this.overlayEl && typeof this.overlayEl.setAttribute === 'function') {
       this.overlayEl.setAttribute('aria-busy', 'true');
     }
@@ -175,6 +178,10 @@ export class LoaderController {
 
     if (this.renderer && typeof this.renderer.stop === 'function') {
       this.renderer.stop();
+    }
+
+    if (typeof document !== 'undefined' && document.body?.classList) {
+      document.body.classList.remove('is-loading');
     }
   }
 
