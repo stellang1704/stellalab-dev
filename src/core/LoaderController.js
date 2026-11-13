@@ -1,0 +1,161 @@
+import { gsap } from 'gsap';
+import { formatProgress, formatStatusText } from './loaderFormatters.js';
+import { PixelCatRenderer } from './PixelCatRenderer.js';
+
+export const BOOT_STAGES = [
+  { status: 'INITIALIZING WEBGL2 RENDERING CONTEXT...', progress: 25 },
+  { status: 'CALIBRATING LINEAR sRGB & ACES FILMIC PIPELINE...', progress: 50 },
+  { status: 'COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...', progress: 75 },
+  { status: 'MOUNTING SPATIAL SCENE GRAPH — READY', progress: 100 },
+];
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export class LoaderController {
+  constructor(options = {}) {
+    this.overlayEl =
+      options.overlayEl ??
+      (typeof document !== 'undefined' ? document.getElementById('loader') : null);
+    this.canvasEl =
+      options.canvasEl ??
+      (typeof document !== 'undefined' ? document.getElementById('loader-canvas') : null);
+    this.statusEl =
+      options.statusEl ??
+      (typeof document !== 'undefined' ? document.getElementById('loader-status') : null);
+    this.percentEl =
+      options.percentEl ??
+      (typeof document !== 'undefined' ? document.getElementById('loader-percent') : null);
+    this.barFillEl =
+      options.barFillEl ??
+      (typeof document !== 'undefined' ? document.getElementById('loader-bar-fill') : null);
+
+    if (options.renderer !== undefined) {
+      this.renderer = options.renderer;
+    } else if (this.canvasEl && typeof document !== 'undefined') {
+      this.renderer = new PixelCatRenderer(this.canvasEl);
+    } else {
+      this.renderer = null;
+    }
+
+    this.tweenFadeOut = options.tweenFadeOut ?? null;
+    this.tweenFadeIn = options.tweenFadeIn ?? null;
+
+    this.isVisible = true;
+    this.currentProgress = 0;
+    this.currentStatus = '';
+  }
+
+  /**
+   * Updates HUD progress percentage, status text, and the progress bar width.
+   * @param {number|string} pct
+   * @param {string} [statusText]
+   */
+  setProgress(pct, statusText) {
+    const formattedPct = formatProgress(pct);
+    this.currentProgress = pct;
+
+    if (this.percentEl) {
+      this.percentEl.textContent = formattedPct;
+    }
+    if (this.barFillEl) {
+      this.barFillEl.style.width = formattedPct;
+    }
+
+    if (statusText !== undefined) {
+      const formattedStatus = formatStatusText(statusText);
+      this.currentStatus = formattedStatus;
+      if (this.statusEl) {
+        this.statusEl.textContent = formattedStatus;
+      }
+    }
+  }
+
+  /**
+   * Displays the loader and resumes canvas rendering.
+   * @param {string} [statusText]
+   * @param {number} [pct]
+   */
+  async show(statusText, pct = 0) {
+    this.isVisible = true;
+    if (this.renderer && typeof this.renderer.start === 'function') {
+      this.renderer.start();
+    }
+
+    if (statusText !== undefined || pct !== undefined) {
+      this.setProgress(pct, statusText);
+    }
+
+    if (this.overlayEl) {
+      this.overlayEl.style.pointerEvents = 'auto';
+      if (typeof this.tweenFadeIn === 'function') {
+        await this.tweenFadeIn(this.overlayEl);
+      } else if (typeof gsap !== 'undefined') {
+        await gsap.to(this.overlayEl, {
+          autoAlpha: 1,
+          duration: 0.25,
+          ease: 'power2.out',
+        });
+      } else {
+        this.overlayEl.style.visibility = 'visible';
+      }
+    }
+  }
+
+  /**
+   * Hides the loader, fades out via GSAP, disables pointer events, and stops canvas loop.
+   */
+  async hide() {
+    this.isVisible = false;
+    if (this.overlayEl) {
+      this.overlayEl.style.pointerEvents = 'none';
+
+      if (typeof this.tweenFadeOut === 'function') {
+        await this.tweenFadeOut(this.overlayEl);
+      } else if (typeof gsap !== 'undefined') {
+        await gsap.to(this.overlayEl, {
+          autoAlpha: 0,
+          duration: 0.42,
+          ease: 'power2.inOut',
+        });
+      } else {
+        this.overlayEl.style.visibility = 'hidden';
+      }
+    }
+
+    if (this.renderer && typeof this.renderer.stop === 'function') {
+      this.renderer.stop();
+    }
+  }
+
+  /**
+   * Runs the initial boot sequence across the 4 initialization stages
+   * while awaiting the initial route mount promise.
+   * @param {Promise<void>} bootPromise
+   * @param {number} [minDurationMs=1500]
+   */
+  async runInitialBoot(bootPromise, minDurationMs = 1500) {
+    if (this.renderer && typeof this.renderer.start === 'function') {
+      this.renderer.start();
+    }
+
+    const stageDuration = minDurationMs / BOOT_STAGES.length;
+
+    // Execute the 4 staged status updates with timing
+    for (let i = 0; i < BOOT_STAGES.length; i++) {
+      const stage = BOOT_STAGES[i];
+      this.setProgress(stage.progress, stage.status);
+      await waitMs(stageDuration);
+    }
+
+    // Await boot promise if it takes longer than the staged timeline
+    if (bootPromise) {
+      await bootPromise;
+    }
+
+    // Brief dwell on complete state before transition
+    await waitMs(60);
+    await this.hide();
+  }
+}

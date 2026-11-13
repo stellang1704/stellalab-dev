@@ -13,8 +13,37 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 
     <title>STELLALAB.DEV</title>
+    <style>
+      /* Immediate first-paint protection: Void #141416 background */
+      #loader {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: #141416;
+        color: #F4F4F6;
+      }
+    </style>
   </head>
   <body>
+    <!-- Preloader Overlay: Zero external image dependencies, immediate first paint -->
+    <div id="loader" class="loader-overlay" aria-live="polite" aria-busy="true">
+      <div class="loader-card">
+        <canvas id="loader-canvas" class="loader-canvas" width="480" height="200" aria-label="Pixel art cats running"></canvas>
+        <div class="loader-hud">
+          <div class="loader-hud-row">
+            <span id="loader-status" class="loader-status">// INITIALIZING WEBGL2 RENDERING CONTEXT...</span>
+            <span id="loader-percent" class="loader-percent">00%</span>
+          </div>
+          <div class="loader-bar-track">
+            <div id="loader-bar-fill" class="loader-bar-fill"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <canvas id="gl" aria-hidden="true"></canvas>
     <header class="nav">
       <a href="/" data-link class="brand">STELLA<span>LAB</span><span class="sub">.DEV</span></a>

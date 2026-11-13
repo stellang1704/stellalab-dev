@@ -2,6 +2,12 @@ import './core/telemetry.js'; // must load first to capture console/WebGL errors
 import './styles.css';
 import { SceneManager } from './core/SceneManager.js';
 import { Router } from './core/Router.js';
+import { LoaderController } from './core/LoaderController.js';
+
+const loader = new LoaderController();
+if (typeof window !== 'undefined') {
+  window.__STELLALAB_LOADER__ = loader;
+}
 
 const sm = new SceneManager(document.getElementById('gl'));
 
@@ -20,4 +26,5 @@ const router = new Router({
   notFound: () => import('./routes/NotFoundRoute.js'),
 });
 
-router.start();
+loader.runInitialBoot(router.start());
+

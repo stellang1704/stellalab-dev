@@ -24,9 +24,16 @@ npm-debug.log*
 *.blend1
 bake_sources/
 
-# Internal agent configurations & private planning documents
+# Agent local installations, symlinks, and private scratchpads
 .agents/
-AGENTS.md
+.agent/
+agent/
+.claude/
+.scratch/
+skills-lock.json
+CLAUDE.md
+GEMINI.md
+*handoff*.md
 *Master Project Plan*.md
 implementation_plan.md
 walkthrough.md
