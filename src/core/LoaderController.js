@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
-import { formatProgress, formatStatusText } from './loaderFormatters.js';
+import { LoadingManager } from 'three';
+import { formatProgress, formatStatusText, formatAssetStatus } from './loaderFormatters.js';
 import { PixelCatRenderer } from './PixelCatRenderer.js';
 
 export const BOOT_STAGES = [
@@ -43,8 +44,44 @@ export class LoaderController {
     this.tweenFadeIn = options.tweenFadeIn ?? null;
 
     this.isVisible = true;
+    this.isBooting = false;
     this.currentProgress = 0;
     this.currentStatus = '';
+
+    if (options.loadingManager !== undefined) {
+      this.loadingManager = options.loadingManager;
+    } else {
+      this.loadingManager = new LoadingManager();
+    }
+    this._bindLoadingManager(this.loadingManager);
+  }
+
+  /**
+   * Binds Three.js LoadingManager lifecycle callbacks to the HUD.
+   * @param {LoadingManager} manager
+   */
+  _bindLoadingManager(manager) {
+    if (!manager) return;
+
+    manager.onStart = (url, loaded, total) => {
+      const pct = total > 0 ? (loaded / total) * 100 : 0;
+      const status = formatAssetStatus(url, loaded, total);
+      this.setProgress(pct, status);
+    };
+
+    manager.onProgress = (url, loaded, total) => {
+      const pct = total > 0 ? (loaded / total) * 100 : 0;
+      const status = formatAssetStatus(url, loaded, total);
+      this.setProgress(pct, status);
+    };
+
+    manager.onLoad = () => {
+      this.setProgress(100, '// ASSETS LOADED — READY');
+    };
+
+    manager.onError = (url) => {
+      this.setProgress(this.currentProgress, `// ERROR LOADING ${url}`);
+    };
   }
 
   /**
@@ -79,6 +116,9 @@ export class LoaderController {
    */
   async show(statusText, pct = 0) {
     this.isVisible = true;
+    if (this.overlayEl && typeof this.overlayEl.setAttribute === 'function') {
+      this.overlayEl.setAttribute('aria-busy', 'true');
+    }
     if (this.renderer && typeof this.renderer.start === 'function') {
       this.renderer.start();
     }
@@ -109,6 +149,9 @@ export class LoaderController {
   async hide() {
     this.isVisible = false;
     if (this.overlayEl) {
+      if (typeof this.overlayEl.setAttribute === 'function') {
+        this.overlayEl.setAttribute('aria-busy', 'false');
+      }
       this.overlayEl.style.pointerEvents = 'none';
 
       if (typeof this.tweenFadeOut === 'function') {
@@ -130,32 +173,104 @@ export class LoaderController {
   }
 
   /**
+   * Tracks a task (e.g. route swap or asset loading) with debounce.
+   * If task settles before debounceMs, overlay stays hidden.
+   * If task exceeds debounceMs, overlay fades in and enforces a minimum visible duration.
+   * @template T
+   * @param {Promise<T>} taskPromise
+   * @param {string} [label='LOADING...']
+   * @param {number} [debounceMs=150]
+   * @param {number} [minVisibleMs=420]
+   * @returns {Promise<T>}
+   */
+  async trackTask(taskPromise, label = 'LOADING...', debounceMs = 150, minVisibleMs = 420) {
+    if (this.isBooting) {
+      return await taskPromise;
+    }
+
+    let taskSettled = false;
+    let overlayShown = false;
+    let showStartTime = 0;
+    let showPromise = null;
+
+    const timer = setTimeout(() => {
+      if (!taskSettled) {
+        overlayShown = true;
+        showStartTime = Date.now();
+        showPromise = this.show(label, 0);
+      }
+    }, debounceMs);
+
+    try {
+      const result = await taskPromise;
+      taskSettled = true;
+      clearTimeout(timer);
+
+      if (overlayShown) {
+        if (showPromise) {
+          await showPromise;
+        }
+        const elapsed = Date.now() - showStartTime;
+        const remaining = Math.max(0, minVisibleMs - elapsed);
+        if (remaining > 0) {
+          await waitMs(remaining);
+        }
+        await this.hide();
+      }
+      return result;
+    } catch (err) {
+      taskSettled = true;
+      clearTimeout(timer);
+
+      if (overlayShown) {
+        if (showPromise) {
+          try {
+            await showPromise;
+          } catch {}
+        }
+        const elapsed = Date.now() - showStartTime;
+        const remaining = Math.max(0, minVisibleMs - elapsed);
+        if (remaining > 0) {
+          await waitMs(remaining);
+        }
+        await this.hide();
+      }
+      throw err;
+    }
+  }
+
+  /**
    * Runs the initial boot sequence across the 4 initialization stages
    * while awaiting the initial route mount promise.
    * @param {Promise<void>} bootPromise
    * @param {number} [minDurationMs=1500]
    */
   async runInitialBoot(bootPromise, minDurationMs = 1500) {
-    if (this.renderer && typeof this.renderer.start === 'function') {
-      this.renderer.start();
+    this.isBooting = true;
+    try {
+      if (this.renderer && typeof this.renderer.start === 'function') {
+        this.renderer.start();
+      }
+
+      const stageDuration = minDurationMs / BOOT_STAGES.length;
+
+      // Execute the 4 staged status updates with timing
+      for (let i = 0; i < BOOT_STAGES.length; i++) {
+        const stage = BOOT_STAGES[i];
+        this.setProgress(stage.progress, stage.status);
+        await waitMs(stageDuration);
+      }
+
+      // Await boot promise if it takes longer than the staged timeline
+      if (bootPromise) {
+        await bootPromise;
+      }
+
+      // Brief dwell on complete state before transition
+      await waitMs(60);
+      await this.hide();
+    } finally {
+      this.isBooting = false;
     }
-
-    const stageDuration = minDurationMs / BOOT_STAGES.length;
-
-    // Execute the 4 staged status updates with timing
-    for (let i = 0; i < BOOT_STAGES.length; i++) {
-      const stage = BOOT_STAGES[i];
-      this.setProgress(stage.progress, stage.status);
-      await waitMs(stageDuration);
-    }
-
-    // Await boot promise if it takes longer than the staged timeline
-    if (bootPromise) {
-      await bootPromise;
-    }
-
-    // Brief dwell on complete state before transition
-    await waitMs(60);
-    await this.hide();
   }
 }

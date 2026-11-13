@@ -2,7 +2,8 @@
  * In-browser telemetry consumed by the verify-3d-math skill (Stage 2).
  * Captures console errors, WebGL/shader warnings, FPS and per-route measured metrics.
  */
-const T = (window.__STELLALAB_TELEMETRY__ = {
+const globalScope = typeof window !== 'undefined' ? window : globalThis;
+const T = (globalScope.__STELLALAB_TELEMETRY__ = globalScope.__STELLALAB_TELEMETRY__ || {
   consoleErrors: [],
   webglWarnings: [],
   webgl: { version: null, renderer: null },
@@ -32,8 +33,10 @@ console.warn = (...args) => {
   if (WEBGL_RE.test(msg)) T.webglWarnings.push(msg);
   origWarn(...args);
 };
-window.addEventListener('error', (e) => T.consoleErrors.push(`${e.message} @ ${e.filename}:${e.lineno}`));
-window.addEventListener('unhandledrejection', (e) => T.consoleErrors.push(`Unhandled rejection: ${e.reason?.message ?? e.reason}`));
+if (typeof window !== 'undefined') {
+  window.addEventListener('error', (e) => T.consoleErrors.push(`${e.message} @ ${e.filename}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', (e) => T.consoleErrors.push(`Unhandled rejection: ${e.reason?.message ?? e.reason}`));
+}
 
 export function setWebGLInfo(renderer) {
   const gl = renderer.getContext();

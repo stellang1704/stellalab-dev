@@ -29,3 +29,36 @@ export function formatStatusText(text) {
   }
   return `// ${clean.toUpperCase()}`;
 }
+
+/**
+ * Formats asset loading URL and progress into uppercase HUD status text with (loaded/total) count.
+ * @param {string} url
+ * @param {number} loaded
+ * @param {number} total
+ * @returns {string} e.g. "// LOADING DRONE.GLB (1/3)"
+ */
+export function formatAssetStatus(url, loaded = 0, total = 0) {
+  const countStr = `(${loaded}/${total})`;
+
+  if (!url || typeof url !== 'string' || url.trim() === '') {
+    return `// LOADING ASSETS ${countStr}`;
+  }
+
+  const clean = url.trim();
+  if (clean.startsWith('data:') || clean.startsWith('blob:')) {
+    return `// LOADING INLINE ASSET ${countStr}`;
+  }
+
+  try {
+    // Strip hash and query string
+    const withoutHash = clean.split('#')[0];
+    const withoutQuery = withoutHash.split('?')[0];
+    const decoded = decodeURIComponent(withoutQuery);
+    const segments = decoded.split('/').filter(Boolean);
+    const filename = segments.pop() || 'ASSET';
+    return `// LOADING ${filename.toUpperCase()} ${countStr}`;
+  } catch {
+    return `// LOADING ASSET ${countStr}`;
+  }
+}
+

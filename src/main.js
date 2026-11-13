@@ -14,6 +14,7 @@ const sm = new SceneManager(document.getElementById('gl'));
 const router = new Router({
   root: document.getElementById('app'),
   sm,
+  loader,
   routes: {
     '/': () => import('./routes/HomeRoute.js'),
     '/lightspace': () => import('./routes/LightspaceRoute.js'),
