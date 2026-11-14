@@ -37,3 +37,28 @@ if (copyrightYearEl) {
 
 loader.runInitialBoot(router.start());
 
+if (typeof document !== 'undefined') {
+  let toastTimer = null;
+  document.addEventListener('click', (e) => {
+    const mailLink = e.target.closest('a[href^="mailto:"]');
+    if (!mailLink) return;
+    const email = mailLink.getAttribute('href').replace(/^mailto:/, '').split('?')[0];
+    if (email && navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(email).catch(() => {});
+    }
+    let toast = document.getElementById('copy-toast');
+    if (!toast) {
+      toast = document.createElement('div');
+      toast.id = 'copy-toast';
+      toast.className = 'copy-toast';
+      toast.setAttribute('role', 'status');
+      toast.setAttribute('aria-live', 'polite');
+      document.body.appendChild(toast);
+    }
+    toast.textContent = `✓ COPIED ${email.toUpperCase()}`;
+    toast.classList.add('is-visible');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('is-visible'), 2200);
+  });
+}
+

@@ -8,6 +8,7 @@ Tracked in Git for multi-device sync. Ready-to-build items can be promoted to fo
 ## 🔥 Up Next (Active Focus)
 
 - [ ] **Consistent Project / Pillar Naming** — Review title and terminology consistency across the portfolio (currently Projects 01–03 vs. Pillar 04). _(2026-11-14)_
+- [ ] **Upload Final CV PDF** — Replace the `CV (Soon)` placeholder on Home & About with `public/cv.pdf` once ready. _(2026-11-14)_
 
 ---
 

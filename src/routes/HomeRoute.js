@@ -44,16 +44,17 @@ const PROJECTS = [
     title: 'Articulated Robotic Arm',
     text: 'Pure-JS homogeneous FK matrix chain verified against scene graph matrixWorld, GPU clipping planes, part picking HUD.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="9" y="25" width="16" height="3" rx="1.5" fill="rgba(130, 109, 246, 0.14)" />
-      <path d="M13 25l1-3h6l1 3" />
-      <path d="M15.2 22l-8-8.2 3.2-3.2 8.2 7.6" fill="rgba(130, 109, 246, 0.12)" />
-      <path d="M9.8 11.2L15 6.5l7.5 3.6-1.5 3.2-6-2.5" />
-      <circle cx="8.2" cy="12.5" r="3" fill="#1C1C20" />
-      <circle cx="8.2" cy="12.5" r="1.1" fill="#6FD3FF" stroke="none" />
-      <circle cx="17.2" cy="20" r="2.6" fill="#1C1C20" />
-      <circle cx="17.2" cy="20" r="1" fill="#6FD3FF" stroke="none" />
-      <rect x="21.4" y="9.5" width="2.4" height="4" rx="0.8" transform="rotate(24 22.6 11.5)" />
-      <path d="M24 10.2l2.8-.6 1 1.4M23.2 13.4l2.4 1.6 1.5-.8" stroke="#F4F4F6" />
+      <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="rgba(130, 109, 246, 0.14)" />
+      <path d="M13 25l1.2-3.2h5.6L21 25" />
+      <path d="M14.5 22.2L5.8 13.8l3.4-3.6 10 7.6z" fill="rgba(130, 109, 246, 0.12)" />
+      <path d="M8.2 9.4l6.6-5 1.8 4.4-6.4 4.6z" fill="rgba(130, 109, 246, 0.12)" />
+      <path d="M15.5 4.2a2.4 2.4 0 0 0 0 4.8l6 2.4 1.4-3.4z" fill="#21202E" />
+      <circle cx="7.5" cy="12" r="2.7" fill="#1C1C20" />
+      <circle cx="7.5" cy="12" r="1.05" fill="#6FD3FF" stroke="none" />
+      <circle cx="17" cy="20" r="2.7" fill="#1C1C20" />
+      <circle cx="17" cy="20" r="1.05" fill="#6FD3FF" stroke="none" />
+      <rect x="21.2" y="7.6" width="2.4" height="4.4" rx="0.9" transform="rotate(22 22.4 9.8)" fill="#1C1C20" />
+      <path d="M24.2 9.1h2.8l.6 1.7M23 11.7l1.6 2 1.9-.7" stroke="#F4F4F6" />
     </svg>`,
   },
   {
@@ -75,15 +76,23 @@ const PROJECTS = [
   },
 ];
 
+const HERO_ARROW = `<svg class="btn-hero-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" /></svg>`;
+
 export default {
   id: 'home',
   title: 'Interactive 3D · Real-Time Graphics · Computational Imaging',
   mount({ root, sm }) {
     root.innerHTML = `
       <section class="hero">
-        <p class="kicker">Tech-Art Engineering &amp; Computational Graphics Lab</p>
+        <p class="kicker">Stella Nguyen · CG Technical Artist &rarr; Real-Time Graphics &amp; XR</p>
         <h1><span>From spatial design &amp; CGI</span><br/>to real-time graphics &amp; imaging.</h1>
         <p class="lead">Four technical pillars engineered with Three.js, custom GLSL shaders, and linear-space validation — bridging physical light transport, camera geometry, articulated kinematics, and production CGI.</p>
+        <div class="hero-actions">
+          <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="https://github.com/stellang1704" target="_blank" rel="noopener"><span class="btn-hero-label">GitHub</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="/cv-placeholder.html" target="_blank" rel="noopener"><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
+        </div>
       </section>
       <section class="pillars">
         ${PROJECTS.map(

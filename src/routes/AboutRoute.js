@@ -33,7 +33,7 @@ export default {
           <h2>Engineering &amp; Research Focus</h2>
           <p>Core focus: <em>real-time spatial illumination, radiometric simulation, and depth-guided environment reconstruction for
           spatial computing and interactive 3D</em>. All case studies are engineered as independent technical prototypes with reproducible numerical verification.</p>
-          <p class="muted mono">Contact · CV · GitHub: <a href="https://github.com/stellang1704" target="_blank" rel="noopener">stellang1704</a></p>
+          <p class="muted mono">Contact: <a href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV">stella.ng1704@gmail.com</a> · GitHub: <a href="https://github.com/stellang1704" target="_blank" rel="noopener">stellang1704</a> · <a href="/cv-placeholder.html" target="_blank" rel="noopener">CV &nearr;</a></p>
         </div>
       </section>`;
 
