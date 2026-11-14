@@ -1,8 +1,11 @@
 import './core/telemetry.js'; // must load first to capture console/WebGL errors
+import { inject } from '@vercel/analytics';
 import './styles.css';
 import { SceneManager } from './core/SceneManager.js';
 import { Router } from './core/Router.js';
 import { LoaderController } from './core/LoaderController.js';
+
+inject();
 
 const loader = new LoaderController();
 if (typeof window !== 'undefined') {
