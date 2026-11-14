@@ -11,6 +11,14 @@ const PROJECTS = [
     domain: 'Real-Time Lighting',
     title: 'Hybrid Architectural Lighting',
     text: 'Decoupled uv1 precomputed GI + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="#6FD3FF" />
+      <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="rgba(130, 109, 246, 0.14)" />
+      <path d="M16 23v-5.2m0 0l-2.3-2.3M16 17.8l2.3-2.3" stroke="#F4F4F6" />
+      <rect x="12.5" y="23" width="7" height="2" rx="1" />
+      <rect x="13" y="25" width="6" height="2" rx="1" />
+      <path d="M14.3 27a1.7 1.7 0 0 0 3.4 0" />
+    </svg>`,
   },
   {
     href: '/spatial-imaging',
@@ -18,6 +26,16 @@ const PROJECTS = [
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     text: 'FloatType optical depth pass, direct OpenGL camera-space back-projection, calibration plane RMSE and ΔX/ΔY spans.',
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 9h7M6.5 9v3M22 9h7M25.5 9v3" stroke="#6FD3FF" />
+      <rect x="5" y="12" width="3" height="6" rx="1.2" />
+      <rect x="24" y="12" width="3" height="6" rx="1.2" />
+      <path d="M8 14h4M20 14h4" />
+      <path d="M10.5 18l-1.5 5M21.5 18l1.5 5" />
+      <rect x="12" y="11" width="8" height="9" rx="2" fill="rgba(130, 109, 246, 0.16)" />
+      <circle cx="16" cy="15.5" r="2.4" stroke="#F4F4F6" />
+      <circle cx="16" cy="15.5" r="0.8" fill="#6FD3FF" stroke="none" />
+    </svg>`,
   },
   {
     href: '/robotic-arm',
@@ -25,6 +43,18 @@ const PROJECTS = [
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
     text: 'Pure-JS homogeneous FK matrix chain verified against scene graph matrixWorld, GPU clipping planes, part picking HUD.',
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="9" y="25" width="16" height="3" rx="1.5" fill="rgba(130, 109, 246, 0.14)" />
+      <path d="M13 25l1-3h6l1 3" />
+      <path d="M15.2 22l-8-8.2 3.2-3.2 8.2 7.6" fill="rgba(130, 109, 246, 0.12)" />
+      <path d="M9.8 11.2L15 6.5l7.5 3.6-1.5 3.2-6-2.5" />
+      <circle cx="8.2" cy="12.5" r="3" fill="#1C1C20" />
+      <circle cx="8.2" cy="12.5" r="1.1" fill="#6FD3FF" stroke="none" />
+      <circle cx="17.2" cy="20" r="2.6" fill="#1C1C20" />
+      <circle cx="17.2" cy="20" r="1" fill="#6FD3FF" stroke="none" />
+      <rect x="21.4" y="9.5" width="2.4" height="4" rx="0.8" transform="rotate(24 22.6 11.5)" />
+      <path d="M24 10.2l2.8-.6 1 1.4M23.2 13.4l2.4 1.6 1.5-.8" stroke="#F4F4F6" />
+    </svg>`,
   },
   {
     href: '/cgi',
@@ -32,6 +62,16 @@ const PROJECTS = [
     domain: 'CGI & Compositing',
     title: 'Commercial 3D & LookDev R&D',
     text: 'High-fidelity look development, spectral light transport, camera matchmoving, and multi-pass ACES linear compositing.',
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M6 8H4.5A1.5 1.5 0 0 0 3 9.5v13A1.5 1.5 0 0 0 4.5 24h23a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 27.5 8H26" />
+      <path d="M3 20h26" />
+      <rect x="15.2" y="21.4" width="1.6" height="1.6" fill="#6FD3FF" stroke="none" />
+      <path d="M13 24v2.5c0 .8-.8 1.5-2 1.5h10c-1.2 0-2-.7-2-1.5V24" />
+      <path d="M9.5 20a4 4 0 0 1 1.7-5.5 4.5 4.5 0 0 1 8.8-1 3.8 3.8 0 0 1 2.5 6.5" fill="rgba(130, 109, 246, 0.16)" />
+      <path d="M13.5 18.2a2.7 2.7 0 0 1 4.6-1.4" stroke="#F4F4F6" />
+      <path d="M16 4v2.2M11 6.2l1.5 1.5M21 6.2l-1.5 1.5" stroke="#6FD3FF" />
+      <path d="M7 10v3M5.5 11.5h3M25 10v3M23.5 11.5h3" stroke="#F4F4F6" />
+    </svg>`,
   },
 ];
 
@@ -49,6 +89,7 @@ export default {
         ${PROJECTS.map(
           (p) => `
           <a class="card" href="${p.href}" data-link>
+            <div class="card-icon">${p.icon}</div>
             <span class="alloc">${p.no} // ${p.domain}</span>
             <h3>${p.title}</h3>
             <p>${p.text}</p>
@@ -97,7 +138,7 @@ export default {
 
     const group = new THREE.Group();
     group.add(points, core, wire);
-    group.position.x = 2.6;
+    group.position.set(2.6, 0.45, 0);
     scene.add(group);
 
     scene.add(new THREE.HemisphereLight(0x826df6, 0x141416, 0.8));
