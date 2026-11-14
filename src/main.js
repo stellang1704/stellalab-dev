@@ -27,5 +27,13 @@ const router = new Router({
   notFound: () => import('./routes/NotFoundRoute.js'),
 });
 
+const LAUNCH_YEAR = 2026;
+const copyrightYearEl = document.getElementById('copyright-year');
+if (copyrightYearEl) {
+  const currentYear = new Date().getFullYear();
+  copyrightYearEl.textContent =
+    currentYear > LAUNCH_YEAR ? `${LAUNCH_YEAR}\u2013${currentYear}` : `${LAUNCH_YEAR}`;
+}
+
 loader.runInitialBoot(router.start());
 
