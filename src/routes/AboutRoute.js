@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
+import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 
 let scene;
-let onScroll;
+let backToTop;
 
 export default {
   id: 'about',
@@ -179,12 +180,7 @@ export default {
         </div>
       </section>
 
-      <button type="button" class="back-to-top" id="about-top-btn" aria-label="Back to top">
-        <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" />
-        </svg>
-        <span class="back-to-top-tip" aria-hidden="true">Back to top</span>
-      </button>`;
+      ${renderBackToTopButton('about-top-btn')}`;
 
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x141416);
@@ -194,28 +190,13 @@ export default {
 
     gsap.from('.about .panel', { y: 24, autoAlpha: 0, stagger: 0.1, duration: 0.55, ease: 'power2.out' });
 
-    const topBtn = root.querySelector('#about-top-btn');
-    const lastPanel = root.querySelector('.about .panel:last-child');
-    onScroll = () => {
-      topBtn.classList.toggle('is-visible', window.scrollY > 120);
-      if (lastPanel) {
-        const rect = lastPanel.getBoundingClientRect();
-        const clampedBottom = Math.max(28, window.innerHeight - rect.bottom);
-        topBtn.style.bottom = `${clampedBottom}px`;
-      }
-    };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll, { passive: true });
-    topBtn.addEventListener('click', () => {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    });
-    onScroll();
+    backToTop = attachBackToTop(root, '#about-top-btn', () => root.querySelector('.about .panel:last-child'));
 
     sm.setView({ scene, camera });
   },
   unmount() {
-    window.removeEventListener('scroll', onScroll);
-    window.removeEventListener('resize', onScroll);
+    backToTop?.destroy();
+    backToTop = null;
     disposeObject(scene);
     scene = null;
   },

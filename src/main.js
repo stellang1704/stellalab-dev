@@ -38,7 +38,15 @@ if (copyrightYearEl) {
     currentYear > LAUNCH_YEAR ? `${LAUNCH_YEAR}\u2013${currentYear}` : `${LAUNCH_YEAR}`;
 }
 
-loader.runInitialBoot(router.start());
+if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathname)) {
+  if (loader.overlayEl) {
+    loader.overlayEl.style.display = 'none';
+  }
+  loader.hide();
+  router.start();
+} else {
+  loader.runInitialBoot(router.start());
+}
 
 if (typeof document !== 'undefined') {
   let toastTimer = null;

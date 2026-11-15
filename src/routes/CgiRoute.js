@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
+import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { CGI_PROJECTS, CGI_CATEGORIES } from '../data/cgiProjects.js';
 
-let scene, camera, gridGroup;
+let scene, camera, backToTop;
 
 /**
  * Procedural canvas thumbnail generator creating distinctive Tech-Art visuals
@@ -176,6 +177,7 @@ export default {
     };
 
     root.innerHTML = `
+      <div class="about-grid-bg" aria-hidden="true"></div>
       <div class="cgi-container">
         <header class="cgi-header">
           <p class="kicker">Pillar 04 · Commercial 3D · Archviz · Compositing</p>
@@ -193,6 +195,8 @@ export default {
           ${renderProjects(currentCategory)}
         </div>
       </div>
+
+      ${renderBackToTopButton('cgi-top-btn')}
     `;
 
     // Draw procedural canvas visuals for each project card
@@ -213,6 +217,7 @@ export default {
       root.querySelectorAll('.filter-btn').forEach((b) => b.classList.toggle('active', b === btn));
       root.querySelector('#cgi-grid').innerHTML = renderProjects(currentCategory);
       updateCanvases();
+      backToTop?.update();
       gsap.from('#cgi-grid .cgi-card', {
         y: 20,
         autoAlpha: 0,
@@ -222,54 +227,21 @@ export default {
       });
     });
 
-    // 3D Background scene: Prismatic architectural light shards
+    // Flat backdrop matching About page
     scene = new THREE.Scene();
     scene.background = new THREE.Color(0x141416);
-    scene.fog = new THREE.FogExp2(0x141416, 0.018);
 
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0, 14);
+    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
+    camera.position.set(0, 0, 10);
 
-    gridGroup = new THREE.Group();
-    const planeGeo = new THREE.PlaneGeometry(32, 32, 24, 24);
-    const wireMat = new THREE.MeshBasicMaterial({
-      color: 0x826df6,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.09,
-    });
-    const gridMesh = new THREE.Mesh(planeGeo, wireMat);
-    gridMesh.rotation.x = -Math.PI / 2.3;
-    gridMesh.position.set(0, -5, -4);
-    gridGroup.add(gridMesh);
+    const cgiContainer = root.querySelector('.cgi-container');
+    backToTop = attachBackToTop(
+      root,
+      '#cgi-top-btn',
+      () => root.querySelector('#cgi-grid .cgi-card:last-child') || cgiContainer,
+    );
 
-    // Subtle floating geometric light prism
-    const prismGeo = new THREE.OctahedronGeometry(2.4, 0);
-    const prismMat = new THREE.MeshStandardMaterial({
-      color: 0x24242e,
-      roughness: 0.2,
-      metalness: 0.8,
-      wireframe: true,
-    });
-    const prism = new THREE.Mesh(prismGeo, prismMat);
-    prism.position.set(6.5, 1, -2);
-    gridGroup.add(prism);
-
-    const light1 = new THREE.DirectionalLight(0x826df6, 2.0);
-    light1.position.set(5, 10, 8);
-    scene.add(light1);
-    scene.add(new THREE.AmbientLight(0x141418, 1.5));
-    scene.add(gridGroup);
-
-    sm.setView({
-      scene,
-      camera,
-      update(dt) {
-        prism.rotation.y += dt * 0.2;
-        prism.rotation.x += dt * 0.1;
-        gridMesh.rotation.z += dt * 0.015;
-      },
-    });
+    sm.setView({ scene, camera });
 
     gsap.from('.cgi-header, .filter-bar, .cgi-card', {
       y: 24,
@@ -280,9 +252,11 @@ export default {
     });
   },
   unmount() {
+    backToTop?.destroy();
+    backToTop = null;
     if (scene) {
       disposeObject(scene);
-      scene = camera = gridGroup = null;
+      scene = camera = null;
     }
   },
 };

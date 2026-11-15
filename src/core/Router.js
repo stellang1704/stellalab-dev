@@ -96,14 +96,34 @@ export class Router {
     return { loader: this.notFound, params: {} };
   }
 
+  isKnownRoute(path) {
+    return this._matchRoute(Router.normalize(path)).loader !== this.notFound;
+  }
+
   async _swap(path) {
+    const getRevealTargets = () => {
+      if (!this.root) return [];
+      const hudShell = typeof this.root.querySelector === 'function' ? this.root.querySelector('.hud-shell') : null;
+      if (hudShell?.children?.length) return [...hudShell.children];
+      if (!this.root.children?.length) return [this.root];
+      return [...this.root.children].filter(
+        (el) => !el.classList?.contains('back-to-top') && !el.classList?.contains('about-grid-bg'),
+      );
+    };
+
     const swapExecution = async () => {
       const { loader, params } = this._matchRoute(path);
       const mod = (await loader()).default;
 
       if (this.current) {
         if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined') {
-          await gsap.to(this.root, { autoAlpha: 0, y: 12, duration: 0.25, ease: 'power2.in' });
+          const glCanvas = document.getElementById('gl');
+          const exitTargets = getRevealTargets();
+          await gsap.to(glCanvas ? [...exitTargets, glCanvas] : exitTargets, {
+            autoAlpha: 0,
+            duration: 0.2,
+            ease: 'power2.in',
+          });
         }
         this.current.unmount?.();
         this.sm?.clearView?.();
@@ -112,14 +132,20 @@ export class Router {
       if (this.root) {
         this.root.innerHTML = '';
       }
+      if (typeof window !== 'undefined') {
+        window.scrollTo(0, 0);
+      }
       const pageTitle = typeof mod.title === 'function' ? mod.title(params) : mod.title;
       if (typeof document !== 'undefined') {
         document.title = `${pageTitle} · STELLALAB.DEV`;
 
         // Active state highlighting for navigation links
+        const isNotFound = loader === this.notFound;
         document.querySelectorAll('a[data-link]').forEach((a) => {
           const linkPath = Router.normalize(new URL(a.href).pathname);
-          const isActive = linkPath === path || (linkPath !== '/' && path.startsWith(linkPath));
+          const isActive =
+            !isNotFound &&
+            (linkPath === path || (linkPath !== '/' && path.startsWith(`${linkPath}/`)));
           a.classList.toggle('active', isActive);
         });
 
@@ -141,19 +167,50 @@ export class Router {
         loadingManager: this.loadingManager,
       });
 
-      if (typeof window !== 'undefined') {
-        window.scrollTo(0, 0);
-      }
-      if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined') {
-        await gsap.fromTo(this.root, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.38, ease: 'power2.out', clearProps: 'transform' });
+      if (typeof gsap !== 'undefined' && this.root) {
+        const enterTargets = getRevealTargets();
+        if (enterTargets.length) {
+          gsap.set(enterTargets, { opacity: 0, y: -10 });
+        }
       }
     };
 
-    if (this.loader && typeof this.loader.trackTask === 'function') {
+    const shouldTrackLoader =
+      this.loader && typeof this.loader.trackTask === 'function' && this.isKnownRoute(path);
+    if (shouldTrackLoader) {
       const navLabel = ROUTE_LABELS[path] ?? path;
       await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`);
     } else {
       await swapExecution();
+    }
+
+    if (typeof gsap !== 'undefined' && typeof document !== 'undefined') {
+      const glCanvas = document.getElementById('gl');
+      const isProjectHudRoute =
+        this.current?.id === 'lightspace' ||
+        this.current?.id === 'spatial-imaging' ||
+        this.current?.id === 'robotic-arm';
+
+      if (glCanvas) {
+        const glTween = gsap.to(glCanvas, {
+          autoAlpha: 1,
+          duration: 0.28,
+          ease: 'power2.out',
+          clearProps: 'opacity,visibility',
+        });
+        if (isProjectHudRoute) {
+          await glTween;
+        }
+      }
+      if (this.root) {
+        const targets = getRevealTargets();
+        gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
+        await gsap.fromTo(
+          targets,
+          { opacity: 0, y: -10 },
+          { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out', clearProps: 'opacity,transform' },
+        );
+      }
     }
   }
 }

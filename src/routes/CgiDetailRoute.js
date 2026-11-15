@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
+import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backdropGroup;
+let scene, camera, backdropGroup, backToTop;
 
 function renderDetailedViewport(canvas, project) {
   const ctx = canvas.getContext('2d');
@@ -277,6 +278,7 @@ export default {
           </div>
         </section>
       </div>
+      ${renderBackToTopButton('cgi-detail-top-btn')}
     `;
 
     // Render primary viewport canvas
@@ -318,6 +320,12 @@ export default {
       },
     });
 
+    backToTop = attachBackToTop(
+      root,
+      '#cgi-detail-top-btn',
+      () => root.querySelector('.cgi-gallery-item:last-child') || root.querySelector('.cgi-detail'),
+    );
+
     gsap.from('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', {
       y: 20,
       autoAlpha: 0,
@@ -327,6 +335,8 @@ export default {
     });
   },
   unmount() {
+    backToTop?.destroy();
+    backToTop = null;
     if (scene) {
       disposeObject(scene);
       scene = camera = backdropGroup = null;
