@@ -11,7 +11,7 @@ const PROJECTS = [
     domain: 'Real-Time Lighting',
     title: 'Hybrid Architectural Lighting',
     text: 'Decoupled uv1 precomputed GI + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="#6FD3FF" />
       <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="rgba(130, 109, 246, 0.14)" />
       <path d="M16 23v-5.2m0 0l-2.3-2.3M16 17.8l2.3-2.3" stroke="#F4F4F6" />
@@ -26,15 +26,16 @@ const PROJECTS = [
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     text: 'FloatType optical depth pass, direct OpenGL camera-space back-projection, calibration plane RMSE and ΔX/ΔY spans.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M3 9h7M6.5 9v3M22 9h7M25.5 9v3" stroke="#6FD3FF" />
-      <rect x="5" y="12" width="3" height="6" rx="1.2" />
-      <rect x="24" y="12" width="3" height="6" rx="1.2" />
-      <path d="M8 14h4M20 14h4" />
-      <path d="M10.5 18l-1.5 5M21.5 18l1.5 5" />
-      <rect x="12" y="11" width="8" height="9" rx="2" fill="rgba(130, 109, 246, 0.16)" />
-      <circle cx="16" cy="15.5" r="2.4" stroke="#F4F4F6" />
-      <circle cx="16" cy="15.5" r="0.8" fill="#6FD3FF" stroke="none" />
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="#6FD3FF" />
+      <rect x="5" y="7.7" width="3" height="6" rx="1.2" />
+      <rect x="24" y="7.7" width="3" height="6" rx="1.2" />
+      <path d="M8 9.7h4M20 9.7h4" />
+      <path d="M10.5 13.7l-1.5 5M21.5 13.7l1.5 5" />
+      <rect x="12" y="6.7" width="8" height="9" rx="2" fill="rgba(130, 109, 246, 0.16)" />
+      <circle cx="16" cy="11.2" r="2.4" stroke="#F4F4F6" />
+      <circle cx="16" cy="11.2" r="0.8" fill="#6FD3FF" stroke="none" />
+      <path d="M12.5 19.5a5 5 0 0 0 7 0M10.5 22.1a7.5 7.5 0 0 0 11 0M8.5 24.7a10 10 0 0 0 15 0" stroke="#6FD3FF" />
     </svg>`,
   },
   {
@@ -43,7 +44,7 @@ const PROJECTS = [
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
     text: 'Pure-JS homogeneous FK matrix chain verified against scene graph matrixWorld, GPU clipping planes, part picking HUD.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="rgba(130, 109, 246, 0.14)" />
       <path d="M13 25l1.2-3.2h5.6L21 25" />
       <path d="M14.5 22.2L5.8 13.8l3.4-3.6 10 7.6z" fill="rgba(130, 109, 246, 0.12)" />
@@ -63,7 +64,7 @@ const PROJECTS = [
     domain: 'CGI & Compositing',
     title: 'Commercial 3D & LookDev R&D',
     text: 'High-fidelity look development, spectral light transport, camera matchmoving, and multi-pass ACES linear compositing.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M6 8H4.5A1.5 1.5 0 0 0 3 9.5v13A1.5 1.5 0 0 0 4.5 24h23a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 27.5 8H26" />
       <path d="M3 20h26" />
       <rect x="15.2" y="21.4" width="1.6" height="1.6" fill="#6FD3FF" stroke="none" />
@@ -91,7 +92,7 @@ export default {
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="https://github.com/stellang1704" target="_blank" rel="noopener"><span class="btn-hero-label">GitHub</span>${HERO_ARROW}</a>
-          <a class="btn-hero" href="/cv-placeholder.html" target="_blank" rel="noopener"><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
         </div>
       </section>
       <section class="pillars">

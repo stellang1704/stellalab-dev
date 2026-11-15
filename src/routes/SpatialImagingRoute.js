@@ -220,7 +220,7 @@ export default {
 
     // ── interaction ──
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-    camera.position.set(9, 6, 11);
+    camera.position.set(-9, 6, 11);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.5, 2);
     controls.enableDamping = true;
@@ -243,7 +243,7 @@ export default {
       root.querySelector('#si-pitch').value = state.pitch;
       root.querySelector('#si-pitch-o').textContent = `${state.pitch}°`;
       applyGimbal();
-      gsap.to(camera.position, { x: 22, y: 26, z: 30, duration: 1.4, ease: 'power2.inOut' });
+      gsap.to(camera.position, { x: -22, y: 26, z: 30, duration: 1.4, ease: 'power2.inOut' });
       gsap.to(controls.target, { x: 0, y: 4, z: -12, duration: 1.4, ease: 'power2.inOut' });
     });
     for (const id of ['pitch', 'yaw']) {

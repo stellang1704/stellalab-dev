@@ -1,6 +1,10 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
 
+const ROUTE_LABELS = {
+  '/about': 'ABOUT & BACKGROUND',
+};
+
 /**
  * History-API SPA router supporting exact and parameterized routes (e.g. `/cgi/:slug`).
  * Route modules export:
@@ -141,12 +145,13 @@ export class Router {
         window.scrollTo(0, 0);
       }
       if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined') {
-        await gsap.fromTo(this.root, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.38, ease: 'power2.out' });
+        await gsap.fromTo(this.root, { autoAlpha: 0, y: 12 }, { autoAlpha: 1, y: 0, duration: 0.38, ease: 'power2.out', clearProps: 'transform' });
       }
     };
 
     if (this.loader && typeof this.loader.trackTask === 'function') {
-      await this.loader.trackTask(swapExecution(), `NAVIGATING // ${path}`);
+      const navLabel = ROUTE_LABELS[path] ?? path;
+      await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`);
     } else {
       await swapExecution();
     }

@@ -43,6 +43,20 @@ loader.runInitialBoot(router.start());
 if (typeof document !== 'undefined') {
   let toastTimer = null;
   document.addEventListener('click', (e) => {
+    const hudToggle = e.target.closest('.hud-toggle');
+    if (hudToggle) {
+      const shell = hudToggle.closest('.hud-shell');
+      if (shell) {
+        const collapsed = shell.classList.toggle('is-collapsed');
+        const label = collapsed ? 'Expand HUD' : 'Minimize HUD';
+        hudToggle.setAttribute('aria-expanded', String(!collapsed));
+        hudToggle.setAttribute('aria-label', label);
+        const tip = hudToggle.querySelector('.hud-toggle-tip');
+        if (tip) tip.textContent = label;
+      }
+      return;
+    }
+
     const mailLink = e.target.closest('a[href^="mailto:"]');
     if (!mailLink) return;
     const email = mailLink.getAttribute('href').replace(/^mailto:/, '').split('?')[0];

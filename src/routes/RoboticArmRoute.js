@@ -184,7 +184,7 @@ export default {
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     camera.position.set(3.2, 2.6, 3.6);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(-0.6, 1.1, 0);
+    controls.target.set(0, 1.1, 0);
     controls.enableDamping = true;
     gsap.from(camera.position, { x: 6, y: 5, z: 7, duration: 1.6, ease: 'power3.out' });
 
