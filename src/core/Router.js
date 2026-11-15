@@ -106,9 +106,7 @@ export class Router {
       const hudShell = typeof this.root.querySelector === 'function' ? this.root.querySelector('.hud-shell') : null;
       if (hudShell?.children?.length) return [...hudShell.children];
       if (!this.root.children?.length) return [this.root];
-      return [...this.root.children].filter(
-        (el) => !el.classList?.contains('back-to-top') && !el.classList?.contains('about-grid-bg'),
-      );
+      return [...this.root.children].filter((el) => !el.classList?.contains('back-to-top'));
     };
 
     const swapExecution = async () => {
@@ -170,7 +168,10 @@ export class Router {
       if (typeof gsap !== 'undefined' && this.root) {
         const enterTargets = getRevealTargets();
         if (enterTargets.length) {
-          gsap.set(enterTargets, { opacity: 0, y: -10 });
+          gsap.set(enterTargets, {
+            opacity: 0,
+            y: (_, el) => (el.classList?.contains('about-grid-bg') ? 0 : -10),
+          });
         }
       }
     };
@@ -207,7 +208,7 @@ export class Router {
         gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
         await gsap.fromTo(
           targets,
-          { opacity: 0, y: -10 },
+          { opacity: 0, y: (_, el) => (el.classList?.contains('about-grid-bg') ? 0 : -10) },
           { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out', clearProps: 'opacity,transform' },
         );
       }
