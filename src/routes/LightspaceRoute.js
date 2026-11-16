@@ -177,7 +177,7 @@ function sunDirection(azDeg, elDeg) {
 
 export default {
   id: 'lightspace',
-  title: '01 · Hybrid Architectural Lighting',
+  title: 'Lightspace',
   mount({ root, sm }) {
     const renderer = sm.renderer;
     const controlsHTML = `

@@ -1,9 +1,30 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
+import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
 const ROUTE_LABELS = {
+  '/': 'HOME',
+  '/lightspace': 'LIGHTSPACE',
+  '/spatial-imaging': 'SPATIAL IMAGING',
+  '/robotic-arm': 'ROBOTIC ARM',
+  '/cgi': 'CGI & COMP',
   '/about': 'ABOUT & BACKGROUND',
 };
+
+const ROUTE_TITLES = {
+  '/': 'stellalab.dev',
+  '/lightspace': 'Lightspace',
+  '/spatial-imaging': 'Spatial Imaging',
+  '/robotic-arm': 'Robotic Arm',
+  '/cgi': 'CGI & Comp',
+  '/about': 'About',
+};
+
+const HUD_ROUTE_IDS = new Set(['lightspace', 'spatial-imaging', 'robotic-arm']);
+
+function formatDocumentTitle(pageTitle) {
+  return !pageTitle || pageTitle === 'stellalab.dev' ? 'stellalab.dev' : `${pageTitle} · stellalab`;
+}
 
 /**
  * History-API SPA router supporting exact and parameterized routes (e.g. `/cgi/:slug`).
@@ -35,7 +56,11 @@ export class Router {
     }
 
     if (typeof window !== 'undefined') {
-      window.addEventListener('popstate', () => this._render(location.pathname));
+      window.addEventListener('popstate', () => {
+        const p = Router.normalize(location.pathname);
+        this._syncTitleForPath(p);
+        this._render(p);
+      });
     }
   }
 
@@ -45,14 +70,29 @@ export class Router {
   }
 
   start() {
-    return this._render(location.pathname);
+    const path = Router.normalize(location.pathname);
+    this._syncTitleForPath(path);
+    return this._render(path);
   }
 
   navigate(path) {
     const p = Router.normalize(path);
     if (p === Router.normalize(location.pathname)) return this.busy;
+    this._syncTitleForPath(p);
     history.pushState({}, '', p);
     return this._render(p);
+  }
+
+  _syncTitleForPath(path) {
+    if (typeof document === 'undefined') return;
+    if (!this.isKnownRoute(path)) {
+      document.title = formatDocumentTitle('404');
+      return;
+    }
+    const immediate = ROUTE_TITLES[path];
+    if (immediate) {
+      document.title = formatDocumentTitle(immediate);
+    }
   }
 
   _render(path) {
@@ -97,7 +137,10 @@ export class Router {
   }
 
   isKnownRoute(path) {
-    return this._matchRoute(Router.normalize(path)).loader !== this.notFound;
+    const { loader, params } = this._matchRoute(Router.normalize(path));
+    if (loader === this.notFound) return false;
+    if (params?.slug && !getCgiProjectBySlug(params.slug)) return false;
+    return true;
   }
 
   async _swap(path) {
@@ -108,6 +151,9 @@ export class Router {
       if (!this.root.children?.length) return [this.root];
       return [...this.root.children].filter((el) => !el.classList?.contains('back-to-top'));
     };
+
+    const isKnown = this.isKnownRoute(path);
+    const isInitialBoot404 = !this.current && !isKnown;
 
     const swapExecution = async () => {
       const { loader, params } = this._matchRoute(path);
@@ -135,10 +181,10 @@ export class Router {
       }
       const pageTitle = typeof mod.title === 'function' ? mod.title(params) : mod.title;
       if (typeof document !== 'undefined') {
-        document.title = `${pageTitle} · STELLALAB.DEV`;
+        document.title = formatDocumentTitle(pageTitle);
 
         // Active state highlighting for navigation links
-        const isNotFound = loader === this.notFound;
+        const isNotFound = !isKnown;
         document.querySelectorAll('a[data-link]').forEach((a) => {
           const linkPath = Router.normalize(new URL(a.href).pathname);
           const isActive =
@@ -165,21 +211,22 @@ export class Router {
         loadingManager: this.loadingManager,
       });
 
-      if (typeof gsap !== 'undefined' && this.root) {
+      const isHudRoute = HUD_ROUTE_IDS.has(mod.id);
+
+      if (typeof gsap !== 'undefined' && this.root && !isInitialBoot404) {
         const enterTargets = getRevealTargets();
         if (enterTargets.length) {
           gsap.set(enterTargets, {
             opacity: 0,
-            y: (_, el) => (el.classList?.contains('about-grid-bg') ? 0 : -10),
+            ...(isHudRoute ? { y: -10 } : {}),
           });
         }
       }
     };
 
-    const shouldTrackLoader =
-      this.loader && typeof this.loader.trackTask === 'function' && this.isKnownRoute(path);
+    const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
-      const navLabel = ROUTE_LABELS[path] ?? path;
+      const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? 'CGI & COMP' : path);
       await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`);
     } else {
       await swapExecution();
@@ -187,10 +234,7 @@ export class Router {
 
     if (typeof gsap !== 'undefined' && typeof document !== 'undefined') {
       const glCanvas = document.getElementById('gl');
-      const isProjectHudRoute =
-        this.current?.id === 'lightspace' ||
-        this.current?.id === 'spatial-imaging' ||
-        this.current?.id === 'robotic-arm';
+      const isProjectHudRoute = HUD_ROUTE_IDS.has(this.current?.id);
 
       if (glCanvas) {
         const glTween = gsap.to(glCanvas, {
@@ -206,11 +250,21 @@ export class Router {
       if (this.root) {
         const targets = getRevealTargets();
         gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
-        await gsap.fromTo(
-          targets,
-          { opacity: 0, y: (_, el) => (el.classList?.contains('about-grid-bg') ? 0 : -10) },
-          { opacity: 1, y: 0, duration: 0.3, ease: 'power2.out', clearProps: 'opacity,transform' },
-        );
+        if (isInitialBoot404) {
+          gsap.set(targets, { clearProps: 'opacity,transform' });
+        } else {
+          await gsap.fromTo(
+            targets,
+            { opacity: 0, ...(isProjectHudRoute ? { y: -10 } : {}) },
+            {
+              opacity: 1,
+              ...(isProjectHudRoute ? { y: 0 } : {}),
+              duration: 0.26,
+              ease: 'power2.out',
+              clearProps: 'opacity,transform',
+            },
+          );
+        }
       }
     }
   }

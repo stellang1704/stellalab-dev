@@ -39,11 +39,26 @@ if (copyrightYearEl) {
 }
 
 if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathname)) {
+  loader.isVisible = false;
+  loader.renderer?.stop?.();
   if (loader.overlayEl) {
-    loader.overlayEl.style.display = 'none';
+    loader.overlayEl.setAttribute('aria-busy', 'false');
+    loader.overlayEl.classList.add('is-hidden');
+    loader.overlayEl.style.opacity = '0';
+    loader.overlayEl.style.visibility = 'hidden';
+    loader.overlayEl.style.pointerEvents = 'none';
   }
-  loader.hide();
-  router.start();
+  document.body?.classList?.remove('is-loading');
+  (async () => {
+    try {
+      await router.start();
+      if (typeof document !== 'undefined' && document.fonts?.ready) {
+        await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 350))]);
+      }
+    } finally {
+      document.documentElement?.classList?.remove('is-404-boot');
+    }
+  })();
 } else {
   loader.runInitialBoot(router.start());
 }

@@ -6,16 +6,53 @@
     <meta name="description" content="STELLALAB.DEV — Interactive 3D, real-time lighting, computational imaging and spatial computing lab by Stella (@stellang1704)." />
     <meta name="theme-color" content="#141416" />
     <meta name="color-scheme" content="dark" />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
 
     <!-- Google Fonts: Space Grotesk (geometric headers), Inter (body), JetBrains Mono (code & telemetry) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/styles.css" />
 
-    <title>STELLALAB.DEV</title>
+    <title>stellalab.dev</title>
+    <script>
+      (function () {
+        var p = location.pathname.replace(/\/+$/, '') || '/';
+        var titles = {
+          '/': 'stellalab.dev',
+          '/lightspace': 'Lightspace · stellalab',
+          '/spatial-imaging': 'Spatial Imaging · stellalab',
+          '/robotic-arm': 'Robotic Arm · stellalab',
+          '/cgi': 'CGI & Comp · stellalab',
+          '/about': 'About · stellalab'
+        };
+        if (titles[p]) {
+          document.title = titles[p];
+        } else {
+          var m = p.match(/^\/cgi\/([^/]+)$/);
+          var slugs = ['core-axis', 'glass-horizon', 'aura-kinetic', 'neo-metropol-fooh', 'prism-synesthesia'];
+          if (!m || slugs.indexOf(m[1]) === -1) {
+            document.title = '404 · stellalab';
+            document.documentElement.classList.add('is-404-boot');
+          }
+        }
+      })();
+    </script>
     <style>
       /* Immediate first-paint protection: Void #141416 background */
+      html {
+        background-color: #141416;
+      }
+      html.is-404-boot body {
+        height: 100vh;
+        overflow: hidden;
+      }
+      html.is-404-boot body > * {
+        opacity: 0;
+      }
+      html.is-404-boot #loader {
+        display: none;
+      }
       #loader {
         position: fixed;
         inset: 0;

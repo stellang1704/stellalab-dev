@@ -141,7 +141,7 @@ function renderProceduralThumb(canvas, project) {
 
 export default {
   id: 'cgi',
-  title: '04 · CGI & Compositing',
+  title: 'CGI & Comp',
   mount({ root, sm }) {
     let currentCategory = 'All';
 

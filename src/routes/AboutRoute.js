@@ -8,7 +8,7 @@ let backToTop;
 
 export default {
   id: 'about',
-  title: 'About & Background',
+  title: 'About',
   mount({ root, sm }) {
     root.innerHTML = `
       <div class="about-grid-bg" aria-hidden="true"></div>

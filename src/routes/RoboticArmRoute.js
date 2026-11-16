@@ -18,7 +18,7 @@ let ctx = null;
 
 export default {
   id: 'robotic-arm',
-  title: '03 · Articulated Robotic Arm',
+  title: 'Robotic Arm',
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({

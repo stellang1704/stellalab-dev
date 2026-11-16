@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
+import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
 let scene, camera, backdropGroup, backToTop;
@@ -151,21 +152,33 @@ export default {
   id: 'cgi-detail',
   title(params) {
     const proj = getCgiProjectBySlug(params?.slug);
-    return proj ? `${proj.title} · CGI Case Study` : 'CGI Case Study';
+    return proj ? proj.title : '404';
   },
   mount({ root, sm, navigate, params }) {
     const project = getCgiProjectBySlug(params?.slug);
 
     if (!project) {
-      root.innerHTML = `
-        <div class="cgi-detail">
-          <div class="panel">
-            <p class="kicker">Case Study Not Found</p>
-            <h1>Project Not Located</h1>
-            <p class="subtitle">The requested CGI project does not exist in this catalog.</p>
-            <a class="btn" href="/cgi" data-link>← Back to CGI Gallery</a>
-          </div>
-        </div>`;
+      const safePath = escapeHtml(typeof location !== 'undefined' ? location.pathname : '/cgi/unknown');
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.dataset.route = 'not-found';
+      }
+      root.innerHTML = renderNotFoundMarkup({
+        kicker: 'ERR // 404 &middot; Case Study Not Found',
+        title: 'Project Not Located',
+        description: `The requested CGI case study <code class="not-found-path">${safePath}</code> does not exist in this catalog. Return to the CGI gallery or jump directly to an active module below.`,
+        actionsHtml: `
+          <a class="btn on" href="/cgi" data-link>&larr; Back to CGI Gallery</a>
+          <a class="btn" href="/" data-link>Back to Home</a>
+        `,
+      });
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x141416);
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
+      camera.position.set(0, 0, 8);
+
+      sm.setView({ scene, camera });
       return;
     }
 

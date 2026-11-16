@@ -81,7 +81,7 @@ const HERO_ARROW = `<svg class="btn-hero-arrow" width="14" height="14" viewBox="
 
 export default {
   id: 'home',
-  title: 'Interactive 3D · Real-Time Graphics · Computational Imaging',
+  title: 'stellalab.dev',
   mount({ root, sm }) {
     root.innerHTML = `
       <section class="hero">
@@ -92,7 +92,7 @@ export default {
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="https://github.com/stellang1704" target="_blank" rel="noopener"><span class="btn-hero-label">GitHub</span>${HERO_ARROW}</a>
-          <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="/Stella-Nguyen-CV.pdf" target="_blank" rel="noopener"><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
         </div>
       </section>
       <section class="pillars">

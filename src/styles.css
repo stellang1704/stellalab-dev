@@ -1726,8 +1726,7 @@ button.back-to-top:focus-visible .back-to-top-tip {
   body[data-route="home"],
   body[data-route="lightspace"],
   body[data-route="spatial-imaging"],
-  body[data-route="robotic-arm"],
-  body[data-route="not-found"] {
+  body[data-route="robotic-arm"] {
     height: 100vh;
     overflow: hidden;
   }
@@ -1738,6 +1737,11 @@ button.back-to-top:focus-visible .back-to-top-tip {
     flex: 1 1 0;
     min-height: 0;
   }
+}
+
+body[data-route="not-found"] {
+  height: 100vh;
+  overflow: hidden;
 }
 
 body[data-route="not-found"] #app {

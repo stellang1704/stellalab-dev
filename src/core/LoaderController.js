@@ -116,8 +116,9 @@ export class LoaderController {
    */
   async show(statusText, pct = 0) {
     this.isVisible = true;
-    if (typeof document !== 'undefined' && document.body?.classList) {
-      document.body.classList.add('is-loading');
+    if (typeof document !== 'undefined') {
+      document.documentElement?.classList?.remove('is-404-boot');
+      document.body?.classList?.add('is-loading');
     }
     if (this.overlayEl && typeof this.overlayEl.setAttribute === 'function') {
       this.overlayEl.setAttribute('aria-busy', 'true');
@@ -134,6 +135,9 @@ export class LoaderController {
     }
 
     if (this.overlayEl) {
+      if (this.overlayEl.style.display === 'none') {
+        this.overlayEl.style.display = '';
+      }
       this.overlayEl.style.pointerEvents = 'auto';
       if (typeof this.tweenFadeIn === 'function') {
         await this.tweenFadeIn(this.overlayEl);

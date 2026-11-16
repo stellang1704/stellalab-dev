@@ -37,7 +37,7 @@ const depthMaterial = () =>
 
 export default {
   id: 'spatial-imaging',
-  title: '02 · Drone Spatial Scanning & Reconstruction',
+  title: 'Spatial Imaging',
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
