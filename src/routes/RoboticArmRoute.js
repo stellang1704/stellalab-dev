@@ -22,13 +22,14 @@ export default {
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Project 03 · Forward Kinematics & Interactive Inspection',
-      title: 'Articulated Industrial Robotic Arm',
+      kicker: 'Pillar 03 · Forward Kinematics & Interactive Inspection',
+      title: 'Articulated Robotic Arm',
       subtitle: 'Forward kinematics through chained homogeneous transforms, verified against the scene graph.',
       controls: `
         ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="0" step="1"/><output id="ra-o${i}">0°</output></label>`).join('')}
         <label>Clipping plane X <input id="ra-clip" type="range" min="-1.2" max="1.2" step="0.01" value="1.2"/><output id="ra-clip-o">off</output></label>
         <div class="row" id="ra-poses">${Object.keys(POSES).map((p) => `<button data-p="${p}">${p}</button>`).join('')}</div>
+        <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
         <table class="metrics" id="ra-metrics"></table>
         <table class="metrics" id="ra-hud"><tr><td class="muted">Click a part to inspect</td><td></td></tr></table>`,
       stages: {

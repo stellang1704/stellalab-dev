@@ -41,8 +41,8 @@ export default {
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Project 02 · Computational Imaging & Depth Reconstruction',
-      title: 'Drone Spatial Scanning & 3D Reconstruction',
+      kicker: 'Pillar 02 · Computational Imaging & Depth Reconstruction',
+      title: 'Drone Spatial Scanning & Reconstruction',
       subtitle: 'Virtual imaging sensor → linear depth → back-projection → world-space point cloud.',
       controls: `
         <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Urban scan</button></div>
@@ -50,6 +50,7 @@ export default {
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
         <p class="muted mono" style="margin:0">Urban scan: WASD fly · Q/E altitude</p>
+        <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
         Problem: '<p>How does a camera sensor turn pixels into metric 3D geometry, and how can we prove the reconstruction is geometrically correct?</p>',
@@ -225,29 +226,73 @@ export default {
     controls.target.set(0, 1.5, 2);
     controls.enableDamping = true;
 
+    const pitchSlider = root.querySelector('#si-pitch');
+    const yawSlider = root.querySelector('#si-yaw');
+    const pitchOut = root.querySelector('#si-pitch-o');
+    const yawOut = root.querySelector('#si-yaw-o');
+    const syncGimbalUI = () => {
+      pitchSlider.value = Math.round(state.pitch);
+      yawSlider.value = Math.round(state.yaw);
+      pitchOut.textContent = `${Math.round(state.pitch)}°`;
+      yawOut.textContent = `${Math.round(state.yaw)}°`;
+      applyGimbal();
+    };
+
+    const killTransitionTweens = () => {
+      gsap.killTweensOf([drone.position, camera.position, controls.target, state]);
+    };
+
+    const transitionToCal = (tiltDeg) => {
+      state.tilt = tiltDeg;
+      killTransitionTweens();
+      calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
+      gsap.to(drone.position, { x: 0, y: 1.5, z: CAL_DIST, duration: 0.75, ease: 'power2.inOut' });
+      gsap.to(camera.position, { x: -9, y: 6, z: 11, duration: 0.85, ease: 'power2.inOut' });
+      gsap.to(controls.target, { x: 0, y: 1.5, z: 2, duration: 0.85, ease: 'power2.inOut' });
+      gsap.to(state, {
+        pitch: 0,
+        yaw: 0,
+        duration: 0.75,
+        ease: 'power2.inOut',
+        onUpdate: syncGimbalUI,
+        onComplete: () => {
+          calibrate(tiltDeg);
+          render();
+        },
+      });
+    };
+
     root.querySelector('#si-tilt').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
+      const tiltDeg = +b.dataset.t;
+      const wasScan = state.mode === 'scan';
       root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', x === b));
       state.mode = 'cal';
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === 'cal'));
-      calibrate(+b.dataset.t);
-      render();
+      if (wasScan) {
+        transitionToCal(tiltDeg);
+      } else {
+        calibrate(tiltDeg);
+        render();
+      }
     });
     root.querySelector('#si-mode').addEventListener('click', (e) => {
       const b = e.target.closest('button'); if (!b) return;
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x === b));
       state.mode = b.dataset.m;
-      if (state.mode === 'cal') { calibrate(state.tilt); render(); return; }
+      if (state.mode === 'cal') {
+        transitionToCal(state.tilt);
+        return;
+      }
+      killTransitionTweens();
       gsap.to(drone.position, { x: 0, y: 14, z: 10, duration: 1.4, ease: 'power2.inOut' });
-      state.pitch = -35;
-      root.querySelector('#si-pitch').value = state.pitch;
-      root.querySelector('#si-pitch-o').textContent = `${state.pitch}°`;
-      applyGimbal();
+      gsap.to(state, { pitch: -35, yaw: 0, duration: 1.2, ease: 'power2.inOut', onUpdate: syncGimbalUI });
       gsap.to(camera.position, { x: -22, y: 26, z: 30, duration: 1.4, ease: 'power2.inOut' });
       gsap.to(controls.target, { x: 0, y: 4, z: -12, duration: 1.4, ease: 'power2.inOut' });
     });
     for (const id of ['pitch', 'yaw']) {
       root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
+        gsap.killTweensOf(state);
         state[id] = +e.target.value;
         root.querySelector(`#si-${id}-o`).textContent = `${state[id]}°`;
         if (state.mode === 'cal') { state.mode = 'scan'; root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === 'scan')); }
@@ -261,7 +306,7 @@ export default {
     addEventListener('keydown', onKey);
     addEventListener('keyup', onKey);
 
-    ctx = { scene, controls, rt, dMat, onKey, drone, camera };
+    ctx = { scene, controls, rt, dMat, onKey, drone, camera, calPlane, state };
     sm.setView({
       scene,
       camera,
@@ -286,7 +331,7 @@ export default {
   },
   unmount() {
     if (!ctx) return;
-    gsap.killTweensOf([ctx.drone.position, ctx.camera.position, ctx.controls.target]);
+    gsap.killTweensOf([ctx.drone.position, ctx.camera.position, ctx.controls.target, ctx.calPlane.rotation, ctx.state]);
     removeEventListener('keydown', ctx.onKey);
     removeEventListener('keyup', ctx.onKey);
     ctx.controls.dispose();

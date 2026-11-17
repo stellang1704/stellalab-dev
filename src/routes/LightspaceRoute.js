@@ -191,10 +191,11 @@ export default {
         ${Object.keys(WAYPOINTS).map((w) => `<button data-v="${w}">${w}</button>`).join('')}
       </div>
       <div class="row"><button id="ls-heat">Relative illuminance heatmap</button></div>
+      <div class="hud-section-divider">// GPU &amp; RADIOMETRIC VALIDATION</div>
       <table class="metrics" id="ls-metrics"></table>`;
 
     root.innerHTML = caseStudy({
-      kicker: 'Project 01 · Real-Time Lighting & Spatial Illumination',
+      kicker: 'Pillar 01 · Real-Time Lighting & Spatial Illumination',
       title: 'Hybrid Architectural Lighting',
       subtitle: 'Architectural Lightspace (duplex penthouse) — real-time lighting and spatial illumination visualization.',
       controls: controlsHTML,
@@ -260,6 +261,11 @@ export default {
     const originals = new Map(meshes.map((m) => [m, m.material]));
     const clays = new Map(meshes.map((m) => [m, makeClayHeatmapMaterial(m.material, uniforms)]));
 
+    const azSlider = document.getElementById('ls-az');
+    const elSlider = document.getElementById('ls-el');
+    const azOut = document.getElementById('ls-az-o');
+    const elOut = document.getElementById('ls-el-o');
+
     const applySun = () => {
       const s = LIGHTING_SCENARIOS[state.scenario];
       const dir = sunDirection(state.az, state.el);
@@ -268,27 +274,48 @@ export default {
       // Delta-fill only for the deviation from the canonical baked angle (avoid double-counting the baked sky)
       const dev = s.sun ? Math.abs(state.el - s.sunElevationDeg) / 90 : 0;
       hemi.intensity = 0.6 * dev;
-      document.getElementById('ls-az-o').textContent = `${state.az}°`;
-      document.getElementById('ls-el-o').textContent = `${state.el}°`;
+      azOut.textContent = `${Math.round(state.az)}°`;
+      elOut.textContent = `${Math.round(state.el)}°`;
     };
-    const setScenario = (id) => {
+    const setScenario = (id, animate = true) => {
       const s = LIGHTING_SCENARIOS[id];
       state.scenario = id;
-      state.az = s.sunAzimuthDeg;
-      state.el = s.sunElevationDeg;
-      document.getElementById('ls-az').value = state.az;
-      document.getElementById('ls-el').value = state.el;
       for (const m of meshes) {
         originals.get(m).lightMap = lightmaps[id];
         clays.get(m).lightMap = lightmaps[id];
       }
-      gsap.to(cove, { intensity: s.coveLed * 25, duration: 0.8 });
       const bg = new THREE.Color(id === 'night' ? 0x0b0f1a : id === 'golden' ? 0xd99a6c : 0x9fb6cc);
-      gsap.to(scene.background, { r: bg.r, g: bg.g, b: bg.b, duration: 0.8 });
-      scene.fog.color = scene.background;
       sun.color.set(id === 'golden' ? 0xffb070 : 0xfff1dd);
-      applySun();
-      publish();
+      scene.fog.color = scene.background;
+
+      if (ctx?.scenTween) ctx.scenTween.kill();
+      if (!animate) {
+        state.az = s.sunAzimuthDeg;
+        state.el = s.sunElevationDeg;
+        azSlider.value = state.az;
+        elSlider.value = state.el;
+        cove.intensity = s.coveLed * 25;
+        scene.background.copy(bg);
+        applySun();
+        publish();
+        return;
+      }
+
+      gsap.to(cove, { intensity: s.coveLed * 25, duration: 0.8, ease: 'power2.inOut' });
+      gsap.to(scene.background, { r: bg.r, g: bg.g, b: bg.b, duration: 0.8, ease: 'power2.inOut' });
+      const tween = gsap.to(state, {
+        az: s.sunAzimuthDeg,
+        el: s.sunElevationDeg,
+        duration: 0.8,
+        ease: 'power2.inOut',
+        onUpdate: () => {
+          azSlider.value = Math.round(state.az);
+          elSlider.value = Math.round(state.el);
+          applySun();
+        },
+        onComplete: publish,
+      });
+      if (ctx) ctx.scenTween = tween;
     };
     const setHeat = (on) => {
       state.heat = on;
@@ -337,17 +364,18 @@ export default {
     });
     root.querySelector('#ls-view').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) goTo(b.dataset.v); });
     root.querySelector('#ls-heat').addEventListener('click', () => setHeat(!state.heat));
-    root.querySelector('#ls-az').addEventListener('input', (e) => { state.az = +e.target.value; applySun(); });
-    root.querySelector('#ls-el').addEventListener('input', (e) => { state.el = +e.target.value; applySun(); });
+    azSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.az = +e.target.value; applySun(); });
+    elSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.el = +e.target.value; applySun(); });
 
-    setScenario('daylight');
+    setScenario('daylight', false);
     ceiling.visible = false;
 
-    ctx = { scene, camera, cove, controls, lightmaps, clays, originals };
+    ctx = { scene, camera, cove, controls, lightmaps, clays, originals, scenTween: null };
     sm.setView({ scene, camera, update: () => controls.update() });
   },
   unmount() {
     if (!ctx) return;
+    ctx.scenTween?.kill();
     gsap.killTweensOf([ctx.camera.position, ctx.controls.target, ctx.cove, ctx.scene.background]);
     ctx.controls.dispose();
     for (const m of ctx.clays.values()) m.dispose();

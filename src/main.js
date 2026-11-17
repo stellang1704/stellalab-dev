@@ -80,6 +80,20 @@ if (typeof document !== 'undefined') {
       return;
     }
 
+    const sizeTab = e.target.closest('.hud-size-tab');
+    if (sizeTab) {
+      const size = sizeTab.dataset.hudSize;
+      if (size) {
+        const shell = sizeTab.closest('.hud-shell');
+        if (shell) shell.dataset.hudSize = size;
+        sizeTab.closest('.hud-size-tabs')?.querySelectorAll('.hud-size-tab').forEach((btn) => {
+          btn.classList.toggle('is-active', btn === sizeTab);
+        });
+        try { localStorage.setItem('stellalab:hud-size', size); } catch {}
+      }
+      return;
+    }
+
     const mailLink = e.target.closest('a[href^="mailto:"]');
     if (!mailLink) return;
     const email = mailLink.getAttribute('href').replace(/^mailto:/, '').split('?')[0];
