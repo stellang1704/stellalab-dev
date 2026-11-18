@@ -20,19 +20,19 @@
         var p = location.pathname.replace(/\/+$/, '') || '/';
         var titles = {
           '/': 'stellalab.dev',
-          '/lightspace': 'Lightspace · stellalab',
-          '/spatial-imaging': 'Spatial Imaging · stellalab',
-          '/robotic-arm': 'Robotic Arm · stellalab',
-          '/cgi': 'CGI & Comp · stellalab',
-          '/about': 'About · stellalab'
+          '/lightspace': 'Lightspace | stellalab.dev',
+          '/spatial-imaging': 'Spatial Imaging | stellalab.dev',
+          '/robotic-arm': 'Robotic Arm | stellalab.dev',
+          '/cgi': 'CGI & Comp | stellalab.dev',
+          '/about': 'About | stellalab.dev'
         };
         if (titles[p]) {
           document.title = titles[p];
         } else {
           var m = p.match(/^\/cgi\/([^/]+)$/);
-          var slugs = ['core-axis', 'glass-horizon', 'aura-kinetic', 'neo-metropol-fooh', 'prism-synesthesia'];
+          var slugs = ['core-axis', 'glass-horizon', 'aura-kinetic', 'neo-metropol-fooh', 'prism-synesthesia', 'obsidian-strata'];
           if (!m || slugs.indexOf(m[1]) === -1) {
-            document.title = '404 · stellalab';
+            document.title = '404 | stellalab.dev';
             document.documentElement.classList.add('is-404-boot');
           }
         }

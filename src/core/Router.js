@@ -23,7 +23,7 @@ const ROUTE_TITLES = {
 const HUD_ROUTE_IDS = new Set(['lightspace', 'spatial-imaging', 'robotic-arm']);
 
 function formatDocumentTitle(pageTitle) {
-  return !pageTitle || pageTitle === 'stellalab.dev' ? 'stellalab.dev' : `${pageTitle} · stellalab`;
+  return !pageTitle || pageTitle === 'stellalab.dev' ? 'stellalab.dev' : `${pageTitle} | stellalab.dev`;
 }
 
 /**

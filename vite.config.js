@@ -12,6 +12,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: false,
+    watch: {
+      // Prevent Windows EBUSY file-lock errors on agent tooling & markdown docs.
+      ignored: ['**/.agents/**', '**/.claude/**', '**/.scratch/**', '**/docs/**'],
+    },
   },
   preview: {
     port: 4173,

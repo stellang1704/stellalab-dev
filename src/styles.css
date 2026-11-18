@@ -521,6 +521,13 @@ a {
   filter: drop-shadow(0 0 4px rgba(130, 109, 246, 0.55));
 }
 
+.kicker-arrow {
+  display: inline-block;
+  vertical-align: -0.22em;
+  margin: 0 3px;
+  opacity: 0.9;
+}
+
 h1, h2, h3, h4 {
   font-family: var(--font-heading);
   color: var(--text-primary);
@@ -739,100 +746,14 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   margin-bottom: 4px;
 }
 
-.controls-wrap {
-  margin-bottom: 20px;
-}
-
-.hud-size-tabs {
-  display: flex;
-  align-items: flex-end;
-  gap: 3px;
-  position: relative;
-  z-index: 1;
-}
-
-.hud-size-tab {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 4px 10px;
-  border-radius: 5px 5px 0 0;
-  border: 1px solid rgba(255, 255, 255, 0.05);
-  border-bottom: none;
-  background: rgba(255, 255, 255, 0.015);
-  color: rgba(154, 154, 162, 0.65);
-  margin-bottom: -1px;
-  position: relative;
-  z-index: 1;
-  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease;
-}
-
-.hud-size-tab:hover {
-  color: var(--text-primary);
-  background: rgba(255, 255, 255, 0.05);
-  border-color: rgba(255, 255, 255, 0.12);
-  box-shadow: none;
-}
-
-.hud-size-tab.is-active {
-  background: rgba(255, 255, 255, 0.07);
-  border-color: rgba(255, 255, 255, 0.14);
-  border-bottom: none;
-  color: var(--text-primary);
-  box-shadow: inset 0 1.5px 0 var(--accent-primary);
-}
-
 .controls {
   display: grid;
   gap: 10px;
   margin-bottom: 20px;
-  padding: 14px;
+  padding: 14px 16px;
   background: rgba(20, 20, 22, 0.55);
   border: var(--border-hairline);
-  border-radius: 6px;
-}
-
-.controls-wrap .controls {
-  margin-bottom: 0;
-  border-top-left-radius: 0;
-  position: relative;
-  z-index: 2;
-}
-
-/* Controls Box Typography Scale Variant (Large — High-Legibility for Senior Readers) */
-.hud-shell[data-hud-size="lg"] .controls label {
-  font-size: 14.5px;
-  grid-template-columns: 142px 1fr 62px;
-  color: #C8C8D0;
-}
-
-.hud-shell[data-hud-size="lg"] .controls button {
-  font-size: 13.5px;
-  padding: 5px 10px;
-  color: #D2D2DA;
-}
-
-.hud-shell[data-hud-size="lg"] .controls output {
-  font-size: 14px;
-}
-
-.hud-shell[data-hud-size="lg"] .controls .metrics {
-  font-size: 14.5px;
-}
-
-.hud-shell[data-hud-size="lg"] .controls .metrics td {
-  padding: 7px 0;
-}
-
-.hud-shell[data-hud-size="lg"] .controls .hud-section-divider {
-  font-size: 12px;
-}
-
-.hud-shell[data-hud-size="lg"] .controls p {
-  font-size: 13.5px;
-  color: #C8C8D0;
+  border-radius: 8px;
 }
 
 .controls label {
@@ -849,6 +770,7 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
   color: var(--accent-secondary);
   text-align: right;
 }
@@ -1010,11 +932,17 @@ input[type='range'] {
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .metrics td {
   padding: 6px 0;
   border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.metrics tr:last-child td {
+  border-bottom: none;
+  padding-bottom: 2px;
 }
 
 .metrics td:last-child {

@@ -1,6 +1,6 @@
 /**
  * STELLALAB.DEV — CGI & Compositing Portfolio Data
- * Structured catalog of 5 commercial, archviz, and stylized CGI case studies.
+ * Structured catalog of 6 commercial, archviz, and stylized CGI case studies.
  */
 
 export const CGI_CATEGORIES = [
@@ -231,6 +231,46 @@ export const CGI_PROJECTS = [
         caption: 'Suspended glass geometry focusing bright light ribbons through atmospheric haze.',
         aspect: '16/9',
         tag: 'Volumetric Depth',
+      },
+    ],
+  },
+  {
+    id: '06',
+    slug: 'obsidian-strata',
+    title: 'Obsidian Strata',
+    subtitle: 'Procedural Basalt Environment & Volumetric Fog Study (Draft)',
+    category: 'Game Cinematic',
+    client: 'Internal R&D (Draft)',
+    year: '2025',
+    summary: 'Draft environment look-dev exploring procedural cliff displacement, wet basalt micro-roughness, and depth-layered atmospheric scattering.',
+    skills: ['Procedural Terrain', 'Volumetric Fog', 'Shader Graph', 'ACEScg Lighting', 'Deep Compositing'],
+    deliverables: ['Environment LookDev Pass', 'Lighting Turntable', 'Shader Breakdown'],
+    videoUrl: '',
+    featured: false,
+    accent: '#826DF6',
+    overview: `Work-in-progress environment study focused on sculpting fractured basalt formations procedurally and balancing wet specular response against dense low-lying mist.`,
+    challenge: `Preserving crisp rock silhouette readability inside heavy volumetric scattering without washing out mid-tone contrast.`,
+    technicalApproach: `Combined tri-planar micro-normal detail with height-driven wetness masks and separated foreground/background volumetric AOVs for controlled ACEScg grading.`,
+    specs: {
+      renderer: 'Unreal Engine 5 / Cycles',
+      colorSpace: 'ACEScg 32-bit EXR',
+      resolution: '3840 × 2160 UHD',
+      passes: 'Beauty, Z-Depth, Volume Fog, Specular, Cryptomatte',
+    },
+    gallery: [
+      {
+        id: 'os-1',
+        title: 'Basalt Cliff Key Light Study',
+        caption: 'Rim-lit procedural rock strata with directional mist falloff (Draft).',
+        aspect: '16/9',
+        tag: 'Environment LookDev',
+      },
+      {
+        id: 'os-2',
+        title: 'Volumetric Depth & Wetness Pass',
+        caption: 'Isolated height-based roughness and atmospheric Z-depth grading.',
+        aspect: '16/9',
+        tag: 'Compositing Pass',
       },
     ],
   },

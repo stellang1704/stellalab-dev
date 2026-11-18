@@ -195,7 +195,7 @@ export default {
       <table class="metrics" id="ls-metrics"></table>`;
 
     root.innerHTML = caseStudy({
-      kicker: 'Pillar 01 · Real-Time Lighting & Spatial Illumination',
+      kicker: 'Pillar 01 // Real-Time Lighting & Spatial Illumination',
       title: 'Hybrid Architectural Lighting',
       subtitle: 'Architectural Lightspace (duplex penthouse) — real-time lighting and spatial illumination visualization.',
       controls: controlsHTML,

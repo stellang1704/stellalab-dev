@@ -78,6 +78,7 @@ const PROJECTS = [
 ];
 
 const HERO_ARROW = `<svg class="btn-hero-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" /></svg>`;
+const KICKER_ARROW = `<svg class="kicker-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 8h11M9.5 4l4 4-4 4" /></svg>`;
 
 export default {
   id: 'home',
@@ -85,7 +86,7 @@ export default {
   mount({ root, sm }) {
     root.innerHTML = `
       <section class="hero">
-        <p class="kicker">Stella Nguyen · CG Technical Artist &rarr; Real-Time Graphics &amp; XR</p>
+        <p class="kicker"><span>Stella Nguyen // CG Technical Artist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span><br/>to real-time graphics &amp; imaging.</h1>
         <p class="lead">Four technical pillars engineered with Three.js, custom GLSL shaders, and linear-space validation — bridging physical light transport, camera geometry, articulated kinematics, and production CGI.</p>
         <div class="hero-actions">

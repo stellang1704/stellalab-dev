@@ -22,7 +22,7 @@ export default {
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Pillar 03 · Forward Kinematics & Interactive Inspection',
+      kicker: 'Pillar 03 // Forward Kinematics & Interactive Inspection',
       title: 'Articulated Robotic Arm',
       subtitle: 'Forward kinematics through chained homogeneous transforms, verified against the scene graph.',
       controls: `

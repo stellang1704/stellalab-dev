@@ -180,7 +180,7 @@ export default {
       <div class="about-grid-bg" aria-hidden="true"></div>
       <div class="cgi-container">
         <header class="cgi-header">
-          <p class="kicker">Pillar 04 · Commercial 3D · Archviz · Compositing</p>
+          <p class="kicker">Pillar 04 // Commercial 3D · Archviz · Compositing</p>
           <h1>Commercial 3D &amp; LookDev R&amp;D</h1>
           <p class="subtitle">High-fidelity look development, spectral light transport, camera matchmoving, and multi-pass linear compositing across commercial, architectural, and speculative visual projects.</p>
         </header>

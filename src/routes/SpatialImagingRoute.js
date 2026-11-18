@@ -41,7 +41,7 @@ export default {
   mount({ root, sm }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Pillar 02 · Computational Imaging & Depth Reconstruction',
+      kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
       title: 'Drone Spatial Scanning & Reconstruction',
       subtitle: 'Virtual imaging sensor → linear depth → back-projection → world-space point cloud.',
       controls: `
