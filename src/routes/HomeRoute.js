@@ -25,7 +25,7 @@ const PROJECTS = [
     no: '02',
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
-    text: 'FloatType optical depth pass, direct OpenGL camera-space back-projection, calibration plane RMSE and ΔX/ΔY spans.',
+    text: '60 FPS FloatType depth pass, 4-sector holograms, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="#6FD3FF" />
       <rect x="5" y="7.7" width="3" height="6" rx="1.2" />

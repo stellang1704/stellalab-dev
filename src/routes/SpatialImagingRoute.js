@@ -43,7 +43,7 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
       title: 'Drone Spatial Scanning & Reconstruction',
-      subtitle: 'Virtual imaging sensor → linear depth → back-projection → world-space point cloud.',
+      subtitle: '60 FPS virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 holographic dioramas.',
       controls: `
         <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Urban scan</button></div>
         <div class="row" id="si-tilt"><button data-t="0" class="on">0° plane</button><button data-t="30">30° tilt</button></div>
@@ -53,16 +53,16 @@ export default {
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
-        Problem: '<p>How does a camera sensor turn pixels into metric 3D geometry, and how can we prove the reconstruction is geometrically correct?</p>',
-        Objective: '<p>Simulate a drone-mounted imaging sensor, acquire synthetic depth, back-project it into a point cloud and quantify its accuracy.</p>',
+        Problem: '<p>How does a camera sensor turn pixels into metric 3D geometry across diverse topologies (courtyards, rolling terrain, viaducts, oblique roofs), and how can we prove the reconstruction and occlusion shadows are geometrically accurate?</p>',
+        Objective: '<p>Simulate a 60 FPS drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and quantify stride-aware calibration accuracy.</p>',
         'Technical Approach': `<ul>
-          <li>Depth pass: <code>D(u,v) = z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback).</li>
-          <li><code>x = (u−cx)/fx·D</code>, <code>y = −(v−cy)/fy·D</code>, <code>z = −D</code> (OpenGL −Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>.</li>
-          <li>Equivalent to CV (+Z fwd, +Y down) via a single diag(1,−1,−1) flip — applied once, never twice.</li>
-          <li><code>P_world = camera.matrixWorld · P_cam</code>.</li></ul>`,
-        Implementation: '<p class="muted">Scaffold: CPU readback reconstruction (Phase 1), calibration plane (Phase 2), gimbal + frustum (Phase 3), basic WASD flight (Phase 4). GPU reconstruction and extra presets are optional.</p>',
-        Evaluation: '<p>4.0 × 3.0 m target at 5.0 m (0° and 30°): point-to-plane RMSE and reconstructed ΔX/ΔY vs. ground truth. Spans are bounded by the pixel footprint.</p>',
-        Limitations: '<ul><li>Synthetic depth from a virtual camera — no LiDAR, no drone hardware.</li><li>No GIS/world-map loading; no photogrammetric accuracy claims.</li></ul>',
+          <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback).</li>
+          <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>.</li>
+          <li><code>P_world = camera.matrixWorld &middot; P_cam</code> with zero-allocation buffer reuse &amp; stride-aware ray sampling (1&times;&ndash;4&times;).</li>
+          <li>Dual-pass ground truth: solid depth occluders for ray blocking + X-ray <code>EdgesGeometry</code> wireframe &amp; volumetric frustum cone.</li></ul>`,
+        Implementation: '<p class="muted">Scaffold: CPU readback reconstruction, 4.0 &times; 3.0 m calibration plane, gimbal + frustum, and WASD/QE flight; upgrading to 4-sector holographic dioramas, 60 FPS stride-aware scan loop, 2D Z-Depth monitor, and zero-texture <code>.glb</code> asset hooks.</p>',
+        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) and reconstructed &Delta;X/&Delta;Y vs. ground truth, bounded by stride-aware pixel footprint.</p>',
+        Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
     });
 
