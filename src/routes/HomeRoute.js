@@ -43,7 +43,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'Pure-JS homogeneous FK matrix chain verified against scene graph matrixWorld, GPU clipping planes, part picking HUD.',
+    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK skeleton & trajectory, selective shell cutaway, and lever-arm HUD.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="rgba(130, 109, 246, 0.14)" />
       <path d="M13 25l1.2-3.2h5.6L21 25" />

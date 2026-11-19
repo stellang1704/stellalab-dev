@@ -16,7 +16,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 | :--- | :--- | :--- | :--- |
 | **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Rendering | Decoupled precomputed indirect GI (`uv1`), dynamic direct solar irradiance with `PCFSoftShadowMap`, relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
 | **02** | **Drone Spatial Scanning & 3D Reconstruction** | Computational Imaging & Spatial Data | Linear optical-axis depth acquisition via `FloatType` render target, direct OpenGL camera-space back-projection ($-Z$ fwd, $+Y$ up), metric calibration plane RMSE and lateral span ($\Delta X / \Delta Y$) verification |
-| **03** | **Articulated Industrial Robotic Arm** | Kinematics & Interactive Graphics | Chained $4 \times 4$ homogeneous transforms ($T_0^n$) in pure JavaScript cross-checked against scene graph `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 < 10^{-9}\text{ m}$), dynamic GPU clipping planes, Raycaster picking HUD |
+| **03** | **Articulated Industrial Robotic Arm** | Kinematics & Interactive Graphics | Studio-lit 4-DOF optical breadboard digital twin, Float64 $4 \times 4$ FK chain ($T_0^n$) cross-checked against `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), X-ray kinematic skeleton & trajectory overlays, selective outer-shell cutaway, and through-shell lever-arm HUD |
 | **04** | **CGI & LookDev R&D** | Commercial 3D & LookDev | Speculative hard-surface mech lookdev, spectral interior archviz, micro-horology product CGI, spatial FOOH tracking, and multi-pass ACEScg compositing |
 
 ---

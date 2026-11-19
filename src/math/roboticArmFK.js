@@ -52,3 +52,75 @@ export const VALIDATION_CONFIGS_DEG = Object.freeze([
   [-150, 80, -130, -110],
   [45, -30, 60, 0],
 ]);
+
+/** Canonical studio pose presets (degrees). */
+export const ARM_POSES_DEG = Object.freeze({
+  Home: Object.freeze([0, 0, 0, 0]),
+  Reach: Object.freeze([35, 55, 30, 20]),
+  Pick: Object.freeze([-60, 70, 60, 40]),
+  Inspect: Object.freeze([90, -25, -70, 60]),
+});
+
+const RAD2DEG = 180 / Math.PI;
+const DEG2RAD = Math.PI / 180;
+const NOMINAL_PAYLOAD_N = 24.5; // 2.5 kg optical probe head * 9.81 m/s^2
+
+/**
+ * Computes per-joint world origins, travel ratios, horizontal kinematic lever arms,
+ * and static moment loads directly from forwardKinematics(thetasRad).
+ */
+export function computeJointTelemetry(thetasRad, spec = ARM_SPEC) {
+  const { T0n, frames } = forwardKinematics(thetasRad, spec);
+  const eePos = getTranslation(T0n);
+  const joints = spec.joints.map((joint, i) => {
+    const pos = getTranslation(frames[i]);
+    const angleDeg = (thetasRad[i] ?? 0) * RAD2DEG;
+    const maxLimit = Math.max(Math.abs(joint.limitsDeg[0]), Math.abs(joint.limitsDeg[1]));
+    const travelRatio = maxLimit > 0 ? Math.min(1, Math.abs(angleDeg) / maxLimit) : 0;
+    const leverArm = Math.hypot(eePos[0] - pos[0], eePos[2] - pos[2]);
+    const maxReachFromJoint =
+      spec.joints.slice(i + 1).reduce((sum, j) => sum + j.offset[1], 0) + spec.endEffectorOffset[1];
+    const loadRatio = maxReachFromJoint > 0 ? Math.min(1, leverArm / maxReachFromJoint) : 0;
+    return {
+      id: joint.id,
+      name: joint.name,
+      axis: joint.axis,
+      angleDeg,
+      limitsDeg: joint.limitsDeg,
+      travelRatio,
+      position: pos,
+      leverArm,
+      maxReachFromJoint,
+      loadRatio,
+      staticTorqueNm: NOMINAL_PAYLOAD_N * leverArm,
+    };
+  });
+  return {
+    joints,
+    endEffector: {
+      id: 'end-effector',
+      name: 'End-Effector',
+      position: eePos,
+      leverArm: 0,
+      loadRatio: 0,
+      staticTorqueNm: 0,
+    },
+  };
+}
+
+/**
+ * Samples a linear joint-space trajectory between fromDeg and toDeg and returns
+ * a flat Float32Array((steps + 1) * 3) of end-effector world coordinates P_FK(t).
+ */
+export function samplePoseTrajectory(fromDeg, toDeg, steps = 36, spec = ARM_SPEC) {
+  const out = new Float32Array((steps + 1) * 3);
+  for (let s = 0; s <= steps; s++) {
+    const u = steps > 0 ? s / steps : 1;
+    const rad = spec.joints.map((_, i) => ((fromDeg[i] ?? 0) + ((toDeg[i] ?? 0) - (fromDeg[i] ?? 0)) * u) * DEG2RAD);
+    const p = endEffectorPosition(rad, spec);
+    out[s * 3] = p[0];
+    out[s * 3 + 1] = p[1];
+    out[s * 3 + 2] = p[2];
+  }
+  return out;
+}
