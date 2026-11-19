@@ -10,7 +10,7 @@ const PROJECTS = [
     no: '01',
     domain: 'Real-Time Lighting',
     title: 'Hybrid Architectural Lighting',
-    text: 'Decoupled uv1 precomputed GI + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
+    text: 'Continuous 4-keyframe uv1 lightmap interpolation + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="#6FD3FF" />
       <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="rgba(130, 109, 246, 0.14)" />

@@ -197,18 +197,18 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 01 // Real-Time Lighting & Spatial Illumination',
       title: 'Hybrid Architectural Lighting',
-      subtitle: 'Architectural Lightspace (duplex penthouse) — real-time lighting and spatial illumination visualization.',
+      subtitle: 'Architectural Lightspace (duplex penthouse) — time-of-day multi-group lightmap interpolation and spatial illumination.',
       controls: controlsHTML,
       stages: {
-        Problem: '<p>Offline GI is physically rich but static; runtime lights are dynamic but lack bounce light. A penthouse with daylight, golden hour and night scenarios needs both, interactively, in a browser.</p>',
-        Objective: '<p>Decouple precomputed indirect light (Cycles → uv1 lightmaps) from a dynamic direct sun, visualize relative incident energy, and validate the renderer’s falloff model.</p>',
-        'Technical Approach': `<ul><li>Linear sRGB pipeline → ACES Filmic output.</li><li>3 lightmaps on <code>uv1</code>, preloaded; <code>aoMap = null</code> (occlusion already baked).</li>
-          <li>DirectionalLight + PCFSoftShadowMap; HemisphereLight delta-fill only off the canonical angle.</li>
-          <li>Heatmap: per-material white clay override keeping <code>lightMap</code>, fixed reference scale.</li>
-          <li>Validation: <code>E_rel ∝ I·cosθ/d²</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,
-        Implementation: '<p class="muted">Scaffold: procedural placeholder geometry and lightmaps. Blender mesh cleanup, uv1 unwrap, texel-density test (1024² vs 2048²) and Cycles bakes are pending.</p>',
+        Problem: '<p>Offline GI is physically rich but static; discrete lightmap swaps pop abruptly when scrubbing sun elevation, while hemisphere fill leaks sky light indoors. A duplex penthouse spanning high noon, daylight, golden hour, and night needs smooth, leak-free indirect bounce in a browser.</p>',
+        Objective: '<p>Continuously interpolate precomputed indirect light (4 elevation keyframes on multi-group <code>uv1</code> atlases) alongside a dynamic direct sun, visualize relative incident energy, and validate the renderer’s falloff model.</p>',
+        'Technical Approach': `<ul><li>Linear sRGB pipeline &rarr; ACES Filmic output.</li><li>Multi-group 4-keyframe lightmaps on <code>uv1</code>, blended via 2-texture GLSL linear mix (<code>aoMap = null</code>).</li>
+          <li>DirectionalLight + PCFSoftShadowMap with on-demand shadow updates; zero HemisphereLight sky leak.</li>
+          <li>Heatmap: per-material white clay override preserving blended <code>lightMap</code>, fixed reference scale.</li>
+          <li>Validation: <code>E_rel &prop; I&middot;cos&theta;/d&sup2;</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,
+        Implementation: '<p class="muted">Scaffold: procedural geometry and placeholder lightmaps; transitioning to continuous elevation bracketing (&minus;10&deg; to 90&deg;), FloatType multi-group registry, and Draco <code>.glb</code> + KTX2 (UASTC linear) Cycles bakes.</p>',
         Evaluation: '<p>Live GPU readback results are shown in the metrics table above (also exported to <code>window.__STELLALAB_TELEMETRY__</code>).</p>',
-        Limitations: '<ul><li>Static GI does not recompute bounces when the sun moves.</li><li>Hemisphere delta-fill leaks slightly indoors (no local occlusion).</li><li>Relative, uncalibrated illuminance — no lux metering claims.</li></ul>',
+        Limitations: '<ul><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>No real-time planar or screen-space reflections (SSR).</li><li>Relative, uncalibrated illuminance &mdash; no lux metering claims.</li></ul>',
       },
     });
 
