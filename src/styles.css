@@ -331,16 +331,16 @@ a {
   content: '';
   display: inline-block;
   flex-shrink: 0;
-  width: 11px;
-  height: 11px;
+  width: 18px;
+  height: 18px;
   margin-right: 6px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23826DF6' d='M12 0 C13.6 8.8 15.2 10.4 24 12 C15.2 13.6 13.6 15.2 12 24 C10.4 15.2 8.8 13.6 0 12 C8.8 10.4 10.4 8.8 12 0 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23826DF6' stroke-width='2.2' stroke-linecap='square' d='M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5'/%3E%3Cpolygon fill='%236FD3FF' points='12,5.5 13.7,10.3 18.5,12 13.7,13.7 12,18.5 10.3,13.7 5.5,12 10.3,10.3'/%3E%3C/svg%3E") center / contain no-repeat;
   filter: drop-shadow(0 0 3px rgba(130, 109, 246, 0.45));
   transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
 }
 
 .brand:hover::before {
-  transform: rotate(90deg) scale(1.18);
+  transform: translateX(-2px) rotate(-90deg) scale(1.12);
   filter: drop-shadow(0 0 6px rgba(130, 109, 246, 0.85));
 }
 
@@ -514,10 +514,10 @@ a {
   content: '';
   display: inline-block;
   flex-shrink: 0;
-  width: 11px;
-  height: 11px;
-  margin-top: calc((1.5em - 11px) / 2);
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23826DF6' d='M12 0 C13.6 8.8 15.2 10.4 24 12 C15.2 13.6 13.6 15.2 12 24 C10.4 15.2 8.8 13.6 0 12 C8.8 10.4 10.4 8.8 12 0 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  width: 13px;
+  height: 13px;
+  margin-top: calc((1.5em - 13px) / 2);
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon fill='%23826DF6' points='12,1 14.4,9.6 23,12 14.4,14.4 12,23 9.6,14.4 1,12 9.6,9.6'/%3E%3C/svg%3E") center / contain no-repeat;
   filter: drop-shadow(0 0 4px rgba(130, 109, 246, 0.55));
 }
 
@@ -580,6 +580,8 @@ code {
    Case Study & Controls
    ========================================================================== */
 .case {
+  width: clamp(400px, 25vw, 540px);
+  max-width: 100%;
   max-height: calc(100vh - 152px);
   margin-left: auto;
   overflow-y: auto;
@@ -975,7 +977,7 @@ body[data-route="home"] #app {
   max-width: 1440px;
   margin: 0 auto;
   padding-top: clamp(90px, 10vh, 138px);
-  padding-bottom: clamp(20px, 4vh, 64px);
+  padding-bottom: clamp(14px, 2vh, 28px);
 }
 
 .hero {
@@ -1638,6 +1640,9 @@ body[data-route="home"] #app {
 .about .panel {
   max-width: none;
   margin-bottom: 24px;
+  background: var(--bg-primary);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
 .about .panel h2:first-of-type {

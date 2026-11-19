@@ -139,6 +139,19 @@ function renderProceduralThumb(canvas, project) {
   ctx.fillText(`CGI_ASSET // ${project.slug.toUpperCase()} [ACEScg]`, 18, h - 16);
 }
 
+function animateCgiEntrance(targets, yOffset, duration) {
+  // Disable CSS transform transition during entrance tween so hover lift & stagger stay clean
+  gsap.set('.cgi-card', { transition: 'none' });
+  gsap.from(targets, {
+    y: yOffset,
+    autoAlpha: 0,
+    stagger: 0.06,
+    duration,
+    ease: 'power2.out',
+    clearProps: 'transform,opacity,visibility,transition',
+  });
+}
+
 export default {
   id: 'cgi',
   title: 'CGI & Comp',
@@ -218,13 +231,7 @@ export default {
       root.querySelector('#cgi-grid').innerHTML = renderProjects(currentCategory);
       updateCanvases();
       backToTop?.update();
-      gsap.from('#cgi-grid .cgi-card', {
-        y: 20,
-        autoAlpha: 0,
-        stagger: 0.06,
-        duration: 0.35,
-        ease: 'power2.out',
-      });
+      animateCgiEntrance('#cgi-grid .cgi-card', 20, 0.35);
     });
 
     // Flat backdrop matching About page
@@ -243,13 +250,7 @@ export default {
 
     sm.setView({ scene, camera });
 
-    gsap.from('.cgi-header, .filter-bar, .cgi-card', {
-      y: 24,
-      autoAlpha: 0,
-      stagger: 0.06,
-      duration: 0.5,
-      ease: 'power2.out',
-    });
+    animateCgiEntrance('.cgi-header, .filter-bar, .cgi-card', 24, 0.5);
   },
   unmount() {
     backToTop?.destroy();

@@ -157,10 +157,19 @@ export default {
     key.position.set(4, 5, 3);
     scene.add(key);
 
+    // Disable CSS transform transition during entrance tween so GSAP owns y-interpolation cleanly
+    gsap.set('.card', { transition: 'none' });
     tl = gsap.timeline();
     tl.from(camera.position, { z: 15, duration: 2.0, ease: 'power3.out' })
       .from(group.rotation, { y: -1.5, duration: 2.0, ease: 'power3.out' }, 0)
-      .from('.card', { y: 28, autoAlpha: 0, stagger: 0.08, duration: 0.6, ease: 'power2.out' }, 0.25);
+      .from('.card', {
+        y: 28,
+        autoAlpha: 0,
+        stagger: 0.08,
+        duration: 0.6,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity,visibility,transition',
+      }, 0.25);
 
     const mouse = { x: 0, y: 0 };
     onMove = (e) => {
