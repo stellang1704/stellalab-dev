@@ -3,25 +3,33 @@ import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
+import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backdropGroup, backToTop;
+let scene, camera, backdropGroup, backToTop, offTheme;
 
-function renderDetailedViewport(canvas, project) {
+function renderDetailedViewport(canvas, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
   const w = (canvas.width = 1280);
   const h = (canvas.height = 720);
+  const dark = theme === 'dark';
 
   // Background
   const grad = ctx.createRadialGradient(w / 2, h / 2, 80, w / 2, h / 2, w / 1.4);
-  grad.addColorStop(0, '#1E1C28');
-  grad.addColorStop(0.6, '#141418');
-  grad.addColorStop(1, '#0B0B0E');
+  if (dark) {
+    grad.addColorStop(0, '#1E1C28');
+    grad.addColorStop(0.6, '#141418');
+    grad.addColorStop(1, '#0B0B0E');
+  } else {
+    grad.addColorStop(0, '#FFFFFF');
+    grad.addColorStop(0.6, '#F4F4F6');
+    grad.addColorStop(1, '#E8E9EE');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
 
   // Grid system
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(17, 17, 17, 0.055)';
   ctx.lineWidth = 1;
   for (let x = 0; x < w; x += 60) {
     ctx.beginPath();
@@ -35,12 +43,12 @@ function renderDetailedViewport(canvas, project) {
   }
 
   // Draw technical centerpiece
-  const accent = project.accent || '#826DF6';
+  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
   // Concentric geometric alignment rings
-  ctx.strokeStyle = 'rgba(130, 109, 246, 0.25)';
+  ctx.strokeStyle = dark ? 'rgba(130, 109, 246, 0.25)' : 'rgba(17, 17, 17, 0.16)';
   ctx.lineWidth = 1.5;
   [120, 180, 240, 280].forEach((r) => {
     ctx.beginPath();
@@ -60,14 +68,14 @@ function renderDetailedViewport(canvas, project) {
   // Corner HUD brackets
   const bSize = 35;
   [[-w / 2 + 50, -h / 2 + 50], [w / 2 - 50, -h / 2 + 50], [-w / 2 + 50, h / 2 - 50], [w / 2 - 50, h / 2 - 50]].forEach(([cx, cy]) => {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(17, 17, 17, 0.22)';
     ctx.strokeRect(cx - bSize / 2, cy - bSize / 2, bSize, bSize);
   });
 
   // Central glow
   const coreGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, 180);
-  coreGlow.addColorStop(0, '#FFFFFF');
-  coreGlow.addColorStop(0.2, accent);
+  coreGlow.addColorStop(0, dark ? '#FFFFFF' : 'rgba(99, 70, 232, 0.28)');
+  coreGlow.addColorStop(0.25, dark ? accent : 'rgba(99, 70, 232, 0.12)');
   coreGlow.addColorStop(1, 'transparent');
   ctx.fillStyle = coreGlow;
   ctx.beginPath();
@@ -78,28 +86,29 @@ function renderDetailedViewport(canvas, project) {
 
   // Viewport OSD (On-Screen Display) Telemetry
   ctx.font = '12px "JetBrains Mono", monospace';
-  ctx.fillStyle = '#A899FA';
+  ctx.fillStyle = dark ? '#A899FA' : '#6346E8';
   ctx.fillText(`LOOKDEV_VIEWPORT // ${project.title.toUpperCase()}`, 36, 42);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(17, 17, 17, 0.58)';
   ctx.fillText(`COLOR_SPACE: ${project.specs.colorSpace}`, 36, 62);
   ctx.fillText(`RES: ${project.specs.resolution}`, 36, 82);
 
-  ctx.fillStyle = '#6EE7B7';
+  ctx.fillStyle = dark ? '#6EE7B7' : '#059669';
   ctx.fillText(`RENDER_SAMPLE: 4096 [CONVERGED]`, w - 240, 42);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.48)';
   ctx.fillText(`FPS: 60.0 (ACES OCIO)`, w - 240, 62);
 }
 
-function renderGalleryThumb(canvas, item, project) {
+function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
   const w = (canvas.width = 640);
   const h = (canvas.height = 360);
+  const dark = theme === 'dark';
 
-  ctx.fillStyle = '#111116';
+  ctx.fillStyle = dark ? '#111116' : '#F4F4F6';
   ctx.fillRect(0, 0, w, h);
 
   // Background subtle grid
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(17, 17, 17, 0.06)';
   for (let x = 0; x < w; x += 40) {
     ctx.beginPath();
     ctx.moveTo(x, 0); ctx.lineTo(x, h);
@@ -112,16 +121,22 @@ function renderGalleryThumb(canvas, item, project) {
   }
 
   // Visual based on tag
-  const accent = project.accent || '#826DF6';
+  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
   if (item.tag?.toLowerCase().includes('shading') || item.tag?.toLowerCase().includes('macro')) {
     // Normal map gradient sphere
     const sphereGrad = ctx.createRadialGradient(-30, -30, 10, 0, 0, 90);
-    sphereGrad.addColorStop(0, '#A899FA');
-    sphereGrad.addColorStop(0.5, '#4F46E5');
-    sphereGrad.addColorStop(1, '#1E1B4B');
+    if (dark) {
+      sphereGrad.addColorStop(0, '#A899FA');
+      sphereGrad.addColorStop(0.5, '#4F46E5');
+      sphereGrad.addColorStop(1, '#1E1B4B');
+    } else {
+      sphereGrad.addColorStop(0, '#FFFFFF');
+      sphereGrad.addColorStop(0.45, '#8B7AE8');
+      sphereGrad.addColorStop(1, '#2D2748');
+    }
     ctx.fillStyle = sphereGrad;
     ctx.beginPath();
     ctx.arc(0, 0, 90, 0, Math.PI * 2);
@@ -129,22 +144,25 @@ function renderGalleryThumb(canvas, item, project) {
   } else if (item.tag?.toLowerCase().includes('comp') || item.tag?.toLowerCase().includes('breakdown')) {
     // Multi-pass horizontal layer slices
     [-60, -20, 20, 60].forEach((y, i) => {
-      ctx.fillStyle = i % 2 === 0 ? accent : 'rgba(110, 231, 183, 0.4)';
+      ctx.fillStyle = i % 2 === 0 ? accent : (dark ? 'rgba(110, 231, 183, 0.4)' : 'rgba(17, 17, 17, 0.16)');
       ctx.fillRect(-180, y, 360, 24);
     });
   } else {
     // Beauty pass perspective geometry
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = dark ? accent : '#111111';
     ctx.lineWidth = 2;
     for (let s = 40; s <= 120; s += 30) {
       ctx.strokeRect(-s, -s * 0.6, s * 2, s * 1.2);
     }
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(-40, -24, 80, 48);
   }
 
   ctx.restore();
 
   ctx.font = '11px "JetBrains Mono", monospace';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.5)';
   ctx.fillText(`${item.tag.toUpperCase()} // ${item.id}`, 20, h - 16);
 }
 
@@ -173,7 +191,8 @@ export default {
       });
 
       scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x141416);
+      scene.background = new THREE.Color(getBackdropHex());
+      offTheme = onThemeChange((t) => scene?.background.setHex(getBackdropHex(t)));
 
       camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
       camera.position.set(0, 0, 8);
@@ -294,21 +313,22 @@ export default {
       ${renderBackToTopButton('cgi-detail-top-btn')}
     `;
 
-    // Render primary viewport canvas
-    const mainCanvas = root.querySelector('#cgi-main-canvas');
-    if (mainCanvas) renderDetailedViewport(mainCanvas, project);
-
-    // Render gallery canvases
-    root.querySelectorAll('.cgi-gallery-canvas').forEach((cv) => {
-      const gId = cv.dataset.id;
-      const gItem = project.gallery.find((item) => item.id === gId);
-      if (gItem) renderGalleryThumb(cv, gItem, project);
-    });
+    const renderAllCanvases = (theme) => {
+      const mainCanvas = root.querySelector('#cgi-main-canvas');
+      if (mainCanvas) renderDetailedViewport(mainCanvas, project, theme);
+      root.querySelectorAll('.cgi-gallery-canvas').forEach((cv) => {
+        const gId = cv.dataset.id;
+        const gItem = project.gallery.find((item) => item.id === gId);
+        if (gItem) renderGalleryThumb(cv, gItem, project, theme);
+      });
+    };
+    renderAllCanvases(getTheme());
 
     // 3D Background: Clean atmospheric ambient
+    const bgHex = getBackdropHex();
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x141416);
-    scene.fog = new THREE.FogExp2(0x141416, 0.02);
+    scene.background = new THREE.Color(bgHex);
+    scene.fog = new THREE.FogExp2(bgHex, 0.02);
 
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 0, 15);
@@ -316,9 +336,18 @@ export default {
     backdropGroup = new THREE.Group();
     const ringGeo = new THREE.TorusGeometry(8, 0.04, 16, 80);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: 0x826df6,
+      color: bgHex === 0x141416 ? 0x826df6 : 0x111111,
       transparent: true,
-      opacity: 0.14,
+      opacity: bgHex === 0x141416 ? 0.14 : 0.08,
+    });
+    offTheme = onThemeChange((t) => {
+      const dark = t === 'dark';
+      const hex = getBackdropHex(t);
+      scene?.background.setHex(hex);
+      scene?.fog?.color.setHex(hex);
+      ringMat.color.setHex(dark ? 0x826df6 : 0x111111);
+      ringMat.opacity = dark ? 0.14 : 0.08;
+      renderAllCanvases(t);
     });
     const ring = new THREE.Mesh(ringGeo, ringMat);
     ring.rotation.x = Math.PI / 3;
@@ -348,6 +377,8 @@ export default {
     });
   },
   unmount() {
+    offTheme?.();
+    offTheme = null;
     backToTop?.destroy();
     backToTop = null;
     if (scene) {

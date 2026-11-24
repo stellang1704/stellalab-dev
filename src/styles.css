@@ -1,13 +1,53 @@
 /* ==========================================================================
    STELLALAB.DEV — Modern Tech-Art R&D Lab Design System
-   Palette: Void (#141416), Surface (#1C1C20), Electric Violet (#826DF6)
+   Default: Academic Light (#F6F7F9), Surface (#FFFFFF), Academic Violet (#6346E8)
+   Dark Mode: Void (#141416), Surface (#1C1C20), Electric Violet (#826DF6)
    Typography: Space Grotesk (Headings), Inter (Body), JetBrains Mono (Tech/HUD)
    ========================================================================== */
 
 :root {
+  color-scheme: light;
+
+  /* Light Theme Tokens (Default — Pure Monochrome Greyscale + Violet Hover/Underline Accent) */
+  --bg-primary: #F8F8F8;
+  --bg-surface: #FFFFFF;
+  --bg-surface-elevated: #F1F1F2;
+  --bg-glass: rgba(255, 255, 255, 0.86);
+  --bg-glass-strong: rgba(255, 255, 255, 0.96);
+
+  --text-primary: #111111;
+  --text-muted: #55555A;
+  --text-subtle: #82828A;
+
+  --border-hairline: 1px solid rgba(17, 17, 17, 0.10);
+  --border-glass: 1px solid rgba(17, 17, 17, 0.12);
+  --border-focus: 1px solid rgba(99, 70, 232, 0.65);
+
+  --accent-primary: #6346E8;          /* Violet reserved for hover & underline accents */
+  --accent-secondary: #4E32D0;        /* Deep Violet hover */
+  --accent-glow: rgba(17, 17, 17, 0.05);
+  --accent-glow-strong: rgba(99, 70, 232, 0.18);
+  --icon-highlight: #111111;
+
+  --status-pass: #059669;
+  --status-fail: #DC2626;
+
+  /* Typography Tokens */
+  --font-heading: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Layout */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
+  --shadow-hud: 0 14px 32px -12px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(17, 17, 17, 0.06);
+}
+
+:root[data-theme="dark"] {
   color-scheme: dark;
 
-  /* Color Tokens */
   --bg-primary: #141416;
   --bg-surface: #1C1C20;
   --bg-surface-elevated: #24242A;
@@ -26,20 +66,11 @@
   --accent-secondary: #A899FA;        /* Soft Periwinkle */
   --accent-glow: rgba(130, 109, 246, 0.16);
   --accent-glow-strong: rgba(130, 109, 246, 0.32);
+  --icon-highlight: #6FD3FF;
 
   --status-pass: #6EE7B7;
   --status-fail: #F87171;
 
-  /* Typography Tokens */
-  --font-heading: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-
-  /* Layout */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
-  --radius-full: 9999px;
   --shadow-hud: 0 16px 36px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
@@ -331,17 +362,18 @@ a {
   content: '';
   display: inline-block;
   flex-shrink: 0;
-  width: 18px;
-  height: 18px;
-  margin-right: 6px;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='%23826DF6' stroke-width='2.2' stroke-linecap='square' d='M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5'/%3E%3Cpolygon fill='%236FD3FF' points='12,5.5 13.7,10.3 18.5,12 13.7,13.7 12,18.5 10.3,13.7 5.5,12 10.3,10.3'/%3E%3C/svg%3E") center / contain no-repeat;
-  filter: drop-shadow(0 0 3px rgba(130, 109, 246, 0.45));
+  /* Proportional 1.25em (~25% larger than adjacent 15px brand text) + unified 0.34em gap */
+  width: 1.25em;
+  height: 1.25em;
+  margin-right: 0.34em;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon fill='%23826DF6' points='12,2.5 14.6,9.4 21.5,12 14.6,14.6 12,21.5 9.4,14.6 2.5,12 9.4,9.4'/%3E%3C/svg%3E") center / contain no-repeat;
+  filter: drop-shadow(0 0 3px rgba(130, 109, 246, 0.4));
   transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
 }
 
 .brand:hover::before {
-  transform: translateX(-2px) rotate(-90deg) scale(1.12);
-  filter: drop-shadow(0 0 6px rgba(130, 109, 246, 0.85));
+  transform: rotate(90deg);
+  filter: drop-shadow(0 0 6px rgba(130, 109, 246, 0.8));
 }
 
 .brand span {
@@ -507,18 +539,18 @@ a {
   margin-bottom: 8px;
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 0.48em;
 }
 
 .kicker::before {
   content: '';
   display: inline-block;
   flex-shrink: 0;
-  width: 13px;
-  height: 13px;
-  margin-top: calc((1.5em - 13px) / 2);
+  width: 1.2em;
+  height: 1.2em;
+  margin-top: 0.15em;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon fill='%23826DF6' points='12,1 14.4,9.6 23,12 14.4,14.4 12,23 9.6,14.4 1,12 9.6,9.6'/%3E%3C/svg%3E") center / contain no-repeat;
-  filter: drop-shadow(0 0 4px rgba(130, 109, 246, 0.55));
+  filter: drop-shadow(0 0 4px rgba(130, 109, 246, 0.45));
 }
 
 .kicker-arrow {
@@ -710,9 +742,10 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   font-family: var(--font-heading);
   font-weight: 600;
   font-size: 14px;
+  line-height: 1.35;
   list-style: none;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 10px;
   color: var(--text-primary);
   transition: color 0.2s ease;
@@ -2203,4 +2236,431 @@ body[data-route="robotic-arm"] .site-footer {
   .cgi-grid {
     grid-template-columns: 1fr;
   }
+}
+
+/* ==========================================================================
+   Theme Toggle Button & Academic Light Theme Surface Refinements
+   ========================================================================== */
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 4px;
+  padding: 0;
+  border-radius: var(--radius-md);
+  border: var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.theme-toggle:hover,
+.theme-toggle:focus-visible {
+  color: var(--accent-primary);
+  border-color: rgba(99, 70, 232, 0.45);
+  background: var(--bg-surface-elevated);
+  outline: none;
+}
+
+.theme-toggle .icon-sun {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
+}
+
+:root:not([data-theme="dark"]) .loader-bar-track,
+:root:not([data-theme="dark"]) .card .bar {
+  background: rgba(17, 17, 17, 0.08);
+}
+
+/* Pure Monochrome Greyscale at Rest — Violet for brand mark, kickers, hover & underline accents */
+:root:not([data-theme="dark"]) .brand span:first-of-type {
+  color: #826DF6;
+}
+
+:root:not([data-theme="dark"]) .brand .sub {
+  color: var(--text-subtle);
+}
+
+:root:not([data-theme="dark"]) .brand:hover .sub {
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .brand:hover span:first-of-type {
+  color: #6346E8;
+  text-shadow: 0 0 10px rgba(130, 109, 246, 0.35);
+}
+
+:root:not([data-theme="dark"]) .hero h1 span {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  -webkit-text-fill-color: var(--text-primary);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .nav nav a .idx,
+:root:not([data-theme="dark"]) .stages summary span,
+:root:not([data-theme="dark"]) .controls output,
+:root:not([data-theme="dark"]) .metrics td:last-child,
+:root:not([data-theme="dark"]) .loader-status,
+:root:not([data-theme="dark"]) .site-footer-meta,
+:root:not([data-theme="dark"]) .cgi-card-id,
+:root:not([data-theme="dark"]) .cgi-meta-item .label,
+:root:not([data-theme="dark"]) .about-eyebrow,
+:root:not([data-theme="dark"]) .about-item-meta {
+  color: var(--text-muted);
+}
+
+/* Light Theme: Full Greyscale Preloader matching Dark Theme's luminance order (Lead: mid, Middle: light, Rear: dark) */
+:root:not([data-theme="dark"]) #loader .cat-lead {
+  --cat-color: #4A4A52 !important;
+}
+
+:root:not([data-theme="dark"]) #loader .cat-middle {
+  --cat-color: #8A8A94 !important;
+}
+
+:root:not([data-theme="dark"]) #loader .cat-rear {
+  --cat-color: #111111 !important;
+}
+
+:root:not([data-theme="dark"]) #loader .cat-svg-slot {
+  filter: drop-shadow(0 2px 4px rgba(17, 17, 17, 0.16));
+}
+
+:root:not([data-theme="dark"]) #loader .loader-ground-line {
+  background: linear-gradient(to right, transparent, rgba(17, 17, 17, 0.32), transparent);
+}
+
+:root:not([data-theme="dark"]) #loader .loader-bar-fill {
+  background: #111111;
+  box-shadow: none;
+}
+
+/* Light Theme 404: "//" titles stay violet; module links match Header Nav hover (black text + violet index + violet underline) */
+:root:not([data-theme="dark"]) .not-found-code {
+  background: none;
+  -webkit-background-clip: initial;
+  background-clip: initial;
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .not-found-links a span {
+  color: var(--text-muted);
+}
+
+:root:not([data-theme="dark"]) .not-found-links a:hover {
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .not-found-links a:hover span {
+  color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .not-found-actions .btn.on {
+  background: #111111;
+  border-color: #111111;
+  color: #FFFFFF;
+}
+
+:root:not([data-theme="dark"]) .not-found-actions .btn.on:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #FFFFFF;
+}
+
+/* Light Theme CGI Card Polish */
+:root:not([data-theme="dark"]) .cgi-card {
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+:root:not([data-theme="dark"]) .cgi-card:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
+}
+
+:root:not([data-theme="dark"]) .cgi-thumb {
+  background: #F5F5F7;
+}
+
+:root:not([data-theme="dark"]) .cgi-thumb-badge {
+  background: rgba(255, 255, 255, 0.88);
+  border-color: rgba(17, 17, 17, 0.12);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-thumb-overlay {
+  background: linear-gradient(180deg, transparent 52%, rgba(255, 255, 255, 0.90) 100%);
+}
+
+:root:not([data-theme="dark"]) .cgi-thumb-view {
+  color: var(--accent-primary);
+  font-weight: 600;
+}
+
+:root:not([data-theme="dark"]) .cgi-tag {
+  background: #F4F4F6;
+  border: 1px solid rgba(17, 17, 17, 0.10);
+  color: var(--text-muted);
+}
+
+/* Light Theme CGI Detail (/cgi/:slug) Polish */
+:root:not([data-theme="dark"]) .cgi-back-btn {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.13);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-back-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-meta-grid,
+:root:not([data-theme="dark"]) .cgi-specs-card {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+:root:not([data-theme="dark"]) .cgi-specs-card h3 {
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-section h2::before {
+  background: #111111;
+}
+
+:root:not([data-theme="dark"]) .cgi-viewport {
+  background: #F4F4F6;
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 18px 36px -14px rgba(0, 0, 0, 0.12);
+}
+
+:root:not([data-theme="dark"]) .cgi-gallery-item {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+:root:not([data-theme="dark"]) .cgi-gallery-item:hover {
+  border-color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-gallery-media {
+  background: #F4F4F6;
+  border-bottom: var(--border-hairline);
+}
+
+:root:not([data-theme="dark"]) .cgi-gallery-badge {
+  background: rgba(255, 255, 255, 0.90);
+  border-color: rgba(17, 17, 17, 0.12);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .nav nav a:hover,
+:root:not([data-theme="dark"]) .nav nav a.active {
+  color: var(--text-primary);
+  text-shadow: none;
+}
+
+:root:not([data-theme="dark"]) .nav nav a:hover .idx,
+:root:not([data-theme="dark"]) .nav nav a.active .idx {
+  color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .btn-hero:hover {
+  color: var(--accent-primary);
+  text-shadow: none;
+}
+
+:root:not([data-theme="dark"]) code {
+  background: rgba(17, 17, 17, 0.06);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .timeline {
+  color: var(--text-muted);
+  background: rgba(17, 17, 17, 0.03);
+  border-color: rgba(17, 17, 17, 0.16);
+}
+
+:root:not([data-theme="dark"]) .controls {
+  background: rgba(244, 244, 245, 0.82);
+}
+
+:root:not([data-theme="dark"]) .controls button,
+:root:not([data-theme="dark"]) .filter-btn {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.14);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .controls button:hover,
+:root:not([data-theme="dark"]) .filter-btn:hover {
+  background: #FFFFFF;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .controls button.on,
+:root:not([data-theme="dark"]) .filter-btn.active {
+  background: #111111;
+  border-color: #111111;
+  color: #FFFFFF;
+}
+
+:root:not([data-theme="dark"]) .controls button.on:hover,
+:root:not([data-theme="dark"]) .filter-btn.active:hover {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #FFFFFF;
+}
+
+/* Split WebKit & Firefox pseudo-element selectors — combining them in one list invalidates the whole rule */
+:root:not([data-theme="dark"]) .controls input[type='range']::-webkit-slider-runnable-track {
+  background: rgba(17, 17, 17, 0.16);
+}
+
+:root:not([data-theme="dark"]) .controls input[type='range']::-moz-range-track {
+  background: rgba(17, 17, 17, 0.16);
+}
+
+:root:not([data-theme="dark"]) .controls input[type='range']::-webkit-slider-thumb {
+  background: #111111;
+  border-color: #111111;
+}
+
+:root:not([data-theme="dark"]) .controls input[type='range']::-moz-range-thumb {
+  background: #111111;
+  border-color: #111111;
+}
+
+:root:not([data-theme="dark"]) .controls input[type='range']:hover::-webkit-slider-thumb,
+:root:not([data-theme="dark"]) .controls input[type='range']:focus-visible::-webkit-slider-thumb {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .controls input[type='range']:hover::-moz-range-thumb,
+:root:not([data-theme="dark"]) .controls input[type='range']:focus-visible::-moz-range-thumb {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .hud-section-divider {
+  border-top-color: rgba(17, 17, 17, 0.10);
+}
+
+:root:not([data-theme="dark"]) .metrics td {
+  border-bottom-color: rgba(17, 17, 17, 0.09);
+}
+
+:root:not([data-theme="dark"]) .hud-toggle-tip,
+:root:not([data-theme="dark"]) .back-to-top-tip,
+:root:not([data-theme="dark"]) .copy-toast {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(17, 17, 17, 0.14);
+  color: var(--text-primary);
+  box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.12);
+}
+
+:root:not([data-theme="dark"]) button.hud-toggle:hover,
+:root:not([data-theme="dark"]) button.hud-toggle:focus-visible,
+:root:not([data-theme="dark"]) button.back-to-top:hover,
+:root:not([data-theme="dark"]) button.back-to-top:focus-visible {
+  background: #FFFFFF;
+  color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .card {
+  border-color: rgba(17, 17, 17, 0.13);
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+:root:not([data-theme="dark"]) .card::before {
+  background: linear-gradient(90deg, transparent, rgba(17, 17, 17, 0.12), transparent);
+}
+
+:root:not([data-theme="dark"]) .card:hover {
+  border-color: var(--accent-primary);
+  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
+}
+
+:root:not([data-theme="dark"]) .card:hover .alloc {
+  color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .card .bar i {
+  background: #111111;
+}
+
+:root:not([data-theme="dark"]) .card:hover .bar i {
+  background: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) .card-icon {
+  background: #FFFFFF;
+  border: 1px solid rgba(17, 17, 17, 0.14);
+  color: #111111;
+  box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.12);
+}
+
+:root:not([data-theme="dark"]) .card:hover .card-icon {
+  background: #FFFFFF;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  --icon-highlight: var(--accent-primary);
+  box-shadow: 0 10px 22px -8px rgba(99, 70, 232, 0.22);
+}
+
+:root:not([data-theme="dark"]) .cgi-card,
+:root:not([data-theme="dark"]) .cgi-meta-item,
+:root:not([data-theme="dark"]) .about-tag,
+:root:not([data-theme="dark"]) .tag {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.10);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .cgi-card:hover {
+  border-color: var(--accent-primary);
+}
+
+:root:not([data-theme="dark"]) button.back-to-top {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(17, 17, 17, 0.14);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .about-grid-bg {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 0v120M60 0v120M90 0v120M0 30h120M0 60h120M0 90h120' stroke='rgba(17,17,17,0.03)' stroke-width='1'/%3E%3Cpath d='M0 0h120v120H0z' fill='none' stroke='rgba(17,17,17,0.085)' stroke-width='1'/%3E%3Cpath d='M0 0h5M0 0v5M115 0h5M120 0v5M0 115v5M0 120h5M115 120h5M120 115v5' stroke='rgba(17,17,17,0.22)' stroke-width='1.1'/%3E%3Ccircle cx='60' cy='60' r='1' fill='rgba(17,17,17,0.20)'/%3E%3C/svg%3E");
+}
+
+:root:not([data-theme="dark"]) .si-depth-pip {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(17, 17, 17, 0.14);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) ::-webkit-scrollbar-thumb {
+  background: rgba(17, 17, 17, 0.22);
+}
+
+:root:not([data-theme="dark"]) ::-webkit-scrollbar-thumb:hover {
+  background: var(--accent-primary);
 }

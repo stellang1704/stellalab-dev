@@ -4,6 +4,7 @@ import './styles.css';
 import { SceneManager } from './core/SceneManager.js';
 import { Router } from './core/Router.js';
 import { LoaderController } from './core/LoaderController.js';
+import { syncThemeToggleUI, toggleTheme } from './core/theme.js';
 
 inject();
 
@@ -64,8 +65,14 @@ if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathna
 }
 
 if (typeof document !== 'undefined') {
+  syncThemeToggleUI();
   let toastTimer = null;
   document.addEventListener('click', (e) => {
+    if (e.target.closest('#theme-toggle')) {
+      toggleTheme();
+      return;
+    }
+
     const hudToggle = e.target.closest('.hud-toggle');
     if (hudToggle) {
       const shell = hudToggle.closest('.hud-shell');

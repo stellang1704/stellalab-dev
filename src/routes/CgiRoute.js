@@ -2,28 +2,35 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
+import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 import { CGI_PROJECTS, CGI_CATEGORIES } from '../data/cgiProjects.js';
 
-let scene, camera, backToTop;
+let scene, camera, backToTop, offTheme;
 
 /**
  * Procedural canvas thumbnail generator creating distinctive Tech-Art visuals
- * for each CGI project category (wireframe, PBR reflectance, caustics, normal maps).
+ * for each CGI project category (wireframe, PBR reflectance, caustics, normal maps, basalt strata).
  */
-function renderProceduralThumb(canvas, project) {
+function renderProceduralThumb(canvas, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
   const w = (canvas.width = 640);
   const h = (canvas.height = 360);
+  const dark = theme === 'dark';
 
   // Background gradient
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#0D0D11');
-  bg.addColorStop(1, '#1A1824');
+  if (dark) {
+    bg.addColorStop(0, '#0D0D11');
+    bg.addColorStop(1, '#1A1824');
+  } else {
+    bg.addColorStop(0, '#F5F5F7');
+    bg.addColorStop(1, '#E8E9EE');
+  }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
   // Subtle grid lines
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.05)';
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(17, 17, 17, 0.06)';
   ctx.lineWidth = 1;
   const step = 40;
   for (let x = 0; x < w; x += step) {
@@ -40,13 +47,15 @@ function renderProceduralThumb(canvas, project) {
   }
 
   // Project-specific procedural visual
-  const accent = project.accent || '#826DF6';
+  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
+  const ink = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 17, 17, 0.24)';
+  const inkStrong = dark ? '#6FD3FF' : '#111111';
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
   if (project.slug === 'core-axis') {
     // Sci-fi hard surface facet wireframe & core
-    ctx.strokeStyle = accent;
+    ctx.strokeStyle = dark ? accent : '#111111';
     ctx.lineWidth = 2;
     for (let r = 30; r <= 110; r += 26) {
       ctx.beginPath();
@@ -58,10 +67,10 @@ function renderProceduralThumb(canvas, project) {
       ctx.closePath();
       ctx.stroke();
     }
-    // Glowing central core
+    // Central core
     const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 60);
-    glow.addColorStop(0, '#FFFFFF');
-    glow.addColorStop(0.3, accent);
+    glow.addColorStop(0, dark ? '#FFFFFF' : '#6346E8');
+    glow.addColorStop(0.35, dark ? accent : 'rgba(99, 70, 232, 0.35)');
     glow.addColorStop(1, 'transparent');
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -70,7 +79,7 @@ function renderProceduralThumb(canvas, project) {
   } else if (project.slug === 'glass-horizon') {
     // Architectural perspective vanishing lines & sunlight ray bands
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'rgba(168, 153, 250, 0.4)';
+    ctx.strokeStyle = dark ? 'rgba(168, 153, 250, 0.4)' : 'rgba(17, 17, 17, 0.22)';
     for (let i = -140; i <= 140; i += 28) {
       ctx.beginPath();
       ctx.moveTo(-w / 2, i * 1.2);
@@ -78,14 +87,14 @@ function renderProceduralThumb(canvas, project) {
       ctx.stroke();
     }
     const ray = ctx.createLinearGradient(-100, -100, 150, 150);
-    ray.addColorStop(0, 'rgba(255, 230, 180, 0.35)');
-    ray.addColorStop(0.5, 'rgba(130, 109, 246, 0.2)');
+    ray.addColorStop(0, dark ? 'rgba(255, 230, 180, 0.35)' : 'rgba(99, 70, 232, 0.14)');
+    ray.addColorStop(0.5, dark ? 'rgba(130, 109, 246, 0.2)' : 'rgba(17, 17, 17, 0.06)');
     ray.addColorStop(1, 'transparent');
     ctx.fillStyle = ray;
     ctx.fillRect(-w / 2, -h / 2, w, h);
   } else if (project.slug === 'aura-kinetic') {
     // Chronograph concentric gear circles & balance wheel
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5;
     [40, 75, 105, 125].forEach((rad) => {
       ctx.beginPath();
@@ -103,16 +112,55 @@ function renderProceduralThumb(canvas, project) {
   } else if (project.slug === 'neo-metropol-fooh') {
     // Dynamic fluid sphere contour lines
     for (let r = 20; r <= 100; r += 16) {
-      ctx.strokeStyle = r % 32 === 0 ? '#6FD3FF' : 'rgba(130, 109, 246, 0.35)';
+      ctx.strokeStyle = r % 32 === 0 ? inkStrong : (dark ? 'rgba(130, 109, 246, 0.35)' : 'rgba(99, 70, 232, 0.4)');
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.ellipse(0, 0, r * 1.3, r * 0.8, Math.PI / 4, 0, Math.PI * 2);
       ctx.stroke();
     }
+  } else if (project.slug === 'obsidian-strata') {
+    // Procedural basalt cliff strata & stepped hexagonal column silhouettes
+    const cols = 9;
+    const colW = 34;
+    const startX = -((cols - 1) * colW) / 2;
+    for (let i = 0; i < cols; i++) {
+      const dist = Math.abs(i - (cols - 1) / 2);
+      const colH = 128 - dist * 18 + (i % 2 === 0 ? 14 : -8);
+      const x = startX + i * colW;
+      const topY = 92 - colH;
+      ctx.fillStyle = dark
+        ? `rgba(130, 109, 246, ${0.08 + (4 - dist) * 0.03})`
+        : `rgba(17, 17, 17, ${0.05 + (4 - dist) * 0.025})`;
+      ctx.strokeStyle = i === 4 ? accent : (dark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(17, 17, 17, 0.32)');
+      ctx.lineWidth = i === 4 ? 2 : 1.25;
+      ctx.beginPath();
+      ctx.rect(x - 13, topY, 26, colH);
+      ctx.fill();
+      ctx.stroke();
+      // Horizontal geological strata ticks
+      for (let sy = topY + 18; sy < 86; sy += 22) {
+        ctx.beginPath();
+        ctx.moveTo(x - 10, sy);
+        ctx.lineTo(x + 10, sy);
+        ctx.stroke();
+      }
+    }
+    // Layered volumetric fog horizon ribbons
+    for (let f = 0; f < 3; f++) {
+      ctx.strokeStyle = f === 1 ? accent : ink;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      const baseY = 48 + f * 22;
+      for (let x = -w / 2; x <= w / 2; x += 12) {
+        const y = baseY + Math.sin(x * 0.018 + f * 1.4) * 7;
+        x === -w / 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
   } else {
     // Prism dispersion wave ribbons
     for (let i = -3; i <= 3; i++) {
-      ctx.strokeStyle = i % 2 === 0 ? accent : '#6FD3FF';
+      ctx.strokeStyle = i % 2 === 0 ? accent : inkStrong;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let x = -w / 2; x <= w / 2; x += 10) {
@@ -124,7 +172,7 @@ function renderProceduralThumb(canvas, project) {
   }
 
   // Crosshair coordinate overlay
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(17, 17, 17, 0.18)';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(-15, 0); ctx.lineTo(15, 0);
@@ -135,7 +183,7 @@ function renderProceduralThumb(canvas, project) {
 
   // Technical footer tag in canvas
   ctx.font = '10px "JetBrains Mono", monospace';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.48)';
   ctx.fillText(`CGI_ASSET // ${project.slug.toUpperCase()} [ACEScg]`, 18, h - 16);
 }
 
@@ -234,9 +282,13 @@ export default {
       animateCgiEntrance('#cgi-grid .cgi-card', 20, 0.35);
     });
 
-    // Flat backdrop matching About page
+    // Flat backdrop matching About page + live thumbnail theme redraw
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x141416);
+    scene.background = new THREE.Color(getBackdropHex());
+    offTheme = onThemeChange((t) => {
+      scene?.background.setHex(getBackdropHex(t));
+      updateCanvases();
+    });
 
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
     camera.position.set(0, 0, 10);
@@ -253,6 +305,8 @@ export default {
     animateCgiEntrance('.cgi-header, .filter-bar, .cgi-card', 24, 0.5);
   },
   unmount() {
+    offTheme?.();
+    offTheme = null;
     backToTop?.destroy();
     backToTop = null;
     if (scene) {

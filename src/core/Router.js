@@ -66,11 +66,16 @@ export class Router {
 
   static normalize(path) {
     const p = path.replace(/\/+$/, '');
-    return p === '' ? '/' : p;
+    if (p === '' || p.toLowerCase() === '/home') return '/';
+    return p;
   }
 
   start() {
-    const path = Router.normalize(location.pathname);
+    const raw = location.pathname.replace(/\/+$/, '') || '/';
+    const path = Router.normalize(raw);
+    if (raw !== path && typeof history !== 'undefined') {
+      history.replaceState({}, '', path);
+    }
     this._syncTitleForPath(path);
     return this._render(path);
   }

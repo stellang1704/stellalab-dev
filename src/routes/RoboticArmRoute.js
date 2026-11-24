@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
 import { setRouteMetrics } from '../core/telemetry.js';
+import { getTheme, onThemeChange } from '../core/theme.js';
 import { caseStudy, fmt } from '../core/ui.js';
 import {
   ARM_SPEC,
@@ -431,9 +432,23 @@ export default {
     rim.position.set(-3.5, 3.0, -3.5);
     scene.add(key, rim);
 
-    const gridFloor = new THREE.GridHelper(16, 32, 0x222836, 0x12151e);
-    gridFloor.position.y = -0.082;
-    scene.add(gridFloor);
+    const gridFloorDark = new THREE.GridHelper(16, 32, 0x222836, 0x12151e);
+    gridFloorDark.position.y = -0.082;
+    const gridFloorLight = new THREE.GridHelper(16, 32, 0xc9ced8, 0xe4e7ee);
+    gridFloorLight.position.y = -0.082;
+    scene.add(gridFloorDark, gridFloorLight);
+
+    const syncSceneTheme = (theme) => {
+      const dark = theme === 'dark';
+      scene.background.setHex(dark ? 0x0a0c10 : 0xf2f3f6);
+      gridFloorDark.visible = dark;
+      gridFloorLight.visible = !dark;
+      key.intensity = dark ? 2.2 : 2.6;
+      rim.color.setHex(dark ? 0x826df6 : 0xffffff);
+      rim.intensity = dark ? 1.1 : 1.0;
+    };
+    syncSceneTheme(getTheme());
+    const offTheme = onThemeChange(syncSceneTheme);
 
     const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
     const mats = createPbrMaterials(clipPlane);
@@ -647,11 +662,12 @@ export default {
     };
 
     update(false);
-    ctx = { scene, envRT, controls, onDown, renderer, camera, clearHighlight };
+    ctx = { scene, envRT, controls, onDown, offTheme, renderer, camera, clearHighlight };
     sm.setView({ scene, camera, update: () => controls.update(), resize: applyViewOffset });
   },
   unmount() {
     if (!ctx) return;
+    ctx.offTheme?.();
     ctx.poseTween?.kill();
     ctx.gripTween?.kill();
     ctx.clearHighlight();

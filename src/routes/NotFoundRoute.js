@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { disposeObject } from '../core/SceneManager.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
+import { getBackdropHex, onThemeChange } from '../core/theme.js';
 
 let scene;
+let offTheme;
 
 export default {
   id: 'not-found',
@@ -17,7 +19,8 @@ export default {
     });
 
     scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x141416);
+    scene.background = new THREE.Color(getBackdropHex());
+    offTheme = onThemeChange((t) => scene?.background.setHex(getBackdropHex(t)));
 
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
     camera.position.set(0, 0, 8);
@@ -25,6 +28,8 @@ export default {
     sm.setView({ scene, camera });
   },
   unmount() {
+    offTheme?.();
+    offTheme = null;
     if (scene) {
       disposeObject(scene);
       scene = null;

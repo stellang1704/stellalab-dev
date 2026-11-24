@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { disposeObject } from '../core/SceneManager.js';
 import { setRouteMetrics } from '../core/telemetry.js';
+import { getTheme, onThemeChange } from '../core/theme.js';
 import { caseStudy, fmt } from '../core/ui.js';
 import {
   DEG2RAD, intrinsicsFromFov, rgbaReadbackToDepth, backProjectDepthBuffer, makeCalibrationPlane, evaluateCalibration,
@@ -70,11 +71,15 @@ export default {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0d12);
     scene.fog = new THREE.FogExp2(0x0b0d12, 0.012);
-    scene.add(new THREE.HemisphereLight(0xbfd6ff, 0x20180f, 1.2));
+    const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x20180f, 1.2);
+    scene.add(hemi);
     const key = new THREE.DirectionalLight(0xffffff, 2);
     key.position.set(10, 20, 10);
     scene.add(key);
-    const grid = new THREE.GridHelper(120, 60, 0x2a2f3a, 0x161a22);
+    const gridDark = new THREE.GridHelper(120, 60, 0x2a2f3a, 0x161a22);
+    const gridLight = new THREE.GridHelper(120, 60, 0xc7ccd6, 0xe2e5ec);
+    const grid = new THREE.Group();
+    grid.add(gridDark, gridLight);
     scene.add(grid);
 
     const calPlane = new THREE.Mesh(
@@ -306,7 +311,23 @@ export default {
     addEventListener('keydown', onKey);
     addEventListener('keyup', onKey);
 
-    ctx = { scene, controls, rt, dMat, onKey, drone, camera, calPlane, state };
+    const syncSceneTheme = (theme) => {
+      const dark = theme === 'dark';
+      const bg = dark ? 0x0b0d12 : 0xf2f3f6;
+      scene.background.setHex(bg);
+      scene.fog.color.setHex(bg);
+      gridDark.visible = dark;
+      gridLight.visible = !dark;
+      cityMat.color.setHex(dark ? 0x6c7685 : 0xc6ccd6);
+      calPlane.material.color.setHex(dark ? 0xf2f2f2 : 0xdde2eb);
+      hemi.color.setHex(dark ? 0xbfd6ff : 0xffffff);
+      hemi.groundColor.setHex(dark ? 0x20180f : 0xcbd0db);
+      hemi.intensity = dark ? 1.2 : 1.5;
+    };
+    syncSceneTheme(getTheme());
+    const offTheme = onThemeChange(syncSceneTheme);
+
+    ctx = { scene, controls, rt, dMat, onKey, offTheme, drone, camera, calPlane, state };
     sm.setView({
       scene,
       camera,
@@ -331,6 +352,7 @@ export default {
   },
   unmount() {
     if (!ctx) return;
+    ctx.offTheme?.();
     gsap.killTweensOf([ctx.drone.position, ctx.camera.position, ctx.controls.target, ctx.calPlane.rotation, ctx.state]);
     removeEventListener('keydown', ctx.onKey);
     removeEventListener('keyup', ctx.onKey);
