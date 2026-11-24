@@ -28,6 +28,7 @@
   --accent-glow: rgba(17, 17, 17, 0.05);
   --accent-glow-strong: rgba(99, 70, 232, 0.18);
   --icon-highlight: #111111;
+  --icon-fill: #F2F2F5;
 
   --status-pass: #059669;
   --status-fail: #DC2626;
@@ -67,6 +68,7 @@
   --accent-glow: rgba(130, 109, 246, 0.16);
   --accent-glow-strong: rgba(130, 109, 246, 0.32);
   --icon-highlight: #6FD3FF;
+  --icon-fill: #242136;
 
   --status-pass: #6EE7B7;
   --status-fail: #F87171;
@@ -1720,7 +1722,7 @@ body[data-route="home"] #app {
 .about-role {
   font-family: var(--font-mono);
   font-size: 12.5px;
-  color: var(--accent-secondary);
+  color: var(--text-muted);
   letter-spacing: 0.04em;
   margin: 0 0 14px;
 }
@@ -1739,7 +1741,7 @@ body[data-route="home"] #app {
 .about-meta a {
   color: var(--text-primary);
   text-decoration: none;
-  border-bottom: 1px solid rgba(130, 109, 246, 0.35);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.22);
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -1757,13 +1759,13 @@ body[data-route="home"] #app {
 .about-skill-item {
   padding: 14px 16px;
   border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.025);
+  background: rgba(255, 255, 255, 0.03);
   border: var(--border-hairline);
 }
 
 .about-skill-item h3 {
   font-size: 14.5px;
-  color: var(--accent-secondary);
+  color: var(--text-primary);
   margin-bottom: 4px;
 }
 
@@ -1784,8 +1786,8 @@ body[data-route="home"] #app {
 .about-stack-card {
   padding: 16px;
   border-radius: var(--radius-md);
-  background: rgba(130, 109, 246, 0.06);
-  border: 1px solid rgba(130, 109, 246, 0.22);
+  background: rgba(255, 255, 255, 0.03);
+  border: var(--border-hairline);
 }
 
 .about-stack-card h3 {
@@ -1828,7 +1830,7 @@ body[data-route="home"] #app {
 .about-exp-org {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--accent-secondary);
+  color: var(--text-muted);
   margin: 0;
 }
 
@@ -1874,11 +1876,11 @@ body[data-route="home"] #app {
 .timeline {
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--accent-secondary);
-  background: rgba(130, 109, 246, 0.08);
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.03);
   padding: 12px 16px;
   border-radius: var(--radius-md);
-  border: 1px dashed rgba(130, 109, 246, 0.25);
+  border: 1px dashed rgba(255, 255, 255, 0.14);
   margin-top: 16px;
 }
 
@@ -2241,41 +2243,120 @@ body[data-route="robotic-arm"] .site-footer {
 /* ==========================================================================
    Theme Toggle Button & Academic Light Theme Surface Refinements
    ========================================================================== */
-.theme-toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  margin-left: 4px;
+button.theme-toggle {
+  position: relative;
+  display: inline-block;
+  width: 52px;
+  height: 29px;
+  margin-left: 6px;
   padding: 0;
-  border-radius: var(--radius-md);
+  line-height: 1;
+  border-radius: 8px;
   border: var(--border-hairline);
-  background: var(--bg-surface);
-  color: var(--text-muted);
+  background: var(--bg-surface-elevated);
   cursor: pointer;
   pointer-events: auto;
-  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
-.theme-toggle:hover,
-.theme-toggle:focus-visible {
-  color: var(--accent-primary);
-  border-color: rgba(99, 70, 232, 0.45);
+button.theme-toggle:hover,
+button.theme-toggle:focus-visible {
+  border-color: var(--accent-primary);
   background: var(--bg-surface-elevated);
+  box-shadow: none;
   outline: none;
 }
 
-.theme-toggle .icon-sun {
-  display: none;
+.theme-toggle-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 23px;
+  height: 23px;
+  border-radius: 5px;
+  background: #111111;
+  transform: translateX(0);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-:root[data-theme="dark"] .theme-toggle .icon-moon {
-  display: none;
+:root[data-theme="dark"] .theme-toggle-thumb {
+  background: var(--accent-primary);
+  transform: translateX(23px);
 }
 
-:root[data-theme="dark"] .theme-toggle .icon-sun {
+.theme-toggle-slot {
+  position: absolute;
+  top: 2px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 23px;
+  height: 23px;
+  color: var(--text-subtle);
+  pointer-events: none;
+}
+
+.theme-toggle .slot-sun {
+  left: 2px;
+}
+
+.theme-toggle .slot-moon {
+  left: 25px;
+}
+
+.theme-toggle-slot svg {
   display: block;
+  width: 15px;
+  height: 15px;
+}
+
+:root:not([data-theme="dark"]) .theme-toggle .slot-sun {
+  color: #FFFFFF;
+}
+
+:root[data-theme="dark"] .theme-toggle .slot-moon {
+  color: #FFFFFF;
+}
+
+.theme-toggle-tip {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  transform: translateY(-4px);
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(18, 18, 22, 0.94);
+  border: 1px solid rgba(130, 109, 246, 0.4);
+  color: #F4F4F6;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+button.theme-toggle:hover .theme-toggle-tip,
+button.theme-toggle:focus-visible .theme-toggle-tip {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Smooth GPU crossfade for Light <-> Dark theme toggle (zero half-switched element flash) */
+html.is-theme-switching *:not(.theme-toggle-thumb),
+html.is-theme-switching *::before,
+html.is-theme-switching *::after {
+  transition-duration: 0s !important;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 240ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 :root:not([data-theme="dark"]) .loader-bar-track,
@@ -2366,6 +2447,41 @@ body[data-route="robotic-arm"] .site-footer {
 
 :root:not([data-theme="dark"]) .not-found-links a:hover span {
   color: var(--accent-primary);
+}
+
+/* Light Theme: About Page & General Buttons Polish */
+:root:not([data-theme="dark"]) .about .panel {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.12);
+  box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
+}
+
+:root:not([data-theme="dark"]) .about-meta a {
+  border-bottom-color: rgba(17, 17, 17, 0.22);
+}
+
+:root:not([data-theme="dark"]) .about-skill-item,
+:root:not([data-theme="dark"]) .about-stack-card {
+  background: #F8F8F9;
+  border: 1px solid rgba(17, 17, 17, 0.09);
+}
+
+:root:not([data-theme="dark"]) .about-exp-date {
+  background: #F4F4F6;
+  border-color: rgba(17, 17, 17, 0.10);
+}
+
+:root:not([data-theme="dark"]) .btn {
+  background: #FFFFFF;
+  border-color: rgba(17, 17, 17, 0.14);
+  color: var(--text-primary);
+}
+
+:root:not([data-theme="dark"]) .btn:hover {
+  background: #FFFFFF;
+  border-color: var(--accent-primary);
+  color: var(--accent-primary);
+  box-shadow: none;
 }
 
 :root:not([data-theme="dark"]) .not-found-actions .btn.on {
@@ -2571,6 +2687,7 @@ body[data-route="robotic-arm"] .site-footer {
 
 :root:not([data-theme="dark"]) .hud-toggle-tip,
 :root:not([data-theme="dark"]) .back-to-top-tip,
+:root:not([data-theme="dark"]) .theme-toggle-tip,
 :root:not([data-theme="dark"]) .copy-toast {
   background: rgba(255, 255, 255, 0.96);
   border-color: rgba(17, 17, 17, 0.14);

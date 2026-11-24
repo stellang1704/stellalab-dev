@@ -22,7 +22,8 @@ export function syncThemeToggleUI(theme = getTheme()) {
   const label = isDark ? 'Switch to light theme' : 'Switch to dark theme';
   btn.setAttribute('aria-label', label);
   btn.setAttribute('aria-pressed', String(isDark));
-  btn.setAttribute('title', label);
+  const tip = btn.querySelector('.theme-toggle-tip');
+  if (tip) tip.textContent = label;
 }
 
 export function applyTheme(nextTheme, { persist = true } = {}) {
@@ -47,7 +48,22 @@ export function applyTheme(nextTheme, { persist = true } = {}) {
 }
 
 export function toggleTheme() {
-  return applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
+  const next = getTheme() === 'dark' ? 'light' : 'dark';
+  const reducedMotion =
+    typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+  if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !reducedMotion) {
+    document.documentElement.classList.add('is-theme-switching');
+    const transition = document.startViewTransition(() => {
+      applyTheme(next);
+    });
+    transition.finished.finally(() => {
+      document.documentElement.classList.remove('is-theme-switching');
+    });
+    return next;
+  }
+
+  return applyTheme(next);
 }
 
 export function onThemeChange(handler) {

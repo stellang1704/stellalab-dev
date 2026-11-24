@@ -44,7 +44,7 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
       title: 'Drone Spatial Scanning & Reconstruction',
-      subtitle: '60 FPS virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 holographic dioramas.',
+      subtitle: '60 FPS virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 holographic test dioramas.',
       controls: `
         <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Urban scan</button></div>
         <div class="row" id="si-tilt"><button data-t="0" class="on">0° plane</button><button data-t="30">30° tilt</button></div>
@@ -61,7 +61,7 @@ export default {
           <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>.</li>
           <li><code>P_world = camera.matrixWorld &middot; P_cam</code> with zero-allocation buffer reuse &amp; stride-aware ray sampling (1&times;&ndash;4&times;).</li>
           <li>Dual-pass ground truth: solid depth occluders for ray blocking + X-ray <code>EdgesGeometry</code> wireframe &amp; volumetric frustum cone.</li></ul>`,
-        Implementation: '<p class="muted">Scaffold: CPU readback reconstruction, 4.0 &times; 3.0 m calibration plane, gimbal + frustum, and WASD/QE flight; upgrading to 4-sector holographic dioramas, 60 FPS stride-aware scan loop, 2D Z-Depth monitor, and zero-texture <code>.glb</code> asset hooks.</p>',
+        Implementation: '<p class="muted">Scaffold: CPU readback reconstruction, 4.0 &times; 3.0 m calibration plane, gimbal + frustum, and WASD/QE flight; upgrading to 4-sector holographic test dioramas, 60 FPS stride-aware scan loop, 2D Z-Depth monitor, and zero-texture <code>.glb</code> asset hooks.</p>',
         Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) and reconstructed &Delta;X/&Delta;Y vs. ground truth, bounded by stride-aware pixel footprint.</p>',
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },

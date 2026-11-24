@@ -12,13 +12,13 @@ const PROJECTS = [
     domain: 'Real-Time Lighting',
     title: 'Hybrid Architectural Lighting',
     text: 'Continuous 4-keyframe uv1 lightmap interpolation + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="var(--icon-highlight)" />
-      <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="var(--accent-glow)" />
+      <path d="M14.3 27a1.7 1.7 0 0 0 3.4 0" fill="var(--bg-surface)" />
+      <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="var(--icon-fill)" />
       <path d="M16 23v-5.2m0 0l-2.3-2.3M16 17.8l2.3-2.3" stroke="var(--text-primary)" />
-      <rect x="12.5" y="23" width="7" height="2" rx="1" />
-      <rect x="13" y="25" width="6" height="2" rx="1" />
-      <path d="M14.3 27a1.7 1.7 0 0 0 3.4 0" />
+      <rect x="12.5" y="23" width="7" height="2" rx="1" fill="var(--bg-surface)" />
+      <rect x="13" y="25" width="6" height="2" rx="1" fill="var(--bg-surface)" />
     </svg>`,
   },
   {
@@ -26,16 +26,16 @@ const PROJECTS = [
     no: '02',
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
-    text: '60 FPS FloatType depth pass, 4-sector holograms, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    text: '60 FPS FloatType depth pass, 4-sector holographic dioramas, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="var(--icon-highlight)" />
-      <rect x="5" y="7.7" width="3" height="6" rx="1.2" />
-      <rect x="24" y="7.7" width="3" height="6" rx="1.2" />
-      <path d="M8 9.7h4M20 9.7h4" />
+      <path d="M8 9.7h16" />
       <path d="M10.5 13.7l-1.5 5M21.5 13.7l1.5 5" />
-      <rect x="12" y="6.7" width="8" height="9" rx="2" fill="var(--accent-glow)" />
-      <circle cx="16" cy="11.2" r="2.4" stroke="var(--text-primary)" />
-      <circle cx="16" cy="11.2" r="0.8" fill="var(--icon-highlight)" stroke="none" />
+      <rect x="5" y="7.7" width="3" height="6" rx="1.2" fill="var(--bg-surface)" />
+      <rect x="24" y="7.7" width="3" height="6" rx="1.2" fill="var(--bg-surface)" />
+      <rect x="12" y="6.7" width="8" height="9" rx="2" fill="var(--icon-fill)" />
+      <circle cx="16" cy="11.2" r="2.4" fill="var(--bg-surface)" stroke="var(--text-primary)" />
+      <circle cx="16" cy="11.2" r="0.85" fill="var(--icon-highlight)" stroke="none" />
       <path d="M12.5 19.5a5 5 0 0 0 7 0M10.5 22.1a7.5 7.5 0 0 0 11 0M8.5 24.7a10 10 0 0 0 15 0" stroke="var(--icon-highlight)" />
     </svg>`,
   },
@@ -45,12 +45,12 @@ const PROJECTS = [
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
     text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK skeleton & trajectory, selective shell cutaway, and lever-arm HUD.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--accent-glow)" />
-      <path d="M13 25l1.2-3.2h5.6L21 25" />
-      <path d="M14.5 22.2L5.8 13.8l3.4-3.6 10 7.6z" fill="var(--accent-glow)" />
-      <path d="M8.2 9.4l6.6-5 1.8 4.4-6.4 4.6z" fill="var(--accent-glow)" />
-      <path d="M15.5 4.2a2.4 2.4 0 0 0 0 4.8l6 2.4 1.4-3.4z" fill="var(--bg-surface-elevated)" />
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
+      <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
+      <path d="M8.2 9.4l6.6-5 1.8 4.4-6.4 4.6z" fill="var(--icon-fill)" />
+      <path d="M14.5 22.2L5.8 13.8l3.4-3.6 10 7.6z" fill="var(--icon-fill)" />
+      <path d="M15.5 4.2a2.4 2.4 0 0 0 0 4.8l6 2.4 1.4-3.4z" fill="var(--icon-fill)" />
       <circle cx="7.5" cy="12" r="2.7" fill="var(--bg-surface)" />
       <circle cx="7.5" cy="12" r="1.05" fill="var(--icon-highlight)" stroke="none" />
       <circle cx="17" cy="20" r="2.7" fill="var(--bg-surface)" />
@@ -65,12 +65,13 @@ const PROJECTS = [
     domain: 'CGI & Compositing',
     title: 'Commercial 3D & LookDev R&D',
     text: 'High-fidelity look development, spectral light transport, camera matchmoving, and multi-pass ACES linear compositing.',
-    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M13 24v2.5c0 .8-.8 1.5-2 1.5h10c-1.2 0-2-.7-2-1.5V24" fill="var(--bg-surface)" />
+      <rect x="3" y="8" width="26" height="16" rx="1.5" fill="var(--bg-surface)" stroke="none" />
       <path d="M6 8H4.5A1.5 1.5 0 0 0 3 9.5v13A1.5 1.5 0 0 0 4.5 24h23a1.5 1.5 0 0 0 1.5-1.5v-13A1.5 1.5 0 0 0 27.5 8H26" />
       <path d="M3 20h26" />
       <rect x="15.2" y="21.4" width="1.6" height="1.6" fill="var(--icon-highlight)" stroke="none" />
-      <path d="M13 24v2.5c0 .8-.8 1.5-2 1.5h10c-1.2 0-2-.7-2-1.5V24" />
-      <path d="M9.5 20a4 4 0 0 1 1.7-5.5 4.5 4.5 0 0 1 8.8-1 3.8 3.8 0 0 1 2.5 6.5" fill="var(--accent-glow)" />
+      <path d="M9.5 20a4 4 0 0 1 1.7-5.5 4.5 4.5 0 0 1 8.8-1 3.8 3.8 0 0 1 2.5 6.5z" fill="var(--icon-fill)" />
       <path d="M13.5 18.2a2.7 2.7 0 0 1 4.6-1.4" stroke="var(--text-primary)" />
       <path d="M16 4v2.2M11 6.2l1.5 1.5M21 6.2l-1.5 1.5" stroke="var(--icon-highlight)" />
       <path d="M7 10v3M5.5 11.5h3M25 10v3M23.5 11.5h3" stroke="var(--text-primary)" />
@@ -89,7 +90,7 @@ export default {
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // CG Technical Artist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span><br/>to real-time graphics &amp; imaging.</h1>
-        <p class="lead">Four technical pillars engineered with Three.js, custom GLSL shaders, and linear-space validation — bridging physical light transport, camera geometry, articulated kinematics, and production CGI.</p>
+        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic forward kinematics, and production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
