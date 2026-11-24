@@ -26,10 +26,16 @@ Upgrade Pillar 01 to a **Time-of-Day Multi-Group Lightmap Interpolation** system
    - The 4 HUD preset buttons automatically highlight (`.on`) whichever canonical scenario is nearest to the current sun elevation, and a live **`GI Blend`** telemetry readout on the HUD displays the active bracket and percentage (e.g., `Daylight → Golden · 42%`).
    - The legacy elevation-based `HemisphereLight` delta-fill is removed completely, eliminating indoor ceiling light leaks and double-counted sky irradiance.
 
-4. **Multi-Group / Zone-Based Lightmap Architecture & High-Poly GPU Optimization:**
-   - Supports `N` independent lightmap groups (`structure`, `living`, `dining`, `kitchen`, `balcony`, `mezzanine`, etc.), where each group owns its own 4 time-of-day lightmap textures (`2048²` or `1024²`) on `uv1` while sharing the single global blend factor `uLightMapMix = t` (keeping fragment shader cost fixed at **2 texture lookups per pixel** regardless of how many room zones exist).
-   - Enables **On-Demand Directional Shadow Maps (`sun.shadow.autoUpdate = false`)**, triggering `sun.shadow.needsUpdate = true` only when sun azimuth or elevation changes, cutting geometry vertex load in half during `OrbitControls` camera navigation on `300k–800k+` triangle scenes.
-   - Standardizes a zero-loss **Blender Cycles (32-bit Float Bake) → 16-bit PNG (`Save As Render: OFF`) → KTX2 (`UASTC` + `--assign_oetf linear` + Zstd)** asset pipeline to reduce GPU VRAM usage by 75%–80% without colour shift or gradient banding.
+4. **6-Zone Double-Height Duplex Lightmap Architecture & High-Poly GPU Optimization:**
+   - Standardizes **6 canonical lightmap groups (`24` `.ktx2` maps total, `~96 MB VRAM`)** tailored to a double-height duplex penthouse (`LM_struct1`, `LM_struct2`, `LM_living`, `LM_kitchen`, `LM_bed1`, `LM_circ`), keeping the full double-height living-room wall unbroken inside `LM_struct1`, placing the Level 1 balcony architectural shell into `LM_struct2` for balanced texel density, and omitting unused secondary rooms (Bedroom 2 / Toilet) behind closed doors.
+   - Each group owns its own 4 time-of-day lightmap textures (`2048²` or `1024²`) on `uv1` while sharing the single global blend factor `uLightMapMix = t` (keeping fragment shader cost fixed at **2 texture lookups per pixel** regardless of how many room zones exist), with **progressive lazy-loading** (loading the default `daylight` keyframe first for fast first paint, then streaming `midday`, `golden`, and `night` in the background).
+   - Enables **On-Demand Directional Shadow Maps (`sun.shadow.autoUpdate = false`)**, triggering `sun.shadow.needsUpdate = true` only when sun azimuth or elevation changes, cutting geometry vertex load in half during navigation on `350k–650k` triangle scenes.
+   - Standardizes a zero-loss **Blender Cycles (32-bit Float Bake, Nishita Sky `Sun Disc: OFF`, `Diffuse` `Direct + Indirect` ON, `Color` OFF, `Glossy` OFF) → 16-bit PNG (`Save As Render: OFF`) → KTX2 (`UASTC` + `--assign_oetf linear` + Zstd)** asset pipeline, plus `gltf-transform` WebP/Draco compression for `.glb` PBR textures.
+
+5. **3-Mode Interactive Virtual Tour Navigation (`Click-to-Move`, `WASD Walk`, `Dollhouse / The Sims`):**
+   - **Mode 1 — `Click-to-Move` (Virtual Tour / Matterport style):** Hovering over walkable surfaces (`Collider_Floor`) displays a subtle floor target reticle ring; clicking smoothly glides the camera via GSAP to that point at human eye height (`1.65 m`) with 360° look-around and quick room-waypoint buttons (`Living`, `Kitchen & Dining`, `Master Bedroom`, `Balcony`).
+   - **Mode 2 — `Walk (WASD)` (First-Person Walkthrough with Collision):** Free keyboard movement (`W/A/S/D` or arrow keys) with smooth wall-sliding collision against an invisible low-poly `Collider_Walls` proxy (`~0.35 m` radius) and smooth staircase traversal along a sloped ramp inside `Collider_Floor` (`Y = hit.y + 1.65 m`) so the viewer never clips through walls, kitchen islands, or Level 2 railings.
+   - **Mode 3 — `Dollhouse` (The Sims-Style Overhead Cutaway):** Elevated 360° `OrbitControls` overview that automatically hides the `Ceiling` object (`ceiling.visible = false`) and leverages single-sided (`FrontSide`) exterior walls so walls between the camera and interior automatically become see-through from any orbit angle.
 
 ## User Stories
 
@@ -75,15 +81,19 @@ Upgrade Pillar 01 to a **Time-of-Day Multi-Group Lightmap Interpolation** system
     - Uses distinct `customProgramCacheKey` values (`'pbr-lm-blend-v1'` and `'clay-heatmap-lm-blend-v1'`) so Three.js compiles the shader programs only once and shares them across all materials.
 
 - **Multi-Group Lightmap Registry (`LightmapGroupRegistry`):**
-  - Defines logical lightmap groups (defaulting to `'structure'` for architectural shell meshes and `'interior'` / room-zone IDs `'living'`, `'dining'`, `'kitchen'`, `'balcony'` for furniture/zone meshes).
-  - Each mesh registers its `userData.lightmapGroup` (resolved from `userData.lightmapGroup`, parent collection/group prefix `LM_<group>_`, or fallback `'structure'`).
-  - When `applyElevationState(el)` runs, each material updates its `material.lightMap = registry[group][fromId]`, `uLightMapB.value = registry[group][toId]`, and `uLightMapMix.value = t` without recompiling shaders.
-  - Procedural fallback generator is upgraded from `Uint8Array` to **`THREE.FloatType` (`Float32Array`) Linear `DataTexture`** with distinct spatial/zone characteristics for all 4 keyframes, while exposing an asynchronous asset loader interface ready for `.ktx2` (`KTX2Loader`) and `.webp`/`.hdr` files.
+  - Defines the 6 canonical lightmap groups (`struct1`, `struct2`, `living`, `kitchen`, `bed1`, `circ`), each owning 4 time-of-day textures (`midday`, `daylight`, `golden`, `night`).
+  - Each mesh resolves its group from `userData.lightmapGroup` or object/parent prefix `LM_<group>_*` (excluding `NoLM_*` glass/metals/emissives and `Collider_*` invisible proxy meshes).
+  - Supports **progressive lazy-loading** for `.ktx2` files: loads the 6 default `daylight` lightmaps first for rapid first paint, then loads the remaining 18 maps (`midday`, `golden`, `night`) asynchronously in the background.
+  - Procedural fallback generator is upgraded from `Uint8Array` to **`THREE.FloatType` (`Float32Array`) Linear `DataTexture`** with distinct spatial/zone characteristics for all 4 keyframes when `.glb`/`.ktx2` assets are not yet present in `public/models/lightspace/`.
+
+- **3-Mode Interactive Navigation & Lightweight Collision Proxy (`Collider_Floor` & `Collider_Walls`):**
+  - Expose a 3-mode HUD switcher (`Click-to-Move` | `WASD Walk` | `Dollhouse`) alongside quick room waypoints (`Living`, `Kitchen & Dining`, `Master Bedroom`, `Balcony`).
+  - Never run collision raycasts against the `350k–650k` triangle visual meshes; instead, bind all floor/stair raycasts and horizontal wall-sliding checks to two invisible (`visible = false`), low-poly (`100–300 tris`) proxy meshes: `Collider_Floor` (walkable floors + smooth sloped stair ramp) and `Collider_Walls` (exterior walls, glass railings, large furniture bounding boxes).
+  - In `Dollhouse` mode, hide `Ceiling` automatically (`ceiling.visible = false`) and maintain `FrontSide` backface culling on exterior walls for unobstructed 360° The Sims-style cutaway inspection.
 
 - **High-Poly Shadow & Lighting Optimization:**
   - Remove `HemisphereLight` completely from the scene graph.
   - Set `sun.shadow.autoUpdate = false` on the `DirectionalLight`. Inside `applySun()`, set `sun.shadow.needsUpdate = true` whenever `sun.visible` is true and azimuth/elevation updates.
-  - Maintain named object lookup for `Ceiling` (`ceiling.visible = state.view !== 'macro'`) so imported `.glb` scenes retain automatic roof cutaway in Macro view.
 
 ## Testing Decisions
 
@@ -118,36 +128,44 @@ Before marking the code implementation complete, verify every item below:
 
 ---
 
-### 🎨 Checklist 2: Blender Cycles → 16-bit PNG → KTX2 Production Asset Checklist (For 3D Asset Handoff)
+### 🎨 Checklist 2: Blender Optimization, 6-Zone Packing, Cycles Baking & `.glb`/`.ktx2` Handoff Checklist
 
-Use this checklist when preparing and exporting the high-poly Duplex Penthouse `.glb` and baked lightmaps from Blender:
+Use this checklist when preparing and exporting the Duplex Penthouse `.glb` (`public/models/lightspace/penthouse.glb`) and 24 baked `.ktx2` lightmaps (`public/models/lightspace/lightmaps/<zone>_<keyframe>.ktx2`):
 
-#### A. Geometry, Hierarchy & UV Channels (`.glb` Export)
-- [ ] **Separate Cutaway Ceiling Object:** Keep the roof/ceiling slab as a distinct object named `Ceiling` so `Macro cutaway` view can hide it automatically (`ceiling.visible = view !== 'macro'`).
-- [ ] **Group / Tag Meshes by Lightmap Zone:** Assign meshes to collections/parents or custom properties matching their lightmap group ID (e.g., `structure`, `living`, `dining`, `kitchen`, `balcony`, `mezzanine`) and merge static meshes that share both material and lightmap group to keep draw calls low (`~20–45` draw calls).
-- [ ] **Shadow Caster Tiering:** Keep `castShadow` enabled on `structure` (walls, slabs, window mullions, stairs) and primary large furniture (sofa frame, dining table, kitchen island); small high-poly decorative props can disable shadow casting (`userData.castShadow = false`) while keeping `receiveShadow = true`.
-- [ ] **Dual UV Channels (`uv0` & `uv1`):**
-  - Channel 0 (`UVMap` → `uv`): Tiled/overlapping allowed for PBR BaseColor, Normal, and ORM maps.
-  - Channel 1 (`LightmapUV` → `uv1`): **0% overlapping**, packed within `[0, 1]` per lightmap group (`structure`, `living`, etc.) with **`8px – 16px` island margin** (`0.004 – 0.008` at `2048²`) to prevent bilinear/mipmap seam bleeding.
-- [ ] **Draco Compression:** Export `.glb` with **Draco compression enabled** (`Apply Modifiers` ON, `UVs` ON, `Normals` ON).
+#### A. Polycount Optimization, 10-Object Join Hierarchy & Colliders (`.glb` Export)
+- [ ] **Polycount Target (`350k – 650k tris`):** Decimate high-poly plants (`15k–35k/plant`), soft fabrics/pillows/curtains (`Ratio 0.15–0.25`, Subdiv `0–1`), and planar walls (`Planar Decimate 1°–2°`); omit Bedroom 2 & Toilet interiors behind closed doors.
+- [ ] **Material Consolidation (`25–35` shared PBR materials):** Reuse shared wood, marble, fabric, paint, and metal materials. Keep `NoLM_*` non-lightmapped materials (glass, mirror, pure metals `Metalness >= 0.85`, emissives) using `UV0` Normal/Roughness maps + PMREM reflections only.
+- [ ] **Canonical 10-Object Joined Outliner (Unify `UVMap` name BEFORE pressing `Ctrl + J`!):**
+  - `LM_struct1_Main` (`2048²`: All Level 1 walls/floors/ceilings + **full unbroken double-height Living wall** + entry & stair shaft)
+  - `LM_struct2_Main` (`2048²`: Master Bedroom 1 shell + small Level 2 corridor + **Level 1 Balcony architectural shell**)
+  - `Ceiling` *(Separate object so `Dollhouse` cutaway hides it; packed on `UV1` together with `LM_struct2_Main`)*
+  - `LM_living_Main` (`2048²`: Living room furniture — Hero #1)
+  - `LM_kitchen_Main` (`2048²`: Kitchen island, cabinetry, dining table & chairs — Hero #2)
+  - `LM_bed1_Main` (`1024²` or `2048²`: Master Bedroom 1 furniture — Hero #3)
+  - `LM_circ_Main` (`1024²`: Entry console, stair treads/railings, Level 2 balustrade, outdoor balcony furniture & planters)
+  - `NoLM_Glass`, `NoLM_Metals`, `NoLM_Emissive` *(Excluded from `LightmapUV`)*
+- [ ] **Low-Poly Invisible Walk Colliders (`100–300 tris` total):**
+  - `Collider_Floor`: Flat walkable planes on Level 1, Balcony, Level 2 Corridor, Master Bedroom 1 + **1 smooth sloped Ramp plane** over the staircase (no jagged steps!).
+  - `Collider_Walls`: Simple vertical planes along walls, glass doors, Level 2 open balustrade + simple boxes around large furniture (sofa, kitchen island, bed).
+- [ ] **Dual UV Channels (`UVMap` & `LightmapUV`) & Draco + `gltf-transform`:**
+  - `UVMap` (`uv0`): Tiled PBR textures (marble, wood, fabric, normal/roughness).
+  - `LightmapUV` (`uv1`): **0% overlap**, packed per zone in `[0, 1]` with **`Island Margin = 0.006 – 0.008`** (`12–16px` at `2048²`).
+  - Export `.glb` with Draco compression, then run `gltf-transform` to cap PBR textures at `1024px` and compress embedded PBR textures to `WebP`/`KTX2` (`~10–18 MB` final `.glb`).
 
-#### B. Blender Cycles Baking Rules (4 Elevation States per Group)
-- [ ] **4 Canonical Elevation Bakes per Lightmap Group:**
-  1. `midday`: Sun elevation `75°` (Sky + indirect sun bounce only; **no direct sun shadow** baked into lightmap).
-  2. `daylight`: Sun elevation `40°` (Sky + indirect sun bounce only; **no direct sun shadow**).
-  3. `golden`: Sun elevation `12°` (Warm golden sky + indirect sun bounce only; **no direct sun shadow**).
-  4. `night`: Sun elevation `<= 0°` (Sun & Sky OFF; bake all interior Cove LEDs and architectural light fixtures).
-- [ ] **Pure Irradiance (No Double Albedo):** Bake **Diffuse Indirect** (plus Sky/Emissive environment contribution) **WITHOUT `Color`** (or bake with a temporary pure white `RGB(1, 1, 1)` diffuse material override on all receivers) so surface albedo is not multiplied twice in Three.js.
-- [ ] **32-bit Float Bake Target + OpenImageDenoise:** Create target image nodes in Blender with **`32-bit Float` ON** and run Cycles denoise (`OpenImageDenoise`, Pass: `Albedo and Normal`) before saving.
+#### B. Blender Cycles Baking Rules (6 Zones × 4 Elevation States = 24 Maps)
+- [ ] **3 Daytime Keyframes (`midday 75°`, `daylight 40°`, `golden 12°`):**
+  - Turn **OFF** standalone Cycles `Sun Lamp`; use **World `Sky Texture (Nishita)`** with **`Sun Disc: OFF`** at elevations `75°`, `40°`, and `12°` (`golden` may add `~30%` warm interior cove fill).
+- [ ] **Night Keyframe (`night <= 0°`):**
+  - Turn **OFF** World Sky (`Strength = 0`); turn **ON `100%`** of all interior cove LEDs, pendants, and accent fixtures.
+- [ ] **Exact Cycles Bake Settings (Includes Marble & Wood Floors — NO Glossy!):**
+  - `Bake Type`: **`Diffuse`** *(NEVER `Combined` or `Glossy`!)*
+  - `Contributions`: **`Direct`: ON**, **`Indirect`: ON**, **`Color`: OFF** *(pure irradiance — no double albedo)*.
+  - `Samples`: `128–256`, **`Denoise`: OpenImageDenoise** (`Albedo and Normal`), `Max Bounces`: Diffuse `4` / Total `6–8`, `Margin`: `16 px`.
+  - Target `Image Texture` node: **`32-bit Float`: ON** (`2048²` for `struct1`, `struct2`, `living`, `kitchen`; `1024²` for `bed1`, `circ`).
 
 #### C. Zero-Loss Master Save & `.ktx2 (UASTC)` Conversion
-- [ ] **Archival Master (Local Blender Backup):** Save a backup copy as **`OpenEXR (.exr)` · `RGB` · `Float (Half)` · Codec: `ZIP (Lossless)`** so exposure can be re-adjusted anytime without re-baking.
-- [ ] **Conversion Master (`PNG 16-bit`):** In Blender `Image Editor → Save As`:
-  - **File Format:** `PNG`
-  - **Color:** `RGB` (no Alpha)
-  - **Color Depth:** **`16`** (`16-bit` prevents 8-bit gradient banding on flat walls)
-  - **Compression:** `15%` (Lossless)
-  - **⚠️ `Save As Render`:** **OFF (Unchecked)** — never bake Blender's AgX/Filmic view transform into the lightmap file.
-- [ ] **Convert to `.ktx2` (`UASTC` + Linear OETF):**
-  - Compress lightmaps (and Normal/ORM maps) using **`UASTC Level 4` + `Zstd`** with **`--assign_oetf linear`** (`THREE.NoColorSpace` in Three.js) so GPU hardware decodes BC7/ASTC blocks directly in Linear space with zero colour shift and 75%–80% lower VRAM.
-  - Compress BaseColor (Albedo) textures using **`UASTC`** with **`--assign_oetf srgb`** (`THREE.SRGBColorSpace`).
+- [ ] **Archival Master (Local Backup):** `OpenEXR (.exr)` · `RGB` · `Float (Half)` · Codec: `ZIP (Lossless)`.
+- [ ] **Conversion Master (`PNG 16-bit`, named `<zone>_<keyframe>.png`):**
+  - `File Format`: `PNG` · `Color`: `RGB` · `Color Depth`: **`16`** · `Compression`: `15%` · **⚠️ `Save As Render`: OFF (Unchecked)**.
+- [ ] **Batch Convert to `.ktx2` (`UASTC` + Linear OETF):**
+  - Convert all 24 PNGs via `toktx --t2 --encode uastc --uastc_quality 4 --zcmp 18 --genmipmap --assign_oetf linear` (`THREE.NoColorSpace`).
