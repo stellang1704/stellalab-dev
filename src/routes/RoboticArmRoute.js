@@ -573,7 +573,7 @@ function attachOptionalGlb(url, { rootNode, jointNodes, jointGears, proceduralPa
           child.material = resolveGlbMaterial(child.name, mats);
           child.castShadow = true;
           child.receiveShadow = true;
-          const category = isShell ? 'Outer Shell' : isGear ? 'Internal Harmonic Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Internal Core';
+          const category = isShell ? 'Shell' : isGear ? 'Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Core';
           tagPart(child, child.name, category, Math.max(0, idx - 1), isShell);
           if (isShell) shellMeshes.push(child);
           newPickables.push(child);
