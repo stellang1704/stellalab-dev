@@ -15,8 +15,9 @@ import {
   sampleSpectralColormap,
 } from '../src/math/spatialImagingMath.js';
 
-test('SCAN_SECTORS exports canonical fr, fi, jp, be metadata without leaking program names', () => {
-  for (const id of ['fr', 'fi', 'jp', 'be']) {
+test('SCAN_SECTORS exports canonical fi, fr, be, jp metadata in 2x2 order without leaking program names', () => {
+  assert.deepEqual(Object.keys(SCAN_SECTORS), ['fi', 'fr', 'be', 'jp']);
+  for (const id of ['fi', 'fr', 'be', 'jp']) {
     const s = SCAN_SECTORS[id];
     assert.ok(s, `missing sector ${id}`);
     assert.equal(s.id, id);

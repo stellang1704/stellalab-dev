@@ -18,16 +18,6 @@ import { transformPoint } from './mat4.js';
 export const DEG2RAD = Math.PI / 180;
 
 export const SCAN_SECTORS = Object.freeze({
-  fr: Object.freeze({
-    id: 'fr',
-    code: 'FR // ST-ÉTIENNE',
-    shortLabel: 'FR · St-Étienne',
-    gps: '45°26\'N 04°23\'E',
-    regime: 'Truss Canopy & Courtyard Occlusion',
-    url: '/models/spatial/sector_fr.glb',
-    defaultDronePose: Object.freeze({ x: 0, y: 14, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-22, 22, 26], target: [0, 3, 0] }),
-  }),
   fi: Object.freeze({
     id: 'fi',
     code: 'FI // JOENSUU',
@@ -38,15 +28,15 @@ export const SCAN_SECTORS = Object.freeze({
     defaultDronePose: Object.freeze({ x: 2, y: 14, z: 16, pitch: -35, yaw: 0 }),
     camPose: Object.freeze({ pos: [-23, 21, 25], target: [0, 2.5, 0] }),
   }),
-  jp: Object.freeze({
-    id: 'jp',
-    code: 'JP // TOYOHASHI',
-    shortLabel: 'JP · Toyohashi',
-    gps: '34°46\'N 137°23\'E',
-    regime: 'High-Density Towers & Viaduct Discontinuity',
-    url: '/models/spatial/sector_jp.glb',
-    defaultDronePose: Object.freeze({ x: 0, y: 16, z: 17, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-24, 24, 26], target: [0, 4, 0] }),
+  fr: Object.freeze({
+    id: 'fr',
+    code: 'FR // ST-ÉTIENNE',
+    shortLabel: 'FR · St-Étienne',
+    gps: '45°26\'N 04°23\'E',
+    regime: 'Truss Canopy & Courtyard Occlusion',
+    url: '/models/spatial/sector_fr.glb',
+    defaultDronePose: Object.freeze({ x: 0, y: 14, z: 16, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-22, 22, 26], target: [0, 3, 0] }),
   }),
   be: Object.freeze({
     id: 'be',
@@ -57,6 +47,16 @@ export const SCAN_SECTORS = Object.freeze({
     url: '/models/spatial/sector_be.glb',
     defaultDronePose: Object.freeze({ x: -2, y: 15, z: 16, pitch: -35, yaw: 0 }),
     camPose: Object.freeze({ pos: [-23, 22, 25], target: [0, 3.5, 0] }),
+  }),
+  jp: Object.freeze({
+    id: 'jp',
+    code: 'JP // TOYOHASHI',
+    shortLabel: 'JP · Toyohashi',
+    gps: '34°46\'N 137°23\'E',
+    regime: 'High-Density Towers & Viaduct Discontinuity',
+    url: '/models/spatial/sector_jp.glb',
+    defaultDronePose: Object.freeze({ x: 0, y: 16, z: 17, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-24, 24, 26], target: [0, 4, 0] }),
   }),
 });
 

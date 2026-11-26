@@ -212,14 +212,14 @@ export default {
           </div>
         </div>
         <div id="si-sector-info" style="display:flex;flex-direction:column;gap:3px;margin:6px 0 2px;padding-top:10px;border-top:var(--border-hairline)">
-          <span id="si-sector-title" class="mono" style="color:var(--accent-secondary);font-size:11px">CAL // 4.0×3.0 m target at 5.0 m</span>
-          <span id="si-sector-sub" class="muted mono" style="font-size:11px">Select a sector to scan</span>
+          <span id="si-sector-title" class="mono" style="color:var(--accent-secondary);font-size:11.5px">CAL // 4.0×3.0 m target at 5.0 m</span>
+          <span id="si-sector-sub" class="mono" style="font-size:11px;color:var(--text-subtle)">Select a sector to scan</span>
         </div>
         <label>Drone altitude <input id="si-alt" type="range" min="1.5" max="28" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
         <label>Scan resolution <input id="si-stride" type="range" min="1" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
-        <p class="muted mono" style="margin:4px 0 0">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
+        <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
@@ -398,7 +398,7 @@ export default {
 
     const state = {
       mode: 'cal',
-      sector: 'fr',
+      sector: 'fi',
       tilt: 0,
       alt: 1.5,
       pitch: 0,
