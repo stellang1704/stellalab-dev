@@ -77,7 +77,15 @@ export function computeJointTelemetry(thetasRad, spec = ARM_SPEC) {
     const angleDeg = (thetasRad[i] ?? 0) * RAD2DEG;
     const maxLimit = Math.max(Math.abs(joint.limitsDeg[0]), Math.abs(joint.limitsDeg[1]));
     const travelRatio = maxLimit > 0 ? Math.min(1, Math.abs(angleDeg) / maxLimit) : 0;
-    const leverArm = Math.hypot(eePos[0] - pos[0], eePos[2] - pos[2]);
+    const f = frames[i];
+    const axisCol = joint.axis === 'x' ? 0 : joint.axis === 'y' ? 4 : 8;
+    const ax = f[axisCol];
+    const az = f[axisCol + 2];
+    const rx = eePos[0] - pos[0];
+    const rz = eePos[2] - pos[2];
+    const leverArm = Math.hypot(rx, rz);
+    // Exact 3D static moment about world joint axis: τ_i = |a_i · (r_i × F)| for F = (0, -NOMINAL_PAYLOAD_N, 0)
+    const staticTorqueNm = Math.abs(ax * rz - az * rx) * NOMINAL_PAYLOAD_N;
     const maxReachFromJoint =
       spec.joints.slice(i + 1).reduce((sum, j) => sum + j.offset[1], 0) + spec.endEffectorOffset[1];
     const loadRatio = maxReachFromJoint > 0 ? Math.min(1, leverArm / maxReachFromJoint) : 0;
@@ -92,8 +100,7 @@ export function computeJointTelemetry(thetasRad, spec = ARM_SPEC) {
       leverArm,
       maxReachFromJoint,
       loadRatio,
-      // Vertical gravity load produces zero moment around the vertical base yaw (Y) axis
-      staticTorqueNm: joint.axis === 'y' ? 0 : NOMINAL_PAYLOAD_N * leverArm,
+      staticTorqueNm,
     };
   });
   return {
