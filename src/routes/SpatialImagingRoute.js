@@ -29,7 +29,7 @@ const SENSOR = { W: 320, H: 240, FOV: 60, near: 0.1, far: 120 };
 const CAL_DIST = 5.0;
 const LAYER_CAL = 1;
 const SECTOR_LIST = Object.values(SCAN_SECTORS);
-const STRIDE_LABELS = { 1: '320×240 (1x)', 2: '160×120 (2x)', 3: '107×80 (3x)', 4: '80×60 (4x)' };
+const STRIDE_LABELS = { 1: '320×240', 2: '160×120', 3: '107×80', 4: '80×60' };
 
 let ctx = null;
 
@@ -64,7 +64,49 @@ function makePointDiscTexture() {
   return tex;
 }
 
-/** Unit volumetric frustum cone along -Z (scaled by visual range). */
+/** Architectural maquette ShaderMaterial: solid depth-occluded core + Fresnel edge glow + height gradient. */
+function makeHologramMaterial(baseHex, rimHex, maxH = 16.0) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uBase: { value: new THREE.Color(baseHex) },
+      uRim: { value: new THREE.Color(rimHex) },
+      uMaxH: { value: maxH },
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      varying float vHeight;
+      void main() {
+        vec4 worldPos = modelMatrix * vec4(position, 1.0);
+        vHeight = clamp(worldPos.y / ${maxH.toFixed(1)}, 0.0, 1.0);
+        vec4 mv = viewMatrix * worldPos;
+        vViewPos = -mv.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uBase;
+      uniform vec3 uRim;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      varying float vHeight;
+      void main() {
+        vec3 n = normalize(vNormalView);
+        vec3 v = normalize(vViewPos);
+        float fresnel = pow(1.0 - abs(dot(n, v)), 2.6);
+        float key = max(dot(n, normalize(vec3(0.45, 0.8, 0.4))), 0.0);
+        vec3 col = uBase * (0.78 + 0.32 * key);
+        col = mix(col, uRim, clamp(fresnel * 0.65 + vHeight * 0.22, 0.0, 0.85));
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 2,
+    side: THREE.FrontSide,
+  });
+}
+
+/** Unit volumetric frustum beam along -Z with smooth radial & distance fade-out. */
 function createSensorFrustum(fovDeg, aspect) {
   const group = new THREE.Group();
   const hy = Math.tan((fovDeg * DEG2RAD) / 2);
@@ -75,13 +117,12 @@ function createSensorFrustum(fovDeg, aspect) {
     new THREE.Vector3(hx, -hy, -1),
     new THREE.Vector3(-hx, -hy, -1),
   ];
-  const linePts = [];
+  const rayPts = [];
   for (let i = 0; i < 4; i++) {
-    linePts.push(new THREE.Vector3(0, 0, 0), corners[i]);
-    linePts.push(corners[i], corners[(i + 1) % 4]);
+    rayPts.push(new THREE.Vector3(0, 0, 0), corners[i]);
   }
-  const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-  const lineMat = new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.72 });
+  const lineGeo = new THREE.BufferGeometry().setFromPoints(rayPts);
+  const lineMat = new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.28 });
   group.add(new THREE.LineSegments(lineGeo, lineMat));
 
   const pyrPos = new Float32Array([
@@ -92,10 +133,26 @@ function createSensorFrustum(fovDeg, aspect) {
   ]);
   const pyrGeo = new THREE.BufferGeometry();
   pyrGeo.setAttribute('position', new THREE.BufferAttribute(pyrPos, 3));
-  const pyrMat = new THREE.MeshBasicMaterial({
-    color: 0x38d6ff,
+  const pyrMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x38d6ff) },
+      uOpacity: { value: 0.24 },
+    },
+    vertexShader: /* glsl */ `
+      varying float vT;
+      void main() {
+        vT = clamp(-position.z, 0.0, 1.0);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying float vT;
+      void main() {
+        float fade = pow(1.0 - vT, 1.8);
+        gl_FragColor = vec4(uColor, uOpacity * fade);
+      }`,
     transparent: true,
-    opacity: 0.08,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -114,20 +171,34 @@ export default {
       title: 'Drone Spatial Scanning & Reconstruction',
       subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 holographic test dioramas.',
       controls: `
-        <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Diorama scan</button></div>
-        <div class="row" id="si-sector">${SECTOR_LIST.map((s, i) => `<button data-s="${s.id}"${i === 0 ? ' class="on"' : ''}>${s.shortLabel}</button>`).join('')}</div>
-        <div class="row" id="si-tilt">
-          <button data-t="0" class="on">0° plane</button>
-          <button data-t="30">30° tilt</button>
-          <button id="si-wire-toggle" class="on">Ground Truth</button>
-          <button id="si-pip-toggle" class="on">Z-Depth Feed</button>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Mode</span>
+          <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Diorama scan</button></div>
         </div>
-        <p class="muted mono" id="si-sector-info" style="margin:0;font-size:11px">${SCAN_SECTORS.fr.code} · ${SCAN_SECTORS.fr.gps} · ${SCAN_SECTORS.fr.regime}</p>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Target</span>
+          <div class="row" id="si-tilt"><button data-t="0" class="on">0° plane</button><button data-t="30">30° tilt</button></div>
+        </div>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Scan sector</span>
+          <div class="hud-cta-grid-2" id="si-sector">${SECTOR_LIST.map((s) => `<button data-s="${s.id}">${s.shortLabel}</button>`).join('')}</div>
+        </div>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Overlays</span>
+          <div class="row" id="si-overlays">
+            <button id="si-wire-toggle" class="on">Ground Truth</button>
+            <button id="si-pip-toggle" class="on">Z-Depth Feed</button>
+          </div>
+        </div>
+        <div id="si-sector-info" style="display:flex;flex-direction:column;gap:3px;margin:6px 0 2px;padding-top:10px;border-top:var(--border-hairline)">
+          <span id="si-sector-title" class="mono" style="color:var(--accent-secondary);font-size:11px">CAL // 4.0×3.0 m target at 5.0 m</span>
+          <span id="si-sector-sub" class="muted mono" style="font-size:11px">Select a sector to scan</span>
+        </div>
         <label>Drone altitude <input id="si-alt" type="range" min="1.5" max="28" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
-        <label>Scan resolution <input id="si-stride" type="range" min="1" max="4" step="1" value="1" /><output id="si-stride-o">320×240 (1x)</output></label>
-        <p class="muted mono" style="margin:0">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
+        <label>Scan resolution <input id="si-stride" type="range" min="1" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
+        <p class="muted mono" style="margin:4px 0 0">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
@@ -190,8 +261,20 @@ export default {
 
     const calPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(4, 3),
-      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.9, side: THREE.DoubleSide }),
+      new THREE.MeshStandardMaterial({
+        color: 0x162238,
+        roughness: 0.85,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: 2,
+        polygonOffsetUnits: 2,
+      }),
     );
+    const calBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(calPlane.geometry),
+      new THREE.LineBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.85 }),
+    );
+    calPlane.add(calBorder);
     calPlane.layers.set(LAYER_CAL);
     calPlane.layers.enable(0);
     calPlane.position.set(0, 1.5, 0);
@@ -216,18 +299,17 @@ export default {
     dioramaRoot.visible = false;
     scene.add(dioramaRoot);
     const sectorMats = {
-      plinth: new THREE.MeshStandardMaterial({ color: 0x162238, transparent: true, opacity: 0.4, depthWrite: false }),
-      terrain: new THREE.MeshStandardMaterial({ color: 0x162238, transparent: true, opacity: 0.24, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1 }),
-      water: new THREE.MeshStandardMaterial({ color: 0x12314a, transparent: true, opacity: 0.2, depthWrite: false }),
-      struct: new THREE.MeshStandardMaterial({ color: 0x162238, transparent: true, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1 }),
-      landmark: new THREE.MeshStandardMaterial({ color: 0x211b44, transparent: true, opacity: 0.32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: 1 }),
-      callout: new THREE.MeshBasicMaterial({ color: 0xffb84d, wireframe: true, transparent: true, opacity: 0.28 }),
-      edgeStruct: new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.7 }),
-      edgeLandmark: new THREE.LineBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.85 }),
+      plinth: makeHologramMaterial(0x0a101b, 0x264873, 2.0),
+      terrain: makeHologramMaterial(0x0c1626, 0x2b6cb0, 8.0),
+      water: makeHologramMaterial(0x071d33, 0x1bd7ff, 2.0),
+      struct: makeHologramMaterial(0x0f1a2e, 0x38d6ff, 16.0),
+      landmark: makeHologramMaterial(0x161436, 0x826df6, 16.0),
+      edgeStruct: new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.72 }),
+      edgeLandmark: new THREE.LineBasicMaterial({ color: 0x9b8afb, transparent: true, opacity: 0.88 }),
       edgeTerrain: new THREE.LineBasicMaterial({ color: 0x2b6cb0, transparent: true, opacity: 0.45 }),
-      edgePlinth: new THREE.LineBasicMaterial({ color: 0x1e3a56, transparent: true, opacity: 0.45 }),
+      edgePlinth: new THREE.LineBasicMaterial({ color: 0x284e78, transparent: true, opacity: 0.55 }),
     };
-    const scanExcluded = [];
+    const scanExcluded = [calBorder];
     const gtDepthOccluders = [];
     const gtVisuals = [];
     const sectorGroups = new Map();
@@ -269,7 +351,7 @@ export default {
     cloudGeo.setDrawRange(0, 0);
     const discTex = makePointDiscTexture();
     const cloudMat = new THREE.PointsMaterial({
-      size: 0.06,
+      size: 0.11,
       map: discTex,
       alphaTest: 0.05,
       transparent: true,
@@ -277,6 +359,7 @@ export default {
       sizeAttenuation: true,
     });
     const cloud = new THREE.Points(cloudGeo, cloudMat);
+    cloud.renderOrder = 3;
     cloud.frustumCulled = false;
     scene.add(cloud);
 
@@ -384,7 +467,7 @@ export default {
       pip.querySelector('#si-pip-gps').textContent = meta.gps;
       pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'CAL // 4×3M PLANE' : meta.code;
       pip.querySelector('#si-pip-range').textContent = `D: ${stats.minDepth.toFixed(1)}–${stats.maxDepth.toFixed(1)} m`;
-      pip.querySelector('#si-pip-res').textContent = STRIDE_LABELS[state.stride].replace(' (', ' @ ').replace(')', '');
+      pip.querySelector('#si-pip-res').textContent = `${STRIDE_LABELS[state.stride]} @ ${state.stride}x`;
       pip.querySelector('#si-pip-rays').textContent = `${stats.validCount.toLocaleString()} rays`;
     };
 
@@ -392,8 +475,8 @@ export default {
     const scan = () => {
       drone.updateMatrixWorld(true);
       sensor.layers.set(state.mode === 'cal' ? LAYER_CAL : 0);
-      frustum.group.scale.setScalar(state.mode === 'cal' ? 5.0 : 16.0);
-      cloudMat.size = 0.06 * Math.pow(state.stride, 0.75);
+      frustum.group.scale.setScalar(state.mode === 'cal' ? 5.0 : 18.0);
+      cloudMat.size = (state.mode === 'cal' ? 0.06 : 0.12) * Math.pow(state.stride, 0.75);
 
       const prevOverride = scene.overrideMaterial;
       const prevBg = scene.background;
@@ -506,8 +589,12 @@ export default {
       city.visible = inScan && !hasActiveGlb;
       for (const [id, grp] of sectorGroups) grp.visible = id === state.sector;
       syncGroundTruthVisibility();
+      root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
+      root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', !inScan && +x.dataset.t === state.tilt));
+      root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', inScan && x.dataset.s === state.sector));
       const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fr;
-      root.querySelector('#si-sector-info').textContent = `${meta.code} · ${meta.gps} · ${meta.regime}`;
+      root.querySelector('#si-sector-title').textContent = inScan ? `${meta.code} · ${meta.gps}` : 'CAL // 4.0×3.0 m target at 5.0 m';
+      root.querySelector('#si-sector-sub').textContent = inScan ? meta.regime : 'Select a sector to scan';
     };
 
     const transitionToCal = (tiltDeg) => {
@@ -548,9 +635,7 @@ export default {
         const name = m.name;
         const matName = m.material?.name || '';
         if (name.startsWith('Callout_')) {
-          m.material = sectorMats.callout;
-          scanExcluded.push(m);
-          gtVisuals.push(m);
+          m.visible = false;
           continue;
         }
         const rule = layerRules.find((r) => name.startsWith(r.prefix) || matName.startsWith(r.prefix)) || defaultLayerRule;
@@ -645,28 +730,29 @@ export default {
     root.querySelector('#si-tilt').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      if (b.id === 'si-wire-toggle') {
-        state.showGroundTruth = !state.showGroundTruth;
-        b.classList.toggle('on', state.showGroundTruth);
-        syncGroundTruthVisibility();
-        return;
-      }
-      if (b.id === 'si-pip-toggle') {
-        state.showPip = !state.showPip;
-        b.classList.toggle('on', state.showPip);
-        pip.classList.toggle('is-hidden', !state.showPip);
-        if (state.showPip) drawPipMonitor(computeDepthStats(depthBuf, SENSOR.far * 0.99));
-        return;
-      }
       const tiltDeg = +b.dataset.t;
       const wasScan = state.mode === 'scan';
-      root.querySelectorAll('#si-tilt button[data-t]').forEach((x) => x.classList.toggle('on', x === b));
-      root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === 'cal'));
       if (wasScan) {
         transitionToCal(tiltDeg);
       } else {
         calibrate(tiltDeg);
+        syncSectorVisibility();
         renderMetrics();
+      }
+    });
+
+    root.querySelector('#si-overlays').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      if (b.id === 'si-wire-toggle') {
+        state.showGroundTruth = !state.showGroundTruth;
+        b.classList.toggle('on', state.showGroundTruth);
+        syncGroundTruthVisibility();
+      } else if (b.id === 'si-pip-toggle') {
+        state.showPip = !state.showPip;
+        b.classList.toggle('on', state.showPip);
+        pip.classList.toggle('is-hidden', !state.showPip);
+        if (state.showPip) drawPipMonitor(computeDepthStats(depthBuf, SENSOR.far * 0.99));
       }
     });
 
@@ -733,24 +819,35 @@ export default {
 
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
-      const bg = dark ? 0x0b0d12 : 0xf2f3f6;
+      const bg = dark ? 0x060912 : 0xf2f3f6;
       scene.background.setHex(bg);
       scene.fog.color.setHex(bg);
       gridDark.visible = dark;
       gridLight.visible = !dark;
       cityMat.color.setHex(dark ? 0x6c7685 : 0xc6ccd6);
-      sectorMats.plinth.color.setHex(dark ? 0x162238 : 0xd3d9e3);
-      sectorMats.terrain.color.setHex(dark ? 0x162238 : 0xc2cad8);
-      sectorMats.water.color.setHex(dark ? 0x12314a : 0x9abbd9);
-      sectorMats.struct.color.setHex(dark ? 0x162238 : 0xb0bac9);
-      sectorMats.landmark.color.setHex(dark ? 0x211b44 : 0x9b92e8);
-      sectorMats.edgeStruct.color.setHex(dark ? 0x38d6ff : 0x2563eb);
-      sectorMats.edgeLandmark.color.setHex(dark ? 0x826df6 : 0x6346e8);
-      sectorMats.edgeTerrain.color.setHex(dark ? 0x2b6cb0 : 0x64748b);
-      sectorMats.edgePlinth.color.setHex(dark ? 0x1e3a56 : 0x94a3b8);
+      sectorMats.plinth.uniforms.uBase.value.setHex(dark ? 0x0a101b : 0xd5dbe5);
+      sectorMats.plinth.uniforms.uRim.value.setHex(dark ? 0x264873 : 0x64748b);
+      sectorMats.terrain.uniforms.uBase.value.setHex(dark ? 0x0c1626 : 0xe3e7ef);
+      sectorMats.terrain.uniforms.uRim.value.setHex(dark ? 0x2b6cb0 : 0x475569);
+      sectorMats.water.uniforms.uBase.value.setHex(dark ? 0x071d33 : 0xc3d9ec);
+      sectorMats.water.uniforms.uRim.value.setHex(dark ? 0x1bd7ff : 0x2563eb);
+      sectorMats.struct.uniforms.uBase.value.setHex(dark ? 0x0f1a2e : 0xeff2f7);
+      sectorMats.struct.uniforms.uRim.value.setHex(dark ? 0x38d6ff : 0x475569);
+      sectorMats.landmark.uniforms.uBase.value.setHex(dark ? 0x161436 : 0xe4e0f9);
+      sectorMats.landmark.uniforms.uRim.value.setHex(dark ? 0x826df6 : 0x6346e8);
+      sectorMats.edgeStruct.color.setHex(dark ? 0x38d6ff : 0x64748b);
+      sectorMats.edgeLandmark.color.setHex(dark ? 0x9b8afb : 0x6346e8);
+      sectorMats.edgeTerrain.color.setHex(dark ? 0x2b6cb0 : 0x94a3b8);
+      sectorMats.edgePlinth.color.setHex(dark ? 0x284e78 : 0x94a3b8);
+      cloudMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      cloudMat.depthWrite = !dark;
+      cloudMat.needsUpdate = true;
       frustum.lineMat.color.setHex(dark ? 0x38d6ff : 0x6346e8);
-      frustum.pyrMat.color.setHex(dark ? 0x38d6ff : 0x6346e8);
-      calPlane.material.color.setHex(dark ? 0xf2f2f2 : 0xdde2eb);
+      frustum.pyrMat.uniforms.uColor.value.setHex(dark ? 0x38d6ff : 0x6346e8);
+      frustum.pyrMat.uniforms.uOpacity.value = dark ? 0.26 : 0.22;
+      frustum.pyrMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
+      calPlane.material.color.setHex(dark ? 0x162238 : 0xe4e8f0);
+      calBorder.material.color.setHex(dark ? 0x826df6 : 0x6346e8);
       hemi.color.setHex(dark ? 0xbfd6ff : 0xffffff);
       hemi.groundColor.setHex(dark ? 0x20180f : 0xcbd0db);
       hemi.intensity = dark ? 1.2 : 1.5;
