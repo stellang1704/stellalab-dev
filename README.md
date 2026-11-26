@@ -14,9 +14,9 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 
 | No. | Project | Domain | Core Technical Highlights |
 | :--- | :--- | :--- | :--- |
-| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Rendering | Continuous 4-keyframe `uv1` lightmap interpolation (2-texture GLSL linear blend), dynamic direct solar irradiance with `PCFSoftShadowMap`, relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
-| **02** | **Drone Spatial Scanning & 3D Reconstruction** | Computational Imaging & Spatial Data | 60 FPS `FloatType` optical depth pass, 4-sector holographic X-ray dioramas, live 2D Z-depth sensor feed, OpenGL back-projection ($-Z$ fwd, $+Y$ up), and stride-aware calibration RMSE / $\Delta X \cdot \Delta Y$ verification |
-| **03** | **Articulated Industrial Robotic Arm** | Kinematics & Interactive Graphics | Studio-lit 4-DOF optical breadboard digital twin, Float64 $4 \times 4$ FK chain ($T_0^n$) cross-checked against `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), X-ray kinematic skeleton & trajectory overlays, selective outer-shell cutaway, and through-shell lever-arm HUD |
+| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | 6-zone $\times$ 4-keyframe `uv1` lightmap interpolation (2-texture GLSL linear blend), dynamic direct solar irradiance (`PCFShadowMap` with on-demand updates), 3-mode interactive tour (`Dollhouse` cutaway, `Click-to-Move` floor reticle, `WASD Walk` with `Collider_*` proxies), relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
+| **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | 60 FPS `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector holographic X-ray dioramas, live 2D Z-depth sensor feed, OpenGL back-projection ($-Z$ fwd, $+Y$ up) with zero-allocation buffer reuse, and stride-aware calibration ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
+| **03** | **Articulated Robotic Arm** | Forward Kinematics & Interactive Inspection | Studio-lit 4-DOF optical breadboard digital twin, Float64 $4 \times 4$ FK chain ($T_0^n$) cross-checked against `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), toggleable X-ray kinematic skeleton & trajectory trail overlays, interactive X-axis shell cutaway clipping plane, and click-to-inspect lever-arm HUD |
 | **04** | **CGI & LookDev R&D** | Commercial 3D & LookDev | Speculative hard-surface mech lookdev, spectral interior archviz, micro-horology product CGI, spatial FOOH tracking, and multi-pass ACEScg compositing |
 
 ---
@@ -50,10 +50,16 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     ├── main.js                  # Application entry point
     ├── styles.css               # Global theme & typography styles
     ├── core/
+    │   ├── backToTop.js         # Responsive floating & bottom-safe back-to-top helper
+    │   ├── loader.js            # Pixel-cat SVG squad preloader & HUD formatters
+    │   ├── LoaderController.js  # Boot choreography & debounced route task tracking
+    │   ├── notFoundView.js      # Shared 404 markup renderer
     │   ├── Router.js            # History API SPA router with GSAP transitions
-    │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle & animation loop
+    │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle, DPR sync & loop
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
-    │   └── ui.js                # Reusable case-study layout components
+    │   ├── theme.js             # Light/dark theme state, persistence & view transitions
+    │   ├── ui.js                # Reusable case-study layout & collapsible HUD helpers
+    │   └── viewport.js          # Capped DPR & rect-relative NDC pointer helpers
     ├── data/                    # Structured portfolio catalogs
     │   └── cgiProjects.js       # CGI case studies (Game, Archviz, Commercial, FOOH)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
@@ -102,11 +108,12 @@ npm run dev
 
 Open `http://localhost:5173` in your browser.
 
-### Automated Math Verification
+### Automated Tests & Math Verification
 
-To verify the mathematical models across all three projects (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
+Run unit tests (viewport helpers, router, theme, loader, and forward kinematics) and verify the numerical models across all three 3D pillars (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
 
 ```bash
+npm test
 npm run verify:math
 ```
 
