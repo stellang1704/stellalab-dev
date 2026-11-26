@@ -50,7 +50,7 @@ export default {
         <div class="row" id="si-tilt"><button data-t="0" class="on">0° plane</button><button data-t="30">30° tilt</button></div>
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
-        <p class="muted mono" style="margin:0">Urban scan: WASD fly · Q/E altitude</p>
+        <p class="muted mono" style="margin:0">Urban scan: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {

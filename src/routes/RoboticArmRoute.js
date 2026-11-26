@@ -8,6 +8,7 @@ import { disposeObject } from '../core/SceneManager.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
 import { caseStudy, fmt } from '../core/ui.js';
+import { clientToNdc } from '../core/viewport.js';
 import {
   ARM_SPEC,
   ARM_POSES_DEG,
@@ -627,7 +628,8 @@ export default {
     const ndc = new THREE.Vector2();
     const onDown = (e) => {
       if (e.target !== renderer.domElement) return;
-      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+      ndc.set(p.x, p.y);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster
         .intersectObjects(pickables, false)
@@ -653,7 +655,8 @@ export default {
     // Shift frustum left of the HUD and slightly down below the fixed top navbar
     const applyViewOffset = (w, h) => {
       const offsetY = -Math.round(h * 0.045);
-      if (w > 900) {
+      const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
+      if (w > 900 && !hudCollapsed) {
         const hudW = root.querySelector('.panel.case')?.getBoundingClientRect().width || 480;
         camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
       } else {

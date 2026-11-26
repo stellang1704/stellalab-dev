@@ -28,13 +28,34 @@ export function attachBackToTop(root, buttonSelector, getAnchor) {
   }
 
   const update = () => {
-    topBtn.classList.toggle('is-visible', window.scrollY > 120);
     const anchor = getAnchor();
-    if (!anchor) return;
-    const rect = anchor.getBoundingClientRect();
-    const clampedBottom = Math.max(28, window.innerHeight - rect.bottom);
     const btnWidth = topBtn.offsetWidth || 42;
+    const rect = anchor ? anchor.getBoundingClientRect() : null;
+    const fitsSide = Boolean(rect) && window.innerWidth > 900 && rect.right + 16 + btnWidth <= window.innerWidth - 16;
+
+    root.classList.toggle('has-back-to-top-pad', !fitsSide);
+    topBtn.classList.remove('is-stacked');
+
+    if (!fitsSide) {
+      const footerTop = document.querySelector('.site-footer')?.getBoundingClientRect().top ?? window.innerHeight;
+      const clampedBottom = Math.max(24, Math.round(window.innerHeight - footerTop + 20));
+      const alignedLeft = rect
+        ? Math.round(Math.max(16, Math.min(rect.right - btnWidth, window.innerWidth - btnWidth - 16)))
+        : Math.max(16, window.innerWidth - btnWidth - 18);
+      topBtn.classList.toggle('is-visible', window.scrollY > 120);
+      topBtn.classList.add('tip-left');
+      topBtn.style.marginRight = '';
+      topBtn.style.right = '';
+      topBtn.style.left = `${alignedLeft}px`;
+      topBtn.style.bottom = `${clampedBottom}px`;
+      return;
+    }
+
+    topBtn.classList.toggle('is-visible', window.scrollY > 120);
+    const clampedBottom = Math.max(28, window.innerHeight - rect.bottom);
     const clampedLeft = Math.min(rect.right + 16, window.innerWidth - btnWidth - 16);
+    topBtn.style.marginRight = '';
+    topBtn.style.right = '';
     topBtn.style.bottom = `${clampedBottom}px`;
     topBtn.style.left = `${clampedLeft}px`;
     topBtn.classList.toggle('tip-left', clampedLeft + btnWidth + 110 > window.innerWidth);
@@ -52,6 +73,7 @@ export function attachBackToTop(root, buttonSelector, getAnchor) {
   return {
     update,
     destroy() {
+      root.classList.remove('has-back-to-top-pad');
       window.removeEventListener('scroll', update);
       window.removeEventListener('resize', update);
       topBtn.removeEventListener('click', onClick);

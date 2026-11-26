@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
+import { setHudCollapsed } from './ui.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
 const ROUTE_LABELS = {
@@ -159,13 +160,15 @@ export class Router {
 
     const isKnown = this.isKnownRoute(path);
     const isInitialBoot404 = !this.current && !isKnown;
+    const reducedMotion =
+      typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     const swapExecution = async () => {
       const { loader, params } = this._matchRoute(path);
       const mod = (await loader()).default;
 
       if (this.current) {
-        if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined') {
+        if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined' && !reducedMotion) {
           const glCanvas = document.getElementById('gl');
           const exitTargets = getRevealTargets();
           await gsap.to(glCanvas ? [...exitTargets, glCanvas] : exitTargets, {
@@ -183,6 +186,9 @@ export class Router {
       }
       if (typeof window !== 'undefined') {
         window.scrollTo(0, 0);
+      }
+      if (typeof document !== 'undefined' && document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
       }
       const pageTitle = typeof mod.title === 'function' ? mod.title(params) : mod.title;
       if (typeof document !== 'undefined') {
@@ -217,6 +223,9 @@ export class Router {
       });
 
       const isHudRoute = HUD_ROUTE_IDS.has(mod.id);
+      if (isHudRoute && typeof window !== 'undefined' && window.innerWidth <= 768) {
+        setHudCollapsed(this.root?.querySelector('.hud-shell'), true);
+      }
 
       if (typeof gsap !== 'undefined' && this.root && !isInitialBoot404) {
         const enterTargets = getRevealTargets();
@@ -244,19 +253,19 @@ export class Router {
       if (glCanvas) {
         const glTween = gsap.to(glCanvas, {
           autoAlpha: 1,
-          duration: 0.28,
+          duration: reducedMotion ? 0 : 0.28,
           ease: 'power2.out',
           clearProps: 'opacity,visibility',
         });
-        if (isProjectHudRoute) {
+        if (isProjectHudRoute && !reducedMotion) {
           await glTween;
         }
       }
       if (this.root) {
         const targets = getRevealTargets();
         gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
-        if (isInitialBoot404) {
-          gsap.set(targets, { clearProps: 'opacity,transform' });
+        if (isInitialBoot404 || reducedMotion) {
+          gsap.set(targets, { opacity: 1, clearProps: 'opacity,transform' });
         } else {
           await gsap.fromTo(
             targets,

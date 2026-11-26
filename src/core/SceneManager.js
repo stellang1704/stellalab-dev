@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { setWebGLInfo, setFps } from './telemetry.js';
+import { cappedDpr } from './viewport.js';
 
 /**
  * Single shared WebGLRenderer for the whole SPA (AGENTS.md §1).
@@ -10,12 +11,12 @@ export class SceneManager {
   constructor(canvas) {
     THREE.ColorManagement.enabled = true;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(cappedDpr());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.localClippingEnabled = true;
     setWebGLInfo(this.renderer);
 
@@ -26,8 +27,23 @@ export class SceneManager {
 
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
+    this._dprMedia = null;
+    this._watchDpr();
     this.resize();
     this.renderer.setAnimationLoop(() => this._tick());
+  }
+
+  _watchDpr() {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    if (this._dprMedia) {
+      this._dprMedia.removeEventListener('change', this._onResize);
+    }
+    const dpr = window.devicePixelRatio || 1;
+    this._dprMedia = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    this._dprMedia.addEventListener('change', () => {
+      this.resize();
+      this._watchDpr();
+    }, { once: true });
   }
 
   setView(view) {
@@ -44,6 +60,7 @@ export class SceneManager {
   resize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
+    this.renderer.setPixelRatio(cappedDpr());
     this.renderer.setSize(w, h, false);
     const cam = this.view?.camera;
     if (cam?.isPerspectiveCamera) {

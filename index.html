@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="STELLALAB.DEV — Interactive 3D, real-time lighting, computational imaging and spatial computing lab by Stella (@stellang1704)." />
     <meta name="theme-color" content="#F8F8F8" />
     <meta name="color-scheme" content="light dark" />
@@ -60,6 +60,7 @@
       }
       html.is-404-boot body {
         height: 100vh;
+        height: 100dvh;
         overflow: hidden;
       }
       html.is-404-boot body > * {
@@ -299,7 +300,17 @@
     <canvas id="gl" aria-hidden="true"></canvas>
     <header class="nav">
       <a href="/" data-link class="brand">STELLA<span>LAB</span><span class="sub">.DEV</span></a>
-      <nav>
+      <button type="button" id="nav-toggle" class="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav">
+        <svg class="icon-menu" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4.5" y="6.2" width="15" height="2.1" rx="0.9" fill="currentColor" />
+          <rect x="4.5" y="10.95" width="15" height="2.1" rx="0.9" fill="currentColor" />
+          <rect x="4.5" y="15.7" width="15" height="2.1" rx="0.9" fill="currentColor" />
+        </svg>
+        <svg class="icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />
+        </svg>
+      </button>
+      <nav id="primary-nav">
         <a href="/lightspace" data-link><span class="idx">01</span> Lightspace</a>
         <a href="/spatial-imaging" data-link><span class="idx">02</span> Spatial Imaging</a>
         <a href="/robotic-arm" data-link><span class="idx">03</span> Robotic Arm</a>

@@ -5,6 +5,7 @@ import { SceneManager } from './core/SceneManager.js';
 import { Router } from './core/Router.js';
 import { LoaderController } from './core/LoaderController.js';
 import { syncThemeToggleUI, toggleTheme } from './core/theme.js';
+import { setHudCollapsed } from './core/ui.js';
 
 inject();
 
@@ -67,7 +68,29 @@ if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathna
 if (typeof document !== 'undefined') {
   syncThemeToggleUI();
   let toastTimer = null;
+  const setNavOpen = (open) => {
+    const header = document.querySelector('header.nav');
+    const toggle = document.getElementById('nav-toggle');
+    if (!header || !toggle) return;
+    header.classList.toggle('is-open', Boolean(open));
+    toggle.setAttribute('aria-expanded', String(Boolean(open)));
+  };
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') setNavOpen(false);
+  });
+
   document.addEventListener('click', (e) => {
+    if (e.target.closest('#nav-toggle')) {
+      const header = document.querySelector('header.nav');
+      setNavOpen(!header?.classList.contains('is-open'));
+      return;
+    }
+
+    if (e.target.closest('header.nav a[data-link]') || !e.target.closest('header.nav')) {
+      setNavOpen(false);
+    }
+
     if (e.target.closest('#theme-toggle')) {
       toggleTheme();
       return;
@@ -77,12 +100,8 @@ if (typeof document !== 'undefined') {
     if (hudToggle) {
       const shell = hudToggle.closest('.hud-shell');
       if (shell) {
-        const collapsed = shell.classList.toggle('is-collapsed');
-        const label = collapsed ? 'Expand HUD' : 'Minimize HUD';
-        hudToggle.setAttribute('aria-expanded', String(!collapsed));
-        hudToggle.setAttribute('aria-label', label);
-        const tip = hudToggle.querySelector('.hud-toggle-tip');
-        if (tip) tip.textContent = label;
+        setHudCollapsed(shell, !shell.classList.contains('is-collapsed'));
+        window.dispatchEvent(new Event('resize'));
       }
       return;
     }

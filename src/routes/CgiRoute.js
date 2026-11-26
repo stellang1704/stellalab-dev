@@ -279,6 +279,7 @@ export default {
       root.querySelector('#cgi-grid').innerHTML = renderProjects(currentCategory);
       updateCanvases();
       backToTop?.update();
+      requestAnimationFrame(() => backToTop?.update());
       animateCgiEntrance('#cgi-grid .cgi-card', 20, 0.35);
     });
 
@@ -297,7 +298,7 @@ export default {
     backToTop = attachBackToTop(
       root,
       '#cgi-top-btn',
-      () => root.querySelector('#cgi-grid .cgi-card:last-child') || cgiContainer,
+      () => root.querySelector('#cgi-grid') || cgiContainer,
     );
 
     sm.setView({ scene, camera });

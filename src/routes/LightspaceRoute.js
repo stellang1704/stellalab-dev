@@ -3,6 +3,7 @@ import { gsap } from 'gsap';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { disposeObject } from '../core/SceneManager.js';
 import { setRouteMetrics } from '../core/telemetry.js';
+import { clientToNdc } from '../core/viewport.js';
 import { caseStudy, fmt } from '../core/ui.js';
 import {
   LIGHTING_SCENARIOS, DEG2RAD, lambertRadiance, compareTrend, fitPowerLawExponent,
@@ -25,9 +26,9 @@ const WAYPOINTS = {
 };
 const MACRO = { pos: [11, 13, 13], target: [0, 0, 0] };
 const NAV_HINTS = {
-  dollhouse: 'Drag to orbit · Scroll to zoom · Roof hidden for cutaway view',
-  click: 'Click any floor spot to glide there · Drag to look around',
-  wasd: 'WASD or Arrow keys to walk · Drag to look around',
+  dollhouse: '<span class="hint-fine">Drag to orbit · Scroll to zoom</span><span class="hint-coarse">1-finger orbit · Pinch to zoom</span> · Roof hidden for cutaway view',
+  click: '<span class="hint-fine">Click</span><span class="hint-coarse">Tap</span> any floor spot to glide there · Drag to look around',
+  wasd: '<span class="hint-fine">WASD or Arrow keys to walk · Drag to look around</span><span class="hint-coarse">1-finger drag to look · Use Click-to-Move on touch</span>',
 };
 
 let ctx = null;
@@ -361,7 +362,7 @@ export default {
       reticle.visible = false;
       document.querySelectorAll('#ls-nav-mode button').forEach((b) => b.classList.toggle('on', b.dataset.nav === mode));
       const hintEl = document.getElementById('ls-nav-hint');
-      if (hintEl) hintEl.textContent = NAV_HINTS[mode] ?? '';
+      if (hintEl) hintEl.innerHTML = NAV_HINTS[mode] ?? '';
       if (mode === 'dollhouse') {
         goTo('dollhouse');
       } else if (state.view === 'dollhouse') {
@@ -422,7 +423,8 @@ export default {
     let downPt = null;
     const onPointerMove = (e) => {
       if (state.navMode !== 'click') { reticle.visible = false; return; }
-      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+      ndc.set(p.x, p.y);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster.intersectObjects(walkMeshes, false)[0];
       if (hit) {
@@ -440,7 +442,8 @@ export default {
       const dragged = Math.hypot(e.clientX - downPt[0], e.clientY - downPt[1]) > 5;
       downPt = null;
       if (dragged) return;
-      ndc.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+      const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+      ndc.set(p.x, p.y);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster.intersectObjects(walkMeshes, false)[0];
       if (!hit) return;

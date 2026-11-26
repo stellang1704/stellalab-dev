@@ -4,14 +4,22 @@ import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
 import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
+import { cappedDpr } from '../core/viewport.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backdropGroup, backToTop, offTheme;
+let scene, camera, backdropGroup, backToTop, offTheme, onResize;
 
 function renderDetailedViewport(canvas, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
-  const w = (canvas.width = 1280);
-  const h = (canvas.height = 720);
+  const w = 1280;
+  const h = 720;
+  const dpr = cappedDpr();
+  const rect = canvas.getBoundingClientRect();
+  const cssW = rect.width > 0 ? rect.width : w;
+  const cssH = rect.height > 0 ? rect.height : h;
+  canvas.width = Math.max(1, Math.round(cssW * dpr));
+  canvas.height = Math.max(1, Math.round(cssH * dpr));
+  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
   const dark = theme === 'dark';
 
   // Background
@@ -323,6 +331,15 @@ export default {
       });
     };
     renderAllCanvases(getTheme());
+    let resizeRaf = 0;
+    onResize = () => {
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        renderAllCanvases(getTheme());
+      });
+    };
+    window.addEventListener('resize', onResize);
 
     // 3D Background: Clean atmospheric ambient
     const bgHex = getBackdropHex();
@@ -365,7 +382,7 @@ export default {
     backToTop = attachBackToTop(
       root,
       '#cgi-detail-top-btn',
-      () => root.querySelector('.cgi-gallery-item:last-child') || root.querySelector('.cgi-detail'),
+      () => root.querySelector('.cgi-gallery') || root.querySelector('.cgi-detail'),
     );
 
     gsap.from('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', {
@@ -377,6 +394,10 @@ export default {
     });
   },
   unmount() {
+    if (onResize) {
+      window.removeEventListener('resize', onResize);
+      onResize = null;
+    }
     offTheme?.();
     offTheme = null;
     backToTop?.destroy();

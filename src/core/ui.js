@@ -28,5 +28,20 @@ export function caseStudy({ kicker, title, subtitle, stages, controls = '' }) {
   </div>`;
 }
 
+export function setHudCollapsed(shell, collapsed) {
+  if (!shell) return false;
+  const next = Boolean(collapsed);
+  shell.classList.toggle('is-collapsed', next);
+  const toggle = shell.querySelector('.hud-toggle');
+  if (toggle) {
+    const label = next ? 'Expand HUD' : 'Minimize HUD';
+    toggle.setAttribute('aria-expanded', String(!next));
+    toggle.setAttribute('aria-label', label);
+    const tip = toggle.querySelector('.hud-toggle-tip');
+    if (tip) tip.textContent = label;
+  }
+  return next;
+}
+
 export const fmt = (x, digits = 4) =>
   x === null || x === undefined || Number.isNaN(x) ? '—' : Math.abs(x) < 1e-3 && x !== 0 ? x.toExponential(2) : x.toFixed(digits);
