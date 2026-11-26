@@ -33,6 +33,8 @@ test('computeJointTelemetry computes zero lever arm at Home and exact lever arms
   }
 
   const horizTel = computeJointTelemetry([0, 90 * D2R, 0, 0]);
+  assert.equal(horizTel.joints[0].staticTorqueNm, 0);
+  assert.ok(horizTel.joints[1].staticTorqueNm > 0);
   assert.ok(Math.abs(horizTel.joints[1].leverArm - 1.87) <= 1e-9);
   assert.ok(Math.abs(horizTel.joints[1].loadRatio - 1.0) <= 1e-9);
   assert.ok(Math.abs(horizTel.joints[2].leverArm - 0.97) <= 1e-9);

@@ -37,6 +37,11 @@ Upgrade Pillar 01 to a **Time-of-Day Multi-Group Lightmap Interpolation** system
    - **Mode 2 — `Walk (WASD)` (First-Person Walkthrough with Collision):** Free keyboard movement (`W/A/S/D` or arrow keys) with smooth wall-sliding collision against an invisible low-poly `Collider_Walls` proxy (`~0.35 m` radius) and smooth staircase traversal along a sloped ramp inside `Collider_Floor` (`Y = hit.y + 1.65 m`) so the viewer never clips through walls, kitchen islands, or Level 2 railings.
    - **Mode 3 — `Dollhouse` (The Sims-Style Overhead Cutaway):** Elevated 360° `OrbitControls` overview that automatically hides the `Ceiling` object (`ceiling.visible = false`) and leverages single-sided (`FrontSide`) exterior walls so walls between the camera and interior automatically become see-through from any orbit angle.
 
+6. **WebXR Immersive VR Walkthrough (`immersive-vr` + `Collider_Floor` Teleportation):**
+   - Enables optional **WebXR (`renderer.xr.enabled = true`)** session entry via a clean **`Enter VR`** HUD trigger (automatically shown/enabled when `navigator.xr.isSessionSupported('immersive-vr')` resolves true on standalone headsets such as Meta Quest, PCVR browsers, or the Chrome *Immersive Web Emulator*, and gracefully hidden/disabled on non-XR devices with zero overhead).
+   - Mounts a dedicated `cameraRig` (`THREE.Group`) around the active camera so VR tracking origin aligns at floor datum (`Y = 0`) and controller ray-teleportation reuses the exact same `Collider_Floor` proxy mesh (including the sloped stair ramp) for smooth, motion-sickness-free teleportation across Level 1, Balcony, and Level 2.
+   - Keeps baked `.ktx2` lightmaps and on-demand directional shadow caching active in stereo XR to sustain 72–90 FPS, and cleanly restores desktop `OrbitControls` and camera pose on `sessionend` or route unmount.
+
 ## User Stories
 
 1. As a portfolio reviewer or technical evaluator dragging the **Sun elevation** slider from `90°` down to `-10°`, I want the baked indirect global illumination across all walls, floors, and furniture to transition smoothly through High Noon, Natural Daylight, Golden Hour, and Night Gathering without abrupt texture popping, so that the interior lighting responds continuously to the sun's physical altitude.
@@ -49,6 +54,7 @@ Upgrade Pillar 01 to a **Time-of-Day Multi-Group Lightmap Interpolation** system
 8. As a 3D Technical Artist viewing the interior rooms from below or inside (Living, Dining, Kitchen, Balcony waypoints), I want zero `HemisphereLight` sky leakage bleeding through the ceiling slab, so that shaded corners and undersides of furniture retain accurate Cycles-baked contact shadowing.
 9. As a 3D Technical Artist exporting baked lightmaps from Blender Cycles, I want a documented, deterministic checklist for baking in 32-bit float (without diffuse surface albedo or direct sun shadows), saving lossless 16-bit PNGs (`Save As Render: OFF`) and archival 16-bit Half-Float ZIP `.exr` files, and converting to `.ktx2` (`UASTC` + linear OETF), so that converted textures exhibit zero colour shift and zero 8-bit gradient banding in Three.js.
 10. As an automated verification script running `verify-3d-math` and `npm test`, I want all materials in Pillar 01 to preserve `aoMap === null`, `material.lightMap.channel === 1` (`uv1`), linear working space (`NoColorSpace`), `ACESFilmicToneMapping`, and the controlled `PointLight` `1/d² · cos θ` GPU readback validation, so that existing radiometric guarantees remain 100% intact.
+11. As a visitor on a WebXR-capable headset (or desktop Chrome with the Immersive Web Emulator), I want an **`Enter VR`** button on the Lightspace HUD that launches an `immersive-vr` stereo session where I can teleport smoothly across `Collider_Floor` (Level 1, Balcony, and Level 2) using VR controllers and return cleanly to desktop controls when exiting VR.
 
 ## Implementation Decisions
 
@@ -94,6 +100,11 @@ Upgrade Pillar 01 to a **Time-of-Day Multi-Group Lightmap Interpolation** system
 - **High-Poly Shadow & Lighting Optimization:**
   - Remove `HemisphereLight` completely from the scene graph.
   - Set `sun.shadow.autoUpdate = false` on the `DirectionalLight`. Inside `applySun()`, set `sun.shadow.needsUpdate = true` whenever `sun.visible` is true and azimuth/elevation updates.
+
+- **WebXR Immersive VR Walkthrough (`immersive-vr`):**
+  - Wrap the Pillar 01 camera in a `cameraRig` `THREE.Group` so VR headset pose stays grounded at `local-floor` reference space while teleportation moves the rig to `(hit.x, hit.y, hit.z)` on `Collider_Floor`.
+  - Feature-detect `navigator.xr?.isSessionSupported('immersive-vr')` asynchronously on mount; expose an **`Enter VR`** HUD button only when supported (or gracefully disabled with tooltip when unavailable) and ensure `renderer.xr.enabled` is toggled cleanly on mount/unmount without affecting other routes.
+  - Bind WebXR controller `selectstart` / `selectend` ray-arc intersection against `Collider_Floor` with a floor teleport ring marker, disabling desktop `OrbitControls` during active XR sessions and restoring desktop state on `sessionend`.
 
 ## Testing Decisions
 

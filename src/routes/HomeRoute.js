@@ -26,7 +26,7 @@ const PROJECTS = [
     no: '02',
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
-    text: '60 FPS FloatType depth pass, 4-sector holographic dioramas, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
+    text: 'Real-time FloatType depth pass, 4-sector holographic dioramas, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="var(--icon-highlight)" />
       <path d="M8 9.7h16" />
@@ -89,7 +89,7 @@ export default {
     root.innerHTML = `
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // CG Technical Artist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
-        <h1><span>From spatial design &amp; CGI</span><br/>to real-time graphics &amp; imaging.</h1>
+        <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
         <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic forward kinematics, and production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>

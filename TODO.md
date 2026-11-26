@@ -9,6 +9,7 @@ Tracked in Git for multi-device sync. Ready-to-build items can be promoted to fo
 
 - [x] **Consistent Project / Pillar Naming** — Unified all four pillars to `Pillar 01`–`Pillar 04` across route headers. _(2026-11-17)_
 - [ ] **Upload Final CV PDF** — Replace the `CV (Soon)` placeholder on Home & About with `public/cv.pdf` once ready. _(2026-11-14)_
+- [ ] **[IMPORTANT] Final Portfolio Wording Review** — Perform a full copy & wording check across the entire portfolio during the final QA/verification pass (must be reminded and executed before launch). Fix wording on README file as well _(2026-11-25)_
 
 ---
 

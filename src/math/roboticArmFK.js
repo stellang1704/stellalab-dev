@@ -92,7 +92,8 @@ export function computeJointTelemetry(thetasRad, spec = ARM_SPEC) {
       leverArm,
       maxReachFromJoint,
       loadRatio,
-      staticTorqueNm: NOMINAL_PAYLOAD_N * leverArm,
+      // Vertical gravity load produces zero moment around the vertical base yaw (Y) axis
+      staticTorqueNm: joint.axis === 'y' ? 0 : NOMINAL_PAYLOAD_N * leverArm,
     };
   });
   return {

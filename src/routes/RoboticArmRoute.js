@@ -410,7 +410,7 @@ export default {
         Objective: '<p>Build a studio-lit 4-DOF digital twin with live Float64 FK validation, X-ray kinematic skeleton &amp; trajectory overlays, selective outer-shell cutaway, and through-shell part telemetry.</p>',
         'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS.</li>
           <li><code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code> vs. <code>endEffector.matrixWorld</code>; overlays render <code>frames[0..3]</code> &amp; <code>T0n</code> triad.</li>
-          <li>Selective <code>Shell_*</code> clipping plane exposes unclipped <code>Gear_*</code> / <code>Core_*</code>; through-shell Raycaster reports lever-arm <code>L_&perp;,i</code> &amp; static torque.</li></ul>`,
+          <li>Selective <code>Shell_*</code> clipping plane exposes unclipped <code>Gear_*</code> / <code>Core_*</code>; through-shell Raycaster reports lever-arm <code>L_&perp;,i</code> &amp; nominal static moment (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
         Implementation: '<p class="muted">Procedural CAD digital twin with RoomEnvironment PMREM studio PBR, optical breadboard pedestals, violet/emerald FK overlays, selective shell cutaway, and zero-UV <code>.glb</code> attachment hooks.</p>',
         Evaluation: '<p>FK error over representative configurations and live joint lever-arm telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>.</p>',
         Limitations: '<ul><li>No inverse kinematics (IK) solver, rigid-body dynamics, or collision physics.</li><li>Selective shell cutaway leaves open walls (no stencil caps) intentionally so internal 3D gears remain exposed.</li></ul>',
@@ -554,7 +554,7 @@ export default {
         <tr><td>Part</td><td>${obj.name} <span class="muted">(${obj.userData?.category ?? 'Component'})</span></td></tr>
         <tr><td>Joint frame</td><td>${jt.name} &middot; ${(jt.travelRatio * 100).toFixed(0)}% travel</td></tr>
         <tr><td>Origin [X, Y, Z]</td><td>${jt.position.map((v) => v.toFixed(3)).join(', ')} m</td></tr>
-        <tr><td>Lever arm / Load</td><td>${jt.leverArm.toFixed(3)} m &middot; ${jt.staticTorqueNm.toFixed(1)} N&middot;m (${(jt.loadRatio * 100).toFixed(0)}%)</td></tr>`;
+        <tr><td>Lever arm / Moment</td><td>${jt.leverArm.toFixed(3)} m &middot; ${jt.axis === 'y' ? '0.0 N&middot;m (vertical axis)' : `${jt.staticTorqueNm.toFixed(1)} N&middot;m (${(jt.loadRatio * 100).toFixed(0)}%)`}</td></tr>`;
     };
 
     const update = (pushTrail = false) => {

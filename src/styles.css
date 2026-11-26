@@ -1079,6 +1079,7 @@ body[data-route="home"] #app {
   letter-spacing: -0.02em;
   line-height: 0.96;
   margin-bottom: clamp(16px, 1.8vw, 28px);
+  text-wrap: balance;
 }
 
 .hero h1 span {
@@ -2338,6 +2339,10 @@ body[data-route="robotic-arm"] .site-footer {
 }
 
 @media (max-width: 639px) {
+  .hero-break {
+    display: none;
+  }
+
   .pillars,
   .about-stack-grid {
     grid-template-columns: 1fr;
