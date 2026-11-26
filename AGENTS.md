@@ -46,4 +46,10 @@ Single-context layout (`GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`
 - **Never auto-execute tickets:** When asked to create tickets (e.g., via `/to-tickets` or manually), stop immediately once the tickets have been created/published.
 - **Wait for explicit instruction:** Do not start implementing, editing code, or running `/implement` / `/implement-spec` on any ticket until the user explicitly instructs you to execute it.
 
+## Blender Asset Authoring (`bpy`) Standards
+
+- **Preserve User UI Layout:** Always initialize generated `.blend` files with `bpy.ops.wm.read_homefile()` (clearing only default objects/collections while keeping the user's `startup.blend` window layouts and workspaces intact).
+- **In-File Outliner Notes:** Every generated `.blend` file must include a top-level **`00_NOTES (Not Exported)`** collection holding viewport-hidden Empty objects (`NOTE_01 // ...`) documenting polycount budgets, required naming prefixes/pivots, scale/datum rules, and the export command — never parented to exported roots.
+- **Resilient Headless Export:** Export scripts must temporarily unhide/include all View Layer collections in memory before selecting hierarchies (so hidden/excluded collections during artist editing never break export), validate contract names/unit scales/pivots, and log exported `.glb` size + triangle count with budget warnings.
+
 

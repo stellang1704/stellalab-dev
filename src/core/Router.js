@@ -153,7 +153,10 @@ export class Router {
     const getRevealTargets = () => {
       if (!this.root) return [];
       const hudShell = typeof this.root.querySelector === 'function' ? this.root.querySelector('.hud-shell') : null;
-      if (hudShell?.children?.length) return [...hudShell.children];
+      if (hudShell?.children?.length) {
+        const extras = typeof this.root.querySelectorAll === 'function' ? [...this.root.querySelectorAll('.si-depth-pip')] : [];
+        return [...hudShell.children, ...extras];
+      }
       if (!this.root.children?.length) return [this.root];
       return [...this.root.children].filter((el) => !el.classList?.contains('back-to-top'));
     };

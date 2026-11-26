@@ -188,21 +188,33 @@ export default {
   mount({ root, sm }) {
     const renderer = sm.renderer;
     const controlsHTML = `
-      <div class="row" id="ls-scen">
-        ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}">${s.label}</button>`).join('')}
+      <div class="hud-cta-row">
+        <span class="hud-cta-label">Scenario</span>
+        <div class="row" id="ls-scen">
+          ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}">${s.label}</button>`).join('')}
+        </div>
       </div>
       <label>Sun azimuth <input id="ls-az" type="range" min="0" max="360" step="1" /><output id="ls-az-o"></output></label>
       <label>Sun elevation <input id="ls-el" type="range" min="-10" max="80" step="1" /><output id="ls-el-o"></output></label>
-      <div class="row" id="ls-nav-mode">
-        <button data-nav="dollhouse" class="on" title="Overhead 360° cutaway view with roof hidden">Dollhouse</button>
-        <button data-nav="click" title="Click any floor spot to glide to eye height">Click-to-Move</button>
-        <button data-nav="wasd" title="Walk freely using WASD or Arrow keys">WASD Walk</button>
+      <div class="hud-cta-row">
+        <span class="hud-cta-label">Navigation</span>
+        <div class="row" id="ls-nav-mode">
+          <button data-nav="dollhouse" class="on" data-tip="Overhead 360° cutaway view">Dollhouse</button>
+          <button data-nav="click" data-tip="Click floor spot to glide there">Click-to-Move</button>
+          <button data-nav="wasd" data-tip="Walk freely with WASD / Arrows">WASD Walk</button>
+        </div>
       </div>
-      <p class="muted mono" id="ls-nav-hint" style="margin:0;font-size:11px">${NAV_HINTS.dollhouse}</p>
-      <div class="row" id="ls-view">
-        ${Object.keys(WAYPOINTS).map((w) => `<button data-v="${w}">${w}</button>`).join('')}
+      <p class="mono" id="ls-nav-hint" style="margin:0;font-size:11px;color:var(--text-subtle)">${NAV_HINTS.dollhouse}</p>
+      <div class="hud-cta-row">
+        <span class="hud-cta-label">Waypoints</span>
+        <div class="row" id="ls-view">
+          ${Object.keys(WAYPOINTS).map((w) => `<button data-v="${w}">${w}</button>`).join('')}
+        </div>
       </div>
-      <div class="row"><button id="ls-heat">Relative illuminance heatmap</button></div>
+      <div class="hud-cta-row">
+        <span class="hud-cta-label">Overlay</span>
+        <div class="row"><button id="ls-heat">Relative illuminance heatmap</button></div>
+      </div>
       <div class="hud-section-divider">// GPU &amp; RADIOMETRIC VALIDATION</div>
       <table class="metrics" id="ls-metrics"></table>`;
 
