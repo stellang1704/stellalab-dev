@@ -10,7 +10,7 @@ import { cappedDpr } from './viewport.js';
 export class SceneManager {
   constructor(canvas) {
     THREE.ColorManagement.enabled = true;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, stencil: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(cappedDpr());
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;

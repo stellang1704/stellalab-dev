@@ -248,9 +248,12 @@ def build_robotic_arm():
     mats = create_studio_materials()
 
     add_outliner_notes([
-        "POLY BUDGET: Ideal 25k-50k tris, Max 80k tris (Draco GLB < 700 KB)",
+        "POLY BUDGET: Ideal 25k-50k tris, Max 80k tris (Draco GLB < 700 KB geo / <= 5 MB w/ textures)",
+        "TEX BUDGET: 1024px ideal, 2048px MAX (hero Shell_*); 512px small Gear/Core; <= 2 material sets",
+        "BAKE & PACK: Principled BSDF (BaseColor sRGB; Rough/Metal/Normal/AO Non-Color); NO direct light; Pack Resources before Ctrl+S",
         "PIVOTS (DO NOT MOVE): Base Z=0.00 | J0 Z=0.20 | J1 Z=0.55 | J2 Z=1.45 | J3 Z=2.20 | Tip Z=2.42m",
         "PREFIXES: Shell_* (Cutaway) | Gear_* (Auto-spin) | Core_* (Chrome/Coil/Cable) | Gripper_L & Gripper_R",
+        "GRIPPER CLEARANCE: Closed gap ~0.070m | Max open ~0.130m (matches 0.070m target blocks on workcell)",
         "SCALE & DATUM: Metric 1.0, Z-up -> +Y-up on export, Apply Scale (Ctrl+A = 1,1,1) before export",
         "EXPORT CMD: npm run export:robotic (auto-validates contracts & exports Draco GLB)",
     ])
@@ -408,10 +411,14 @@ def build_workcell():
     mats = create_studio_materials()
 
     add_outliner_notes([
-        "POLY BUDGET: Ideal 5k-15k tris, Max 25k tris (Draco GLB < 150 KB)",
+        "POLY BUDGET: Ideal 5k-15k tris, Max 25k tris (Draco GLB < 150 KB geo / <= 3 MB w/ textures)",
+        "TEX BUDGET: 1024px ideal, 2048px MAX (Table_Optical_Breadboard); 512px Station_*; WebP export",
+        "BAKE & PACK: Principled BSDF (BaseColor sRGB; Rough/Metal/Normal/AO Non-Color); Pack Resources before Ctrl+S",
         "DATUM: Workcell_Root at (0,0,0), Tabletop top surface at exact Z = 0.00m",
         "REQUIRED NODES: Workcell_Root | Table_Optical_Breadboard | Table_Breadboard_Holes | Table_Breadboard_Ruler",
         "STATIONS (P_FK): Reach (-1.39,-0.9733,1.0746) | Pick (-0.7292,1.2631,0.1591) | Inspect (0,1.2537,1.4805)",
+        "TARGET SIZE: Center at Station_* (0,0,0); grip width 0.065-0.075m (max 0.12m); height 0.06-0.09m",
+        "PEDESTAL DATUM: Stepped chuck below local Z=-0.035m; base flange flush on tabletop Z=0.00m",
         "EXPORT CMD: npm run export:robotic (auto-validates contracts & exports Draco GLB)",
     ])
 
@@ -464,19 +471,73 @@ def build_workcell():
         t += 0.1
     bm_to_object("Table_Breadboard_Ruler", bm, col_wc, root, mats["chrome"])
 
-    # 3 Calibration Cube Pedestals at exact P_FK coordinates
+    # 3 Distinct Optical-Metrology Payloads + Stepped Chuck Pedestals at exact P_FK coordinates
+    #   Pick    -> 0.070m Fiducial Calibration Gauge Cube
+    #   Reach   -> 0.072m Optical Lens Ring Mount + Retaining Bezel
+    #   Inspect -> 0.068m Metrology Sensor Module w/ Aperture & Cooling Fins
     for name, (sx, sy, sz) in STATIONS.items():
         st_empty = create_empty(name, col_wc, (sx, sy, sz), parent=root, size=0.12)
-        cube_s = 0.070
-        post_h = max(0.02, sz - cube_s * 0.5)
-        bm = bmesh.new()
-        # Calibration cube centered at local (0, 0, 0) = exact P_FK
-        add_box(bm, (0.0, 0.0, 0.0), (cube_s, cube_s, cube_s))
-        # Pedestal column down to tabletop Z = 0 (local -sz)
-        add_cylinder(bm, (0.0, 0.0, -cube_s * 0.5 - post_h * 0.5), 0.022, 0.028, post_h, 20)
-        # Base flange resting on tabletop (local -sz)
-        add_cylinder(bm, (0.0, 0.0, -sz + 0.012), 0.075, 0.068, 0.024, 24)
-        bm_to_object(f"Core_{name}_Pedestal", bm, col_wc, st_empty, mats["chrome"], bevel_width=0.002)
+        half = 0.035
+
+        if name == "Station_Pick":
+            cube_s = 0.070
+            bm_tgt = bmesh.new()
+            add_box(bm_tgt, (0.0, 0.0, 0.0), (cube_s, cube_s, cube_s))
+            tgt_obj = bm_to_object(f"Core_{name}_Target", bm_tgt, col_wc, st_empty, mats["chrome"], bevel_width=0.003)
+
+            bm_ret = bmesh.new()
+            t_bar, l_bar, d_bar = 0.0022, 0.050, 0.0014
+            add_box(bm_ret, (0.0, 0.0, half + 0.0003), (l_bar, t_bar, d_bar))
+            add_box(bm_ret, (0.0, 0.0, half + 0.0003), (t_bar, l_bar, d_bar))
+            add_hollow_cylinder(bm_ret, (0.0, 0.0, half + 0.0003), 0.020, 0.020, 0.0175, 0.0175, d_bar, 20)
+            for sign in (-1.0, 1.0):
+                add_box(bm_ret, (sign * (half + 0.0003), 0.0, 0.0), (d_bar, l_bar, t_bar))
+                add_box(bm_ret, (sign * (half + 0.0003), 0.0, 0.0), (d_bar, t_bar, l_bar))
+                add_box(bm_ret, (0.0, sign * (half + 0.0003), 0.0), (l_bar, d_bar, t_bar))
+                add_box(bm_ret, (0.0, sign * (half + 0.0003), 0.0), (t_bar, d_bar, l_bar))
+            bm_to_object(f"Core_{name}_Reticle", bm_ret, col_wc, tgt_obj, mats["gear"])
+
+        elif name == "Station_Reach":
+            # Optical Lens Ring Mount (outer Ø 0.072m, gripper-ready side flats at X = ±0.035m)
+            bm_tgt = bmesh.new()
+            add_hollow_cylinder(bm_tgt, (0.0, 0.0, 0.0), 0.036, 0.036, 0.027, 0.027, 0.052, 24, (math.pi / 2, 0, 0))
+            add_box(bm_tgt, (0.0, 0.0, -0.029), (0.068, 0.044, 0.012))
+            tgt_obj = bm_to_object(f"Core_{name}_Target", bm_tgt, col_wc, st_empty, mats["shell"], bevel_width=0.002)
+
+            bm_opt = bmesh.new()
+            # Retaining brass/copper ring + central optical lens element
+            add_hollow_cylinder(bm_opt, (0.0, -0.020, 0.0), 0.029, 0.029, 0.023, 0.023, 0.010, 24, (math.pi / 2, 0, 0))
+            add_cylinder(bm_opt, (0.0, 0.0, 0.0), 0.025, 0.025, 0.016, 24, (math.pi / 2, 0, 0))
+            bm_to_object(f"Core_{name}_Optics", bm_opt, col_wc, tgt_obj, mats["copper"])
+
+        else:
+            # Precision Laser / Metrology Sensor Block (0.068m wide, cooling fins + aperture bezel)
+            bm_tgt = bmesh.new()
+            add_box(bm_tgt, (0.0, 0.0, 0.0), (0.068, 0.060, 0.056))
+            for fz in (-0.014, 0.0, 0.014):
+                add_box(bm_tgt, (0.0, 0.008, fz), (0.072, 0.032, 0.004))
+            tgt_obj = bm_to_object(f"Core_{name}_Target", bm_tgt, col_wc, st_empty, mats["gear"], bevel_width=0.002)
+
+            bm_sen = bmesh.new()
+            # Front optical aperture bezel + top alignment pin + rear connector collar
+            add_hollow_cylinder(bm_sen, (0.0, -0.032, 0.002), 0.018, 0.018, 0.012, 0.012, 0.010, 20, (math.pi / 2, 0, 0))
+            add_cylinder(bm_sen, (0.0, -0.029, 0.002), 0.011, 0.011, 0.006, 16, (math.pi / 2, 0, 0))
+            add_cylinder(bm_sen, (0.0, 0.033, 0.0), 0.010, 0.010, 0.012, 12, (math.pi / 2, 0, 0))
+            add_cylinder(bm_sen, (0.0, 0.0, 0.031), 0.006, 0.006, 0.008, 12)
+            bm_to_object(f"Core_{name}_Sensor", bm_sen, col_wc, tgt_obj, mats["chrome"])
+
+        # Stepped circular chuck collar + column + bolted base flange down to Z = 0.00m
+        collar_h = 0.018
+        flange_h = 0.024
+        post_h = max(0.02, sz - half - collar_h - flange_h)
+        bm_ped = bmesh.new()
+        add_cylinder(bm_ped, (0.0, 0.0, -half - collar_h * 0.5), 0.056, 0.052, collar_h, 24)
+        add_cylinder(bm_ped, (0.0, 0.0, -half - collar_h - post_h * 0.5), 0.023, 0.027, post_h, 20)
+        add_cylinder(bm_ped, (0.0, 0.0, -sz + flange_h * 0.5), 0.076, 0.070, flange_h, 24)
+        for bi in range(4):
+            ba = bi * math.pi / 2.0 + math.pi / 4.0
+            add_cylinder(bm_ped, (0.056 * math.cos(ba), 0.056 * math.sin(ba), -sz + flange_h + 0.004), 0.007, 0.007, 0.008, 6)
+        bm_to_object(f"Core_{name}_Pedestal", bm_ped, col_wc, st_empty, mats["chrome"], bevel_width=0.002)
 
     os.makedirs(OUT_DIR, exist_ok=True)
     out_path = os.path.join(OUT_DIR, "workcell.blend")

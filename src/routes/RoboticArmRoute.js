@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
@@ -32,19 +34,107 @@ const TRAJ_MAX_PTS = 64;
 
 let ctx = null;
 
-function createPbrMaterials(clipPlane) {
+function createMicroGrainTexture(size = 128) {
+  const data = new Uint8Array(size * size * 4);
+  let seed = 1337;
+  for (let i = 0; i < size * size; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const v = 185 + ((seed >>> 24) % 70);
+    const o = i * 4;
+    data[o] = v;
+    data[o + 1] = v;
+    data[o + 2] = v;
+    data[o + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function createStudioEnvScene() {
+  const env = new THREE.Scene();
+  // Mid-slate ambient studio room prevents metallic surfaces from reflecting pitch black
+  env.background = new THREE.Color(0x3a4252);
+  const addPanel = (color, intensity, pos, size, rot = [0, 0, 0]) => {
+    const c = new THREE.Color(color).multiplyScalar(intensity);
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(size[0], size[1]),
+      new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
+    );
+    m.position.set(...pos);
+    m.rotation.set(...rot);
+    env.add(m);
+  };
+  // Wrap-around studio softboxes: overhead, front-left, front-right, back-left rim, back-right kicker, floor bounce
+  addPanel(0xffffff, 2.8, [0, 7, 1], [10, 6], [Math.PI / 2, 0, 0]);
+  addPanel(0xeef4ff, 2.0, [-6, 2.5, 5], [7, 6], [0, Math.PI * 0.72, 0]);
+  addPanel(0xfff6ed, 1.6, [6, 2.5, 5], [7, 6], [0, -Math.PI * 0.72, 0]);
+  addPanel(0xc4dcff, 2.4, [-6.5, 3.5, -4], [7, 5], [0, Math.PI * 0.3, 0]);
+  addPanel(0xdbe8ff, 1.8, [6.5, 3.0, -4], [6, 5], [0, -Math.PI * 0.3, 0]);
+  addPanel(0x4a5264, 1.0, [0, -5, 0], [16, 16], [-Math.PI / 2, 0, 0]);
+  return env;
+}
+
+function createPbrMaterials(clipPlane, grainTex) {
   return {
-    shell: new THREE.MeshStandardMaterial({
-      color: 0x1e222a,
-      metalness: 0.76,
-      roughness: 0.4,
+    shell: new THREE.MeshPhysicalMaterial({
+      color: 0x242933,
+      metalness: 0.45,
+      roughness: 0.42,
+      roughnessMap: grainTex,
+      bumpMap: grainTex,
+      bumpScale: 0.001,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.3,
+      envMapIntensity: 1.05,
       clippingPlanes: [clipPlane],
       side: THREE.DoubleSide,
     }),
-    gear: new THREE.MeshStandardMaterial({ color: 0x3b404c, metalness: 0.88, roughness: 0.28 }),
-    chrome: new THREE.MeshStandardMaterial({ color: 0xd2d9e4, metalness: 0.96, roughness: 0.16 }),
-    copper: new THREE.MeshStandardMaterial({ color: 0xc87a48, metalness: 0.9, roughness: 0.24 }),
-    table: new THREE.MeshStandardMaterial({ color: 0x14171d, metalness: 0.65, roughness: 0.48 }),
+    gear: new THREE.MeshStandardMaterial({
+      color: 0x7a8599,
+      metalness: 0.85,
+      roughness: 0.25,
+      envMapIntensity: 1.35,
+    }),
+    chrome: new THREE.MeshPhysicalMaterial({
+      color: 0xe2e8f2,
+      metalness: 0.88,
+      roughness: 0.16,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.12,
+      envMapIntensity: 1.45,
+    }),
+    copper: new THREE.MeshStandardMaterial({
+      color: 0xd97d45,
+      metalness: 0.86,
+      roughness: 0.22,
+      envMapIntensity: 1.3,
+    }),
+    rubber: new THREE.MeshStandardMaterial({ color: 0x1b1e24, metalness: 0.08, roughness: 0.76 }),
+    table: new THREE.MeshPhysicalMaterial({
+      color: 0x222732,
+      metalness: 0.45,
+      roughness: 0.38,
+      roughnessMap: grainTex,
+      bumpMap: grainTex,
+      bumpScale: 0.0007,
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.35,
+      envMapIntensity: 1.2,
+    }),
+    hole: new THREE.MeshBasicMaterial({ color: 0x06080b, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    ruler: new THREE.MeshStandardMaterial({
+      color: 0xa4b0c4,
+      metalness: 0.55,
+      roughness: 0.3,
+      envMapIntensity: 1.2,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    }),
   };
 }
 
@@ -58,42 +148,13 @@ function tagPart(mesh, name, category, jointIndex, isShell = false) {
 
 function buildOpticalBreadboard(mats) {
   const group = new THREE.Group();
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 3.8), mats.table);
-  plate.position.y = -0.04;
+  const replaceable = new THREE.Group();
+  group.add(replaceable);
+
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 3.2), mats.table);
+  plate.position.y = -0.07;
   plate.receiveShadow = true;
-  group.add(plate);
-
-  // M6 threaded hole matrix on the breadboard top surface
-  const holeGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.004, 10);
-  const holeMat = new THREE.MeshBasicMaterial({ color: 0x07080b });
-  const coords = [];
-  for (let x = -1.65; x <= 1.66; x += 0.15) {
-    for (let z = -1.65; z <= 1.66; z += 0.15) {
-      if (Math.hypot(x, z) > 0.46) coords.push([x, z]);
-    }
-  }
-  const holes = new THREE.InstancedMesh(holeGeo, holeMat, coords.length);
-  const dummy = new THREE.Object3D();
-  coords.forEach(([x, z], idx) => {
-    dummy.position.set(x, 0.001, z);
-    dummy.updateMatrix();
-    holes.setMatrixAt(idx, dummy.matrix);
-  });
-  holes.instanceMatrix.needsUpdate = true;
-  group.add(holes);
-
-  // Perimeter millimeter ruler ticks
-  const tickPts = [];
-  for (let t = -1.8; t <= 1.801; t += 0.1) {
-    const len = Math.abs(Math.round(t * 10) % 5) === 0 ? 0.06 : 0.03;
-    tickPts.push(t, 0.003, 1.88, t, 0.003, 1.88 - len);
-    tickPts.push(t, 0.003, -1.88, t, 0.003, -1.88 + len);
-    tickPts.push(1.88, 0.003, t, 1.88 - len, 0.003, t);
-    tickPts.push(-1.88, 0.003, t, -1.88 + len, 0.003, t);
-  }
-  const ticksGeo = new THREE.BufferGeometry();
-  ticksGeo.setAttribute('position', new THREE.Float32BufferAttribute(tickPts, 3));
-  group.add(new THREE.LineSegments(ticksGeo, new THREE.LineBasicMaterial({ color: 0x4b5568, transparent: true, opacity: 0.7 })));
+  replaceable.add(plate);
 
   // Dashed violet workspace reach envelope ring (R = 1.87 m)
   const envPts = [];
@@ -108,7 +169,7 @@ function buildOpticalBreadboard(mats) {
   envLine.computeLineDistances();
   group.add(envLine);
 
-  // Calibration cube pedestals at exact Reach, Pick, and Inspect P_FK targets
+  // Calibration cube pedestals at exact Reach, Pick, and Inspect P_FK targets (fallback if workcell.glb absent)
   const cubeGeo = new THREE.BoxGeometry(0.075, 0.075, 0.075);
   const cubeEdges = new THREE.EdgesGeometry(cubeGeo);
   const edgeMat = new THREE.LineBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.75 });
@@ -123,9 +184,9 @@ function buildOpticalBreadboard(mats) {
     cube.position.set(tx, ty, tz);
     cube.castShadow = true;
     cube.add(new THREE.LineSegments(cubeEdges, edgeMat));
-    group.add(post, cube);
+    replaceable.add(post, cube);
   }
-  return group;
+  return { group, replaceable };
 }
 
 function buildProceduralJointAssembly(joint, index, nextLen, mats, pickables) {
@@ -339,6 +400,114 @@ function buildKinematicOverlays(scene) {
   };
 }
 
+function createSectionCapTexture(size = 64) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#9aa4b4';
+  g.fillRect(0, 0, size, size);
+  g.strokeStyle = 'rgba(28, 34, 46, 0.36)';
+  g.lineWidth = 4;
+  for (let o = -size; o <= size * 2; o += 16) {
+    g.beginPath();
+    g.moveTo(o, 0);
+    g.lineTo(o + size, size);
+    g.stroke();
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(44, 44);
+  return tex;
+}
+
+function createStencilMaterials(clipPlane) {
+  const base = {
+    depthWrite: false,
+    depthTest: false,
+    colorWrite: false,
+    clippingPlanes: [clipPlane],
+    stencilWrite: true,
+    stencilFunc: THREE.AlwaysStencilFunc,
+  };
+  return {
+    back: new THREE.MeshBasicMaterial({
+      ...base,
+      side: THREE.BackSide,
+      stencilFail: THREE.IncrementWrapStencilOp,
+      stencilZFail: THREE.IncrementWrapStencilOp,
+      stencilZPass: THREE.IncrementWrapStencilOp,
+    }),
+    front: new THREE.MeshBasicMaterial({
+      ...base,
+      side: THREE.FrontSide,
+      stencilFail: THREE.DecrementWrapStencilOp,
+      stencilZFail: THREE.DecrementWrapStencilOp,
+      stencilZPass: THREE.DecrementWrapStencilOp,
+    }),
+  };
+}
+
+function attachStencilPair(mesh, stencilMats) {
+  if (!mesh.isMesh || !mesh.geometry) return;
+  const back = new THREE.Mesh(mesh.geometry, stencilMats.back);
+  const front = new THREE.Mesh(mesh.geometry, stencilMats.front);
+  back.renderOrder = 1;
+  front.renderOrder = 1;
+  back.frustumCulled = false;
+  front.frustumCulled = false;
+  mesh.add(back, front);
+}
+
+function createFloorGrid() {
+  const geo = new THREE.PlaneGeometry(24, 24);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uColorMinor: { value: new THREE.Color(0x283044) },
+      uColorMajor: { value: new THREE.Color(0x3a4560) },
+      uOpacity: { value: 0.55 },
+    },
+    vertexShader: `
+      varying vec2 vXZ;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vXZ = wp.xz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vXZ;
+      uniform vec3 uColorMinor;
+      uniform vec3 uColorMajor;
+      uniform float uOpacity;
+      float gridFactor(vec2 coord, float stepSize) {
+        vec2 p = coord / stepSize;
+        vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p);
+        return 1.0 - min(min(g.x, g.y), 1.0);
+      }
+      void main() {
+        float minor = gridFactor(vXZ, 0.5);
+        float major = gridFactor(vXZ, 2.0);
+        float radial = smoothstep(10.5, 2.5, length(vXZ));
+        float line = max(minor * 0.55, major);
+        float alpha = line * radial * uOpacity;
+        if (alpha < 0.004) discard;
+        vec3 col = mix(uColorMinor, uColorMajor, major);
+        gl_FragColor = vec4(col, alpha);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.y = -0.74;
+  return mesh;
+}
+
 function createClipFrame(clipPlane) {
   const geo = new THREE.PlaneGeometry(2.6, 2.8);
   const group = new THREE.Group();
@@ -357,32 +526,118 @@ function createClipFrame(clipPlane) {
   return group;
 }
 
+const DEFAULT_ARM_GLB = '/models/robotic/robotic_arm.glb';
+const DEFAULT_WORKCELL_GLB = '/models/robotic/workcell.glb';
+
+function resolveGlbMaterial(name, mats) {
+  if (name.startsWith('Shell_')) return mats.shell;
+  if (name.startsWith('Gear_')) return mats.gear;
+  if (/Coil|Motor/i.test(name)) return mats.copper;
+  if (/Cable|Rubber/i.test(name)) return mats.rubber;
+  return mats.chrome;
+}
+
 /**
- * Optional zero-UV Blender .glb attachment hook: maps Part_BaseStatic & Part_J0..J3
- * onto the ARM_SPEC kinematic nodes and classifies Shell, Gear, and Core parts.
+ * Zero-UV Blender .glb attachment hook: maps Part_BaseStatic & Part_J0..J3
+ * onto the ARM_SPEC kinematic nodes, classifies Shell/Gear/Core/Gripper parts,
+ * and hides the procedural placeholder once loaded.
  */
-function attachOptionalGlb(url, nodes, mats, pickables) {
+function attachOptionalGlb(url, { rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive }, mats, pickables, stencilMats) {
   if (!url) return;
   const draco = new DRACOLoader();
   draco.setDecoderPath('/draco/');
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
-  loader.load(url, (gltf) => {
-    const partNames = ['Part_BaseStatic', 'Part_J0_BaseYaw', 'Part_J1_Shoulder', 'Part_J2_Elbow', 'Part_J3_Wrist'];
-    partNames.forEach((pName, idx) => {
-      const part = gltf.scene.getObjectByName(pName);
-      const target = idx === 0 ? nodes.rootNode : nodes.jointNodes[idx - 1];
-      if (!part || !target) return;
-      part.traverse((child) => {
-        if (!child.isMesh) return;
-        const isShell = child.name.startsWith('Shell_');
-        child.material = isShell ? mats.shell : child.name.startsWith('Gear_') ? mats.gear : mats.chrome;
-        tagPart(child, child.name, isShell ? 'Outer Shell' : 'Internal Core', Math.max(0, idx - 1), isShell);
-        pickables.push(child);
+  loader.load(
+    url,
+    (gltf) => {
+      if (!isAlive()) {
+        disposeObject(gltf.scene);
+        draco.dispose();
+        return;
+      }
+      const partNames = ['Part_BaseStatic', 'Part_J0_BaseYaw', 'Part_J1_Shoulder', 'Part_J2_Elbow', 'Part_J3_Wrist'];
+      let attached = 0;
+      const newPickables = [];
+      partNames.forEach((pName, idx) => {
+        const part = gltf.scene.getObjectByName(pName);
+        const target = idx === 0 ? rootNode : jointNodes[idx - 1];
+        if (!part || !target) return;
+        part.position.set(0, 0, 0);
+        part.rotation.set(0, 0, 0);
+        const shellMeshes = [];
+        part.traverse((child) => {
+          if (!child.isMesh) return;
+          const isShell = child.name.startsWith('Shell_');
+          const isGear = child.name.startsWith('Gear_');
+          child.material = resolveGlbMaterial(child.name, mats);
+          child.castShadow = true;
+          child.receiveShadow = true;
+          const category = isShell ? 'Outer Shell' : isGear ? 'Internal Harmonic Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Internal Core';
+          tagPart(child, child.name, category, Math.max(0, idx - 1), isShell);
+          if (isShell) shellMeshes.push(child);
+          newPickables.push(child);
+          if (isGear && idx > 0) {
+            child.userData.isGlbGear = true;
+            jointGears[idx - 1] = child;
+          }
+          if (child.name === 'Gripper_L') gripperRefs.left = child;
+          if (child.name === 'Gripper_R') gripperRefs.right = child;
+        });
+        if (stencilMats) shellMeshes.forEach((m) => attachStencilPair(m, stencilMats));
+        target.add(part);
+        attached++;
       });
-      target.add(part);
-    });
-  }, undefined, () => {});
+      if (attached > 0) {
+        proceduralParts.forEach((p) => (p.visible = false));
+        pickables.length = 0;
+        pickables.push(...newPickables);
+      }
+      draco.dispose();
+    },
+    undefined,
+    () => draco.dispose(),
+  );
+}
+
+function attachOptionalWorkcell(url, { scene, proceduralWorkcell, isAlive }, mats) {
+  if (!url) return;
+  const draco = new DRACOLoader();
+  draco.setDecoderPath('/draco/');
+  const loader = new GLTFLoader();
+  loader.setDRACOLoader(draco);
+  loader.load(
+    url,
+    (gltf) => {
+      if (!isAlive()) {
+        disposeObject(gltf.scene);
+        draco.dispose();
+        return;
+      }
+      const wc = gltf.scene.getObjectByName('Workcell_Root') || gltf.scene;
+      wc.traverse((child) => {
+        if (!child.isMesh) return;
+        if (/Holes/i.test(child.name)) {
+          child.material = mats.hole;
+          child.position.y += 0.002;
+        } else if (/Ruler/i.test(child.name)) {
+          child.material = mats.ruler;
+          child.position.y += 0.003;
+        } else if (child.name.startsWith('Table_')) {
+          child.material = mats.table;
+        } else {
+          child.material = mats.chrome;
+        }
+        child.castShadow = !/Holes|Ruler/i.test(child.name);
+        child.receiveShadow = true;
+      });
+      scene.add(wc);
+      if (proceduralWorkcell) proceduralWorkcell.visible = false;
+      draco.dispose();
+    },
+    undefined,
+    () => draco.dispose(),
+  );
 }
 
 export default {
@@ -397,10 +652,16 @@ export default {
       controls: `
         ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="0" step="1"/><output id="ra-o${i}">0°</output></label>`).join('')}
         <label>Clipping plane X <input id="ra-clip" type="range" min="-0.8" max="0.8" step="0.01" value="0.00"/><output id="ra-clip-o">0.00 m</output></label>
-        <div class="row" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}">${p}</button>`).join('')}</div>
-        <div class="row" id="ra-toggles">
-          <button id="ra-vec-toggle" class="on">Kinematic Vectors</button>
-          <button id="ra-traj-toggle" class="on">Trajectory Trail</button>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Target pose</span>
+          <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" class="${p === 'Home' ? 'on' : ''}" data-tip="Animate to ${p} pose">${p}</button>`).join('')}</div>
+        </div>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Overlays</span>
+          <div class="row" id="ra-toggles">
+            <button id="ra-vec-toggle" class="on" data-tip="Violet joint skeleton &amp; emerald triad">Kinematic Vectors</button>
+            <button id="ra-traj-toggle" class="on" data-tip="Sweeping 3D end-effector path">Trajectory Trail</button>
+          </div>
         </div>
         <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
         <table class="metrics" id="ra-metrics"></table>
@@ -413,54 +674,126 @@ export default {
           <li>Selective <code>Shell_*</code> clipping plane exposes unclipped <code>Gear_*</code> / <code>Core_*</code>; through-shell Raycaster reports lever-arm <code>L_&perp;,i</code> &amp; nominal static moment (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
         Implementation: '<p class="muted">Procedural CAD digital twin with RoomEnvironment PMREM studio PBR, optical breadboard pedestals, violet/emerald FK overlays, selective shell cutaway, and zero-UV <code>.glb</code> attachment hooks.</p>',
         Evaluation: '<p>FK error over representative configurations and live joint lever-arm telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>.</p>',
-        Limitations: '<ul><li>No inverse kinematics (IK) solver, rigid-body dynamics, or collision physics.</li><li>Selective shell cutaway leaves open walls (no stencil caps) intentionally so internal 3D gears remain exposed.</li></ul>',
+        Limitations: '<ul><li>No inverse kinematics (IK) solver, rigid-body dynamics, or collision physics.</li><li>Selective shell cutaway renders stencil cross-section caps on manifold <code>Shell_*</code> walls while keeping internal 3D gears exposed.</li></ul>',
       },
     });
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x0a0c10);
+    scene.background = new THREE.Color(0x0b0d12);
+    scene.fog = new THREE.FogExp2(0x0b0d12, 0.065);
     const pmrem = new THREE.PMREMGenerator(renderer);
-    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    const envScene = createStudioEnvScene();
+    const envRT = pmrem.fromScene(envScene, 0.035);
     scene.environment = envRT.texture;
+    disposeObject(envScene);
     pmrem.dispose();
 
+    const hemi = new THREE.HemisphereLight(0xc2d4f0, 0x242a38, 0.75);
     const key = new THREE.DirectionalLight(0xf6f8ff, 2.2);
-    key.position.set(3.2, 5.5, 3.8);
+    key.position.set(3.4, 5.8, 3.8);
     key.castShadow = true;
-    key.shadow.mapSize.set(1024, 1024);
-    key.shadow.bias = -0.0005;
-    const rim = new THREE.DirectionalLight(0x826df6, 1.1);
-    rim.position.set(-3.5, 3.0, -3.5);
-    scene.add(key, rim);
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -2.8;
+    key.shadow.camera.right = 2.8;
+    key.shadow.camera.top = 2.8;
+    key.shadow.camera.bottom = -2.8;
+    key.shadow.camera.near = 0.5;
+    key.shadow.camera.far = 14;
+    key.shadow.bias = -0.0003;
+    key.shadow.normalBias = 0.015;
+    const fill = new THREE.DirectionalLight(0xeef3ff, 1.0);
+    fill.position.set(-3.2, 2.4, 4.2);
+    const rim = new THREE.DirectionalLight(0xc4d8ff, 2.0);
+    rim.position.set(-3.8, 3.4, -3.6);
+    const kicker = new THREE.DirectionalLight(0xe2e8f0, 1.0);
+    kicker.position.set(3.2, 2.2, -3.4);
+    scene.add(hemi, key, fill, rim, kicker);
 
-    const gridFloorDark = new THREE.GridHelper(16, 32, 0x222836, 0x12151e);
-    gridFloorDark.position.y = -0.082;
-    const gridFloorLight = new THREE.GridHelper(16, 32, 0xc9ced8, 0xe4e7ee);
-    gridFloorLight.position.y = -0.082;
-    scene.add(gridFloorDark, gridFloorLight);
+    const floorGrid = createFloorGrid();
+    scene.add(floorGrid);
 
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
-      scene.background.setHex(dark ? 0x0a0c10 : 0xf2f3f6);
-      gridFloorDark.visible = dark;
-      gridFloorLight.visible = !dark;
-      key.intensity = dark ? 2.2 : 2.6;
-      rim.color.setHex(dark ? 0x826df6 : 0xffffff);
-      rim.intensity = dark ? 1.1 : 1.0;
+      const bg = dark ? 0x0b0d12 : 0xf2f3f6;
+      scene.background.setHex(bg);
+      scene.fog.color.setHex(bg);
+      scene.fog.density = dark ? 0.065 : 0.04;
+      scene.environmentIntensity = dark ? 1.1 : 1.35;
+      floorGrid.material.uniforms.uColorMinor.value.setHex(dark ? 0x3a4766 : 0xc2c8d4);
+      floorGrid.material.uniforms.uColorMajor.value.setHex(dark ? 0x6277a8 : 0x949eb0);
+      floorGrid.material.uniforms.uOpacity.value = dark ? 0.72 : 0.65;
+      hemi.intensity = dark ? 0.7 : 1.05;
+      key.intensity = dark ? 2.2 : 2.5;
+      fill.intensity = dark ? 0.95 : 1.25;
+      rim.color.setHex(dark ? 0xc4d8ff : 0xf8fafc);
+      rim.intensity = dark ? 2.0 : 1.4;
+      kicker.intensity = dark ? 1.0 : 0.9;
     };
     syncSceneTheme(getTheme());
     const offTheme = onThemeChange(syncSceneTheme);
 
     const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
-    const mats = createPbrMaterials(clipPlane);
-    scene.add(buildOpticalBreadboard(mats));
+    const grainTex = createMicroGrainTexture();
+    const mats = createPbrMaterials(clipPlane, grainTex);
+    const stencilMats = createStencilMaterials(clipPlane);
+    const { group: breadboardGroup, replaceable: proceduralWorkcell } = buildOpticalBreadboard(mats);
+    scene.add(breadboardGroup);
     const clipFrame = createClipFrame(clipPlane);
-    scene.add(clipFrame);
+    const capTex = createSectionCapTexture();
+    const capPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.2, 3.2),
+      new THREE.MeshStandardMaterial({
+        map: capTex,
+        metalness: 0.78,
+        roughness: 0.32,
+        bumpMap: grainTex,
+        bumpScale: 0.0008,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        stencilWrite: true,
+        stencilRef: 0,
+        stencilFunc: THREE.NotEqualStencilFunc,
+        stencilFail: THREE.ZeroStencilOp,
+        stencilZFail: THREE.ZeroStencilOp,
+        stencilZPass: THREE.ZeroStencilOp,
+      }),
+    );
+    capPlane.rotation.y = -Math.PI / 2;
+    capPlane.position.set(clipPlane.constant, 1.25, 0);
+    capPlane.renderOrder = 2;
+
+    const highlightCapPlane = new THREE.Mesh(
+      capPlane.geometry,
+      new THREE.MeshStandardMaterial({
+        map: capTex,
+        color: 0xc8b8ff,
+        emissive: 0x6c4cf5,
+        emissiveIntensity: 0.72,
+        metalness: 0.65,
+        roughness: 0.34,
+        side: THREE.DoubleSide,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        stencilWrite: true,
+        stencilRef: 0,
+        stencilFunc: THREE.NotEqualStencilFunc,
+        stencilFail: THREE.ZeroStencilOp,
+        stencilZFail: THREE.ZeroStencilOp,
+        stencilZPass: THREE.ZeroStencilOp,
+      }),
+    );
+    highlightCapPlane.rotation.y = -Math.PI / 2;
+    highlightCapPlane.position.set(clipPlane.constant, 1.25, 0);
+    highlightCapPlane.renderOrder = 4;
+    highlightCapPlane.visible = false;
+    scene.add(clipFrame, capPlane, highlightCapPlane);
 
     // Build ARM_SPEC kinematic hierarchy + detailed CAD placeholder parts
     const pickables = [];
     const jointNodes = [];
     const jointGears = [];
+    const proceduralParts = [];
     const rootNode = new THREE.Object3D();
     scene.add(rootNode);
 
@@ -470,6 +803,7 @@ export default {
     baseBearing.rotation.x = Math.PI / 2;
     baseBearing.position.y = 0.18;
     rootNode.add(baseShell, baseBearing);
+    proceduralParts.push(baseShell, baseBearing);
     pickables.push(baseShell, baseBearing);
 
     let parent = rootNode;
@@ -482,6 +816,7 @@ export default {
       const nextLen = i + 1 < ARM_SPEC.joints.length ? ARM_SPEC.joints[i + 1].offset[1] : ARM_SPEC.endEffectorOffset[1];
       const asm = buildProceduralJointAssembly(j, i, nextLen, mats, pickables);
       node.add(asm.group);
+      proceduralParts.push(asm.group);
       jointGears.push(asm.gear);
       parent = node;
     });
@@ -499,11 +834,21 @@ export default {
     jawL.position.set(-0.045, 0.01, 0);
     jawR.position.set(0.045, 0.01, 0);
     endEffector.add(wristActuator, jawL, jawR);
+    proceduralParts.push(wristActuator, jawL, jawR);
     pickables.push(wristActuator, jawL, jawR);
 
-    if (typeof window !== 'undefined' && window.__STELLALAB_ROBOTIC_GLB__) {
-      attachOptionalGlb(window.__STELLALAB_ROBOTIC_GLB__, { rootNode, jointNodes }, mats, pickables);
-    }
+    const gripperRefs = { left: jawL, right: jawR };
+    let alive = true;
+    const isAlive = () => alive;
+    const bust = import.meta.env?.DEV ? `?t=${Date.now()}` : '';
+    const armGlbUrl = typeof window !== 'undefined' && window.__STELLALAB_ROBOTIC_GLB__ !== undefined
+      ? window.__STELLALAB_ROBOTIC_GLB__
+      : `${DEFAULT_ARM_GLB}${bust}`;
+    const workcellGlbUrl = typeof window !== 'undefined' && window.__STELLALAB_WORKCELL_GLB__ !== undefined
+      ? window.__STELLALAB_WORKCELL_GLB__
+      : `${DEFAULT_WORKCELL_GLB}${bust}`;
+    attachOptionalGlb(armGlbUrl, { rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive }, mats, pickables, stencilMats);
+    attachOptionalWorkcell(workcellGlbUrl, { scene, proceduralWorkcell, isAlive }, mats);
 
     const overlays = buildKinematicOverlays(scene);
     const angles = ARM_SPEC.joints.map(() => 0);
@@ -512,8 +857,10 @@ export default {
         n.rotation.set(0, 0, 0);
         n.rotation[ARM_SPEC.joints[i].axis] = angles[i] * D2R;
         if (jointGears[i]) {
-          if (ARM_SPEC.joints[i].axis === 'y') jointGears[i].rotation.y = -angles[i] * 2 * D2R;
-          else jointGears[i].rotation.y = angles[i] * 2 * D2R;
+          const axis = ARM_SPEC.joints[i].axis;
+          const sign = axis === 'y' ? -1 : 1;
+          if (jointGears[i].userData?.isGlbGear) jointGears[i].rotation[axis] = sign * angles[i] * 2 * D2R;
+          else jointGears[i].rotation.y = sign * angles[i] * 2 * D2R;
         }
       });
       rootNode.updateMatrixWorld(true);
@@ -537,7 +884,20 @@ export default {
     let lastPick = null;
     let selectedCloneMat = null;
     let selectedOrigMat = null;
+    let selectedOutline = null;
+    let selectedCapPair = null;
     const clearHighlight = () => {
+      highlightCapPlane.visible = false;
+      if (lastPick && selectedCapPair) {
+        lastPick.remove(selectedCapPair.back, selectedCapPair.front);
+        selectedCapPair = null;
+      }
+      if (lastPick && selectedOutline) {
+        lastPick.remove(selectedOutline);
+        selectedOutline.geometry?.dispose();
+        selectedOutline.material?.dispose();
+        selectedOutline = null;
+      }
       if (lastPick && selectedOrigMat) {
         lastPick.material = selectedOrigMat;
         selectedCloneMat?.dispose();
@@ -554,7 +914,7 @@ export default {
         <tr><td>Part</td><td>${obj.name} <span class="muted">(${obj.userData?.category ?? 'Component'})</span></td></tr>
         <tr><td>Joint frame</td><td>${jt.name} &middot; ${(jt.travelRatio * 100).toFixed(0)}% travel</td></tr>
         <tr><td>Origin [X, Y, Z]</td><td>${jt.position.map((v) => v.toFixed(3)).join(', ')} m</td></tr>
-        <tr><td>Lever arm / Moment</td><td>${jt.leverArm.toFixed(3)} m &middot; ${jt.axis === 'y' ? '0.0 N&middot;m (vertical axis)' : `${jt.staticTorqueNm.toFixed(1)} N&middot;m (${(jt.loadRatio * 100).toFixed(0)}%)`}</td></tr>`;
+        <tr><td>Lever arm / Moment</td><td>${jt.leverArm.toFixed(3)} m &middot; ${jt.axis === 'y' ? '0.0 N&middot;m (yaw)' : `${jt.staticTorqueNm.toFixed(1)} N&middot;m (${(jt.loadRatio * 100).toFixed(0)}%)`}</td></tr>`;
     };
 
     const update = (pushTrail = false) => {
@@ -563,10 +923,10 @@ export default {
       overlays.updateKinematics(m.rad);
       if (pushTrail) overlays.pushTrailPoint(m.pFK);
       document.getElementById('ra-metrics').innerHTML = `
-        <tr><td>P_FK (pure JS) [X, Y, Z]</td><td>${m.pFK.map((x) => x.toFixed(4)).join(', ')}</td></tr>
+        <tr><td>P_FK (pure JS)</td><td>${m.pFK.map((x) => x.toFixed(4)).join(', ')}</td></tr>
         <tr><td>P_three (matrixWorld)</td><td>${m.pThree.map((x) => x.toFixed(4)).join(', ')}</td></tr>
         <tr><td>e = ‖P_FK − P_three‖₂</td><td class="${m.e <= 1e-5 ? 'pass' : 'fail'}">${fmt(m.e)} m</td></tr>
-        <tr><td>max e over ${VALIDATION_CONFIGS_DEG.length} validation configs</td><td class="${validationMax <= 1e-5 ? 'pass' : 'fail'}">${fmt(validationMax)} m</td></tr>`;
+        <tr><td>max e (${VALIDATION_CONFIGS_DEG.length} configs)</td><td class="${validationMax <= 1e-5 ? 'pass' : 'fail'}">${fmt(validationMax)} m</td></tr>`;
       ARM_SPEC.joints.forEach((_, i) => { document.getElementById(`ra-o${i}`).textContent = `${Math.round(angles[i])}°`; });
       if (lastPick) showHud(lastPick);
       setRouteMetrics('robotic-arm', { anglesDeg: [...angles], pFK: m.pFK, pThree: m.pThree, fkError: m.e, fkErrorValidationMax: validationMax });
@@ -574,18 +934,24 @@ export default {
 
     const sliders = [...root.querySelectorAll('input[data-j]')];
     const syncSliders = () => sliders.forEach((s, i) => (s.value = angles[i]));
-    sliders.forEach((s) => s.addEventListener('input', () => { angles[+s.dataset.j] = +s.value; update(true); }));
+    sliders.forEach((s) => s.addEventListener('input', () => {
+      ctx.poseTween?.kill();
+      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.remove('on'));
+      angles[+s.dataset.j] = +s.value;
+      update(true);
+    }));
 
     const gripperState = { open: 0 };
     const syncGripper = () => {
       const offset = 0.042 + gripperState.open * 0.032;
-      jawL.position.x = -offset;
-      jawR.position.x = offset;
+      if (gripperRefs.left) gripperRefs.left.position.x = -offset;
+      if (gripperRefs.right) gripperRefs.right.position.x = offset;
     };
 
     root.querySelector('#ra-poses').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
+      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
       const target = ARM_POSES_DEG[b.dataset.p];
       overlays.setTrajectory(samplePoseTrajectory(angles, target, 48));
       const proxy = { ...angles };
@@ -610,7 +976,12 @@ export default {
       const val = +e.target.value;
       clipPlane.constant = val;
       clipFrame.position.x = val;
-      clipFrame.visible = val < CLIP_OFF;
+      capPlane.position.x = val;
+      highlightCapPlane.position.x = val;
+      const active = val < CLIP_OFF;
+      clipFrame.visible = active;
+      capPlane.visible = active;
+      highlightCapPlane.visible = active && Boolean(selectedCapPair);
       root.querySelector('#ra-clip-o').textContent = val >= CLIP_OFF ? 'off' : `${val.toFixed(2)} m`;
     });
 
@@ -623,27 +994,75 @@ export default {
       overlays.trajLine.visible = on;
     });
 
-    // Through-shell Raycaster picking with emissive highlight
+    // Through-shell Raycaster picking on clean left-click release (ignores right-click & orbit/pan drags)
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
+    let downPt = null;
     const onDown = (e) => {
-      if (e.target !== renderer.domElement) return;
+      if (e.button === 0 && e.target === renderer.domElement) {
+        downPt = { x: e.clientX, y: e.clientY };
+      } else {
+        downPt = null;
+      }
+    };
+    const onUp = (e) => {
+      const start = downPt;
+      downPt = null;
+      if (!start || e.button !== 0 || e.target !== renderer.domElement) return;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) return;
       const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
       ndc.set(p.x, p.y);
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster
         .intersectObjects(pickables, false)
         .find((h) => !h.object.userData?.isShell || clipPlane.distanceToPoint(h.point) >= 0);
-      if (!hit) return;
+      if (!hit) {
+        clearHighlight();
+        lastPick = null;
+        document.getElementById('ra-hud').innerHTML = '<tr><td class="muted">Click a shell or internal gear to inspect</td><td></td></tr>';
+        return;
+      }
       clearHighlight();
       lastPick = hit.object;
       selectedOrigMat = lastPick.material;
       selectedCloneMat = selectedOrigMat.clone();
-      selectedCloneMat.emissive?.setHex(0x3b2d8a);
+      selectedCloneMat.emissive?.setHex(0x826df6);
+      selectedCloneMat.emissiveIntensity = 0.85;
       lastPick.material = selectedCloneMat;
+
+      const edgesGeo = new THREE.EdgesGeometry(lastPick.geometry, 28);
+      const lineGeo = new LineSegmentsGeometry().fromEdgesGeometry(edgesGeo);
+      edgesGeo.dispose();
+      const lineMat = new LineMaterial({
+        color: 0xc4b5fd,
+        linewidth: 2.4,
+        transparent: true,
+        opacity: 0.95,
+        depthWrite: false,
+        clipping: true,
+        clippingPlanes: lastPick.userData?.isShell ? [clipPlane] : [],
+      });
+      lineMat.resolution.set(window.innerWidth, window.innerHeight);
+      selectedOutline = new LineSegments2(lineGeo, lineMat);
+      selectedOutline.renderOrder = 5;
+      lastPick.add(selectedOutline);
+
+      if (lastPick.userData?.isShell) {
+        const back = new THREE.Mesh(lastPick.geometry, stencilMats.back);
+        const front = new THREE.Mesh(lastPick.geometry, stencilMats.front);
+        back.renderOrder = 3;
+        front.renderOrder = 3;
+        back.frustumCulled = false;
+        front.frustumCulled = false;
+        lastPick.add(back, front);
+        selectedCapPair = { back, front };
+        highlightCapPlane.position.x = clipPlane.constant;
+        highlightCapPlane.visible = clipPlane.constant < CLIP_OFF;
+      }
       showHud(lastPick);
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointerup', onUp);
 
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     camera.position.set(3.1, 2.35, 3.4);
@@ -654,6 +1073,7 @@ export default {
 
     // Shift frustum left of the HUD and slightly down below the fixed top navbar
     const applyViewOffset = (w, h) => {
+      if (selectedOutline?.material?.resolution) selectedOutline.material.resolution.set(w, h);
       const offsetY = -Math.round(h * 0.045);
       const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
       if (w > 900 && !hudCollapsed) {
@@ -665,17 +1085,19 @@ export default {
     };
 
     update(false);
-    ctx = { scene, envRT, controls, onDown, offTheme, renderer, camera, clearHighlight };
+    ctx = { scene, envRT, controls, onDown, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
     sm.setView({ scene, camera, update: () => controls.update(), resize: applyViewOffset });
   },
   unmount() {
     if (!ctx) return;
+    ctx.cancelLoad?.();
     ctx.offTheme?.();
     ctx.poseTween?.kill();
     ctx.gripTween?.kill();
     ctx.clearHighlight();
     gsap.killTweensOf(ctx.camera.position);
     ctx.renderer.domElement.removeEventListener('pointerdown', ctx.onDown);
+    ctx.renderer.domElement.removeEventListener('pointerup', ctx.onUp);
     ctx.controls.dispose();
     ctx.scene.environment = null;
     ctx.envRT.dispose();
