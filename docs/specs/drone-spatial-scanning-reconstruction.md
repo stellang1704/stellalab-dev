@@ -53,6 +53,11 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
    - Support drop-in replacement of the built-in procedural dioramas and drone with user-authored Blender `.glb` files placed in `public/models/spatial/` (either 4 individual files `public/models/spatial/sector_fr.glb`, `sector_fi.glb`, `sector_jp.glb`, `sector_be.glb`, or a single combined `public/models/spatial/spatial_diorama.glb` containing named Empty groups `Sector_FR`, `Sector_FI`, `Sector_JP`, `Sector_BE`, plus `public/models/spatial/drone.glb`) without requiring UV unwrapping or image textures.
    - Automatically traverse imported diorama meshes to generate both the solid depth-pass collider and the viewport X-ray hologram + `EdgesGeometry` wireframe layers, and automatically bind named drone hierarchy nodes (`Gimbal_Yaw`, `Gimbal_Pitch`, `Rotor_*`) if present.
 
+7. **High-Density Miniature Maquette & Dynamic `Anim_*` Vehicles with 4-Plane Box Clipping:**
+   - Upgrade each `36m × 36m` sector diorama from sparse oversized blocks into a dense miniature urban/topographic maquette (3–4× building density, street corridors, secondary cranes/trees/containers) for richer multi-level depth maps and point-cloud relief.
+   - Support looping Blender keyframe animations (`Anim_*` prefix, e.g., `Anim_JP_Train`, `Anim_FI_Boat`, `Anim_FR_Tram`, `Anim_BE_Traffic`) exported into `.glb` and driven by `THREE.AnimationMixer` in Three.js.
+   - Apply **4-Plane Diorama Box Clipping** (`x ∈ [-17.8, +17.8]`, `z ∈ [-17.8, +17.8]`) to both viewport materials and `depthMaterial` for `Anim_*` objects so vehicles slice cleanly at the plinth boundary and loop seamlessly from the opposite edge without protruding into empty space, while live depth scans capture moving vehicles in real time.
+
 ## User Stories
 
 1. As a portfolio evaluator opening Pillar 02 (`/spatial-imaging`), I want to see a high-tech Palantir-style spatial scanning laboratory with an architectural diorama rendered in X-ray holographic wireframe, a hovering drone projecting a volumetric FOV frustum beam, a glowing spectral 3D point cloud, and a live 2D Z-Depth monitor in the bottom-left corner, so that the pipeline from virtual 2D depth sensor to 3D metric reconstruction is immediately clear and visually compelling.

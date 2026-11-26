@@ -31,20 +31,35 @@ const LAYER_CAL = 1;
 const SECTOR_LIST = Object.values(SCAN_SECTORS);
 const STRIDE_LABELS = { 1: '320×240', 2: '160×120', 3: '107×80', 4: '80×60' };
 
+const DIORAMA_CLIP_PLANES = [
+  new THREE.Plane(new THREE.Vector3(1, 0, 0), 17.85),
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 17.85),
+  new THREE.Plane(new THREE.Vector3(0, 0, 1), 17.85),
+  new THREE.Plane(new THREE.Vector3(0, 0, -1), 17.85),
+];
+
 let ctx = null;
 
 const depthMaterial = () =>
   new THREE.ShaderMaterial({
+    clipping: true,
+    clippingPlanes: DIORAMA_CLIP_PLANES,
     vertexShader: /* glsl */ `
+      #include <clipping_planes_pars_vertex>
       varying float vDepth;
       void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vDepth = -mv.z;
-        gl_Position = projectionMatrix * mv;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vDepth = -mvPosition.z;
+        #include <clipping_planes_vertex>
+        gl_Position = projectionMatrix * mvPosition;
       }`,
     fragmentShader: /* glsl */ `
+      #include <clipping_planes_pars_fragment>
       varying float vDepth;
-      void main() { gl_FragColor = vec4(vDepth, 0.0, 0.0, 1.0); }`,
+      void main() {
+        #include <clipping_planes_fragment>
+        gl_FragColor = vec4(vDepth, 0.0, 0.0, 1.0);
+      }`,
     side: THREE.DoubleSide,
   });
 
@@ -64,33 +79,39 @@ function makePointDiscTexture() {
   return tex;
 }
 
-/** Architectural maquette ShaderMaterial: solid depth-occluded core + Fresnel edge glow + height gradient. */
-function makeHologramMaterial(baseHex, rimHex, maxH = 16.0) {
+/** Architectural maquette ShaderMaterial: solid depth-occluded core + Fresnel edge glow + optional box clipping. */
+function makeHologramMaterial(baseHex, rimHex, maxH = 16.0, clippingPlanes = null) {
   return new THREE.ShaderMaterial({
+    clipping: Boolean(clippingPlanes),
+    clippingPlanes: clippingPlanes || [],
     uniforms: {
       uBase: { value: new THREE.Color(baseHex) },
       uRim: { value: new THREE.Color(rimHex) },
       uMaxH: { value: maxH },
     },
     vertexShader: /* glsl */ `
+      #include <clipping_planes_pars_vertex>
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       varying float vHeight;
       void main() {
         vec4 worldPos = modelMatrix * vec4(position, 1.0);
         vHeight = clamp(worldPos.y / ${maxH.toFixed(1)}, 0.0, 1.0);
-        vec4 mv = viewMatrix * worldPos;
-        vViewPos = -mv.xyz;
+        vec4 mvPosition = viewMatrix * worldPos;
+        vViewPos = -mvPosition.xyz;
         vNormalView = normalize(normalMatrix * normal);
-        gl_Position = projectionMatrix * mv;
+        #include <clipping_planes_vertex>
+        gl_Position = projectionMatrix * mvPosition;
       }`,
     fragmentShader: /* glsl */ `
+      #include <clipping_planes_pars_fragment>
       uniform vec3 uBase;
       uniform vec3 uRim;
       varying vec3 vNormalView;
       varying vec3 vViewPos;
       varying float vHeight;
       void main() {
+        #include <clipping_planes_fragment>
         vec3 n = normalize(vNormalView);
         vec3 v = normalize(vViewPos);
         float fresnel = pow(1.0 - abs(dot(n, v)), 2.6);
@@ -304,8 +325,10 @@ export default {
       water: makeHologramMaterial(0x071d33, 0x1bd7ff, 2.0),
       struct: makeHologramMaterial(0x0f1a2e, 0x38d6ff, 16.0),
       landmark: makeHologramMaterial(0x161436, 0x826df6, 16.0),
+      anim: makeHologramMaterial(0x161436, 0xffb84d, 16.0, DIORAMA_CLIP_PLANES),
       edgeStruct: new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.72 }),
       edgeLandmark: new THREE.LineBasicMaterial({ color: 0x9b8afb, transparent: true, opacity: 0.88 }),
+      edgeAnim: new THREE.LineBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.9, clippingPlanes: DIORAMA_CLIP_PLANES }),
       edgeTerrain: new THREE.LineBasicMaterial({ color: 0x2b6cb0, transparent: true, opacity: 0.45 }),
       edgePlinth: new THREE.LineBasicMaterial({ color: 0x284e78, transparent: true, opacity: 0.55 }),
     };
@@ -313,6 +336,7 @@ export default {
     const gtDepthOccluders = [];
     const gtVisuals = [];
     const sectorGroups = new Map();
+    const sectorMixers = new Map();
     const glbRotors = [];
     let glbGimbalYaw = null;
     let glbGimbalPitch = null;
@@ -623,6 +647,7 @@ export default {
       { prefix: 'Plinth_', mat: sectorMats.plinth, edgeMat: sectorMats.edgePlinth, angle: 22, occlude: false },
       { prefix: 'Terrain_', mat: sectorMats.terrain, edgeMat: sectorMats.edgeTerrain, angle: 12, occlude: true },
       { prefix: 'Water_', mat: sectorMats.water, edgeMat: sectorMats.edgeTerrain, angle: 22, occlude: true },
+      { prefix: 'Anim_', mat: sectorMats.anim, edgeMat: sectorMats.edgeAnim, angle: 22, occlude: true },
       { prefix: 'Landmark_', mat: sectorMats.landmark, edgeMat: sectorMats.edgeLandmark, angle: 22, occlude: true },
       { prefix: 'Util_', mat: sectorMats.landmark, edgeMat: sectorMats.edgeLandmark, angle: 22, occlude: true },
     ];
@@ -693,6 +718,11 @@ export default {
         (gltf) => {
           if (!alive) { disposeObject(gltf.scene); return; }
           applyHologramGroundTruth(gltf.scene);
+          if (gltf.animations?.length) {
+            const mixer = new THREE.AnimationMixer(gltf.scene);
+            for (const clip of gltf.animations) mixer.clipAction(clip).play();
+            sectorMixers.set(meta.id, mixer);
+          }
           sectorGroups.set(meta.id, gltf.scene);
           dioramaRoot.add(gltf.scene);
           syncSectorVisibility();
@@ -835,8 +865,11 @@ export default {
       sectorMats.struct.uniforms.uRim.value.setHex(dark ? 0x38d6ff : 0x475569);
       sectorMats.landmark.uniforms.uBase.value.setHex(dark ? 0x161436 : 0xe4e0f9);
       sectorMats.landmark.uniforms.uRim.value.setHex(dark ? 0x826df6 : 0x6346e8);
+      sectorMats.anim.uniforms.uBase.value.setHex(dark ? 0x161436 : 0xf6ebd6);
+      sectorMats.anim.uniforms.uRim.value.setHex(dark ? 0xffb84d : 0xd97706);
       sectorMats.edgeStruct.color.setHex(dark ? 0x38d6ff : 0x64748b);
       sectorMats.edgeLandmark.color.setHex(dark ? 0x9b8afb : 0x6346e8);
+      sectorMats.edgeAnim.color.setHex(dark ? 0xffb84d : 0xb45309);
       sectorMats.edgeTerrain.color.setHex(dark ? 0x2b6cb0 : 0x94a3b8);
       sectorMats.edgePlinth.color.setHex(dark ? 0x284e78 : 0x94a3b8);
       cloudMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
@@ -857,11 +890,12 @@ export default {
 
     ctx = {
       scene, controls, rt, dMat, discTex, onKey, offTheme, drone, camera, calPlane, state,
-      draco, disposeAlive: () => { alive = false; },
+      draco, sectorMixers, disposeAlive: () => { alive = false; },
     };
 
     const fwd = new THREE.Vector3();
     const right = new THREE.Vector3();
+    let animScanTimer = 0;
     sm.setView({
       scene,
       camera,
@@ -869,6 +903,11 @@ export default {
         controls.update();
         for (const r of glbRotors) r.rotation.y += dt * 22;
         if (state.mode !== 'scan') return;
+        const activeMixer = sectorMixers.get(state.sector);
+        if (activeMixer) {
+          activeMixer.update(dt);
+          animScanTimer += dt;
+        }
         const v = 9 * dt;
         const k = state.keys;
         let moved = false;
@@ -882,6 +921,10 @@ export default {
         if (k.has('KeyQ')) { drone.position.y = Math.max(1.5, drone.position.y - v); moved = true; }
         if (moved) {
           syncControlsUI();
+          animScanTimer = 0;
+          scan();
+        } else if (activeMixer && animScanTimer >= 0.08) {
+          animScanTimer = 0;
           scan();
         }
       },
@@ -890,6 +933,8 @@ export default {
   unmount() {
     if (!ctx) return;
     ctx.disposeAlive?.();
+    for (const m of ctx.sectorMixers?.values() || []) m.stopAllAction();
+    ctx.sectorMixers?.clear();
     ctx.draco?.dispose();
     ctx.offTheme?.();
     gsap.killTweensOf([ctx.drone.position, ctx.camera.position, ctx.controls.target, ctx.calPlane.rotation, ctx.state]);

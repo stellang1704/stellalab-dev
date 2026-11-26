@@ -103,6 +103,29 @@ def bm_to_object(name, bm, col, parent=None, material=None, location=(0.0, 0.0, 
     return obj
 
 
+def animate_linear_loop(obj, start_loc, end_loc, frame_start=1, frame_end=240):
+    """Animate object location linearly from start_loc to end_loc for seamless box-clipped looping."""
+    obj.location = start_loc
+    obj.keyframe_insert(data_path="location", frame=frame_start)
+    obj.location = end_loc
+    obj.keyframe_insert(data_path="location", frame=frame_end)
+    action = obj.animation_data.action if obj.animation_data else None
+    if not action:
+        return
+    fcurves = getattr(action, "fcurves", None)
+    if fcurves is None and hasattr(action, "layers"):
+        fcurves = [
+            fc
+            for layer in action.layers
+            for strip in layer.strips
+            for bag in strip.channelbags
+            for fc in bag.fcurves
+        ]
+    for fc in (fcurves or []):
+        for kp in fc.keyframe_points:
+            kp.interpolation = "LINEAR"
+
+
 def add_box(bm, center, size, rot_z=0.0, bevel=0.0):
     """Append an axis-aligned or Z-rotated box into bmesh."""
     sx, sy, sz = size
@@ -303,29 +326,46 @@ def build_sector_fr(mats):
     add_cone(bm_u, (tx, ty, 15.65), 0.16, 0.03, 1.4, segments=8)
     bm_to_object("Util_FR_Observatoire", bm_u, col, parent=root, material=mats["landmark"])
 
-    # Struct_FR_Blocks: perimeter courtyard blocks with setbacks & rooftop penthouses
+    # Struct_FR_Blocks: dense miniature courtyard & boulevard blocks (26+ buildings)
     bm_s = bmesh.new()
-    courtyard_specs = [
-        # (cx, cy, w, d, h, has_setback)
-        (-10.5, -7.8, 6.2, 11.5, 5.6, True),
-        (11.0, -7.8, 5.8, 11.5, 6.4, True),
-        (0.2, -13.4, 15.6, 4.4, 4.8, True),
-        (-11.2, 12.6, 7.6, 4.8, 5.2, False),
-        (2.0, 13.0, 12.0, 4.2, 4.4, True),
-        (12.2, 12.8, 5.6, 4.4, 6.8, True),
+    fr_blocks = [
+        # West & East courtyard rows (dense small footprints with alleys)
+        (-13.8, -13.5, 3.4, 3.6, 4.4, True), (-9.6, -13.5, 3.6, 3.4, 5.2, True),
+        (-5.2, -13.5, 3.8, 3.6, 4.8, False), (-0.8, -13.5, 3.4, 3.4, 3.9, True),
+        (3.6, -13.5, 3.8, 3.6, 5.0, True), (8.2, -13.5, 3.6, 3.4, 4.6, False),
+        (13.2, -13.5, 3.8, 3.8, 6.2, True),
+        (-13.8, -8.6, 3.6, 4.0, 5.6, True), (-9.4, -8.6, 3.2, 3.6, 4.2, False),
+        (9.6, -8.6, 3.4, 3.8, 5.8, True), (13.8, -8.6, 3.6, 4.2, 6.6, True),
+        (-13.8, -4.2, 3.4, 3.2, 4.6, False), (13.8, -4.2, 3.4, 3.4, 5.4, True),
+        # North avenue behind La Platine
+        (-14.2, 12.6, 3.2, 3.8, 4.8, True), (-10.2, 12.8, 3.4, 3.6, 5.6, True),
+        (-6.2, 12.6, 3.2, 3.4, 4.2, False), (-2.2, 12.8, 3.6, 3.6, 5.0, True),
+        (1.8, 12.6, 3.4, 3.8, 4.5, False), (5.8, 12.8, 3.6, 3.4, 5.4, True),
+        (9.8, 12.6, 3.2, 3.6, 6.2, True), (14.0, 12.6, 3.6, 3.8, 7.0, True),
+        # Interior courtyard pavilions & kiosks
+        (-3.0, -7.2, 3.2, 2.6, 2.4, False), (2.4, -7.2, 3.6, 2.8, 2.8, True),
+        (-14.2, 3.6, 3.0, 4.6, 4.2, True),
     ]
-    for cx, cy, w, d, h, setback in courtyard_specs:
-        add_box(bm_s, (cx, cy, h * 0.5 + 0.16), (w, d, h), bevel=0.06)
-        # Parapet rim
-        add_box(bm_s, (cx, cy, h + 0.32), (w + 0.18, d + 0.18, 0.32))
+    for cx, cy, w, d, h, setback in fr_blocks:
+        add_box(bm_s, (cx, cy, h * 0.5 + 0.16), (w, d, h), bevel=0.05)
+        add_box(bm_s, (cx, cy, h + 0.26), (w + 0.14, d + 0.14, 0.20))
         if setback:
-            add_box(bm_s, (cx, cy, h + 1.05), (w * 0.62, d * 0.58, 1.25))
-            # Rooftop skylight / HVAC box
-            add_box(bm_s, (cx + w * 0.12, cy, h + 1.85), (w * 0.24, d * 0.26, 0.45))
-    # Interior courtyard pavilion creating nested occlusion
-    add_box(bm_s, (0.8, -6.8, 1.45), (5.2, 3.8, 2.5))
-    add_box(bm_s, (0.8, -6.8, 2.85), (6.0, 4.6, 0.28))
+            add_box(bm_s, (cx, cy, h + 0.78), (w * 0.6, d * 0.56, 0.9))
+            add_box(bm_s, (cx + w * 0.1, cy, h + 1.35), (w * 0.22, d * 0.22, 0.32))
+    # Street avenue trees along boulevard (Y = -0.2 & Y = -3.4)
+    for tx_tree in (-13.0, -8.5, -4.0, 0.5, 5.0, 9.5, 14.0):
+        add_cylinder(bm_s, (tx_tree, -3.4, 0.7), 0.12, 1.1, segments=6)
+        add_cone(bm_s, (tx_tree, -3.4, 1.65), 0.75, 0.1, 1.4, segments=8)
     bm_to_object("Struct_FR_Blocks", bm_s, col, parent=root, material=mats["struct"])
+
+    # Anim_FR_Tram: articulated 2-car tramway gliding along Y = -1.6m
+    bm_tr = bmesh.new()
+    for ox in (-2.0, 2.0):
+        add_box(bm_tr, (ox, 0.0, 0.52), (3.4, 1.15, 0.92), bevel=0.12)
+        add_box(bm_tr, (ox, 0.0, 1.05), (2.4, 0.65, 0.18))
+    add_box(bm_tr, (0.0, 0.0, 0.48), (0.7, 0.85, 0.76))
+    tram = bm_to_object("Anim_FR_Tram", bm_tr, col, parent=root, material=mats["landmark"])
+    animate_linear_loop(tram, (-24.0, -1.6, 0.16), (24.0, -1.6, 0.16), 1, 240)
 
     add_callout_box("Callout_LA_PLATINE", col, root, (hall_cx, hall_cy, 3.2), (20.8, 7.8, 6.4), mats["callout"])
     return root
@@ -433,22 +473,42 @@ def build_sector_fi(mats):
         add_strut(bm_b, pL, pR, 0.14)
     bm_to_object("Util_FI_Bridge", bm_b, col, parent=root, material=mats["landmark"])
 
-    # Struct_FI_Campus: stepped Nordic photonics pavilions + skybridge
+    # Struct_FI_Campus: dense stepped Nordic campus pavilions, boathouses & pine groves
     bm_s = bmesh.new()
     pavilions = [
-        (-8.8, 7.2, 8.6, 5.2, 4.2, 0.15),
-        (-11.2, 1.2, 5.6, 4.4, 3.6, 0.15),
-        (8.6, -7.6, 9.2, 5.4, 4.6, -0.22),
-        (11.4, -1.8, 5.2, 4.6, 3.8, -0.22),
+        (-9.0, 8.6, 4.6, 3.2, 3.4, 0.15), (-4.0, 11.2, 3.8, 2.8, 3.0, 0.15),
+        (-12.6, 5.2, 3.6, 3.2, 3.2, 0.15), (-11.2, 1.0, 4.2, 3.0, 2.8, 0.15),
+        (-13.8, 10.6, 3.4, 3.4, 3.8, 0.15), (-6.2, 4.8, 3.2, 2.6, 2.4, 0.15),
+        (8.6, -7.8, 4.8, 3.4, 3.8, -0.22), (13.4, -5.6, 3.6, 3.0, 3.2, -0.22),
+        (11.4, -1.6, 3.8, 3.0, 3.0, -0.22), (6.2, -12.2, 4.0, 3.2, 3.4, -0.22),
+        (11.6, -11.8, 4.2, 3.4, 4.0, -0.22), (12.2, 10.6, 4.0, 3.2, 3.2, -0.1),
+        (7.6, 12.2, 3.4, 2.8, 2.6, -0.1), (-11.8, -12.6, 3.8, 3.0, 2.8, 0.2),
     ]
     for cx, cy, w, d, h, rz in pavilions:
-        z0 = max(0.3, fi_terrain_height(cx, cy) - 0.6)
-        add_box(bm_s, (cx, cy, z0 + h * 0.5), (w, d, h), rot_z=rz, bevel=0.06)
-        # Sloped Nordic monopitch roof cap
-        add_pitched_prism(bm_s, cx, cy, z0 + h, w + 0.5, d + 0.5, 1.35, rot_z=rz)
-    # Elevated glazed skybridge linking the two NW campus wings
-    add_box(bm_s, (-10.0, 4.2, 6.2), (2.2, 4.2, 1.6), rot_z=0.15)
+        z0 = max(0.2, fi_terrain_height(cx, cy) - 0.5)
+        add_box(bm_s, (cx, cy, z0 + h * 0.5), (w, d, h), rot_z=rz, bevel=0.05)
+        add_pitched_prism(bm_s, cx, cy, z0 + h, w + 0.35, d + 0.35, 1.05, rot_z=rz)
+    add_box(bm_s, (-10.2, 4.8, 5.2), (1.8, 3.6, 1.2), rot_z=0.15)
+    # Nordic pine clusters across hills
+    pine_coords = [
+        (-15, 14), (-11, 14.5), (-7, 14), (-15, -2), (-14, -6), (-9, -14),
+        (3, 14.5), (9, 7), (14.5, 6), (4, -14.5), (15, -13), (15, 13.5),
+    ]
+    for px, py in pine_coords:
+        pz = max(0.2, fi_terrain_height(px, py))
+        add_cone(bm_s, (px, py, pz + 0.9), 0.75, 0.08, 1.9, segments=7)
+        add_cone(bm_s, (px, py, pz + 1.8), 0.55, 0.05, 1.5, segments=7)
     bm_to_object("Struct_FI_Campus", bm_s, col, parent=root, material=mats["struct"])
+
+    # Anim_FI_Boat: survey boat cruising diagonally along Water_FI_Channel under the arch bridge
+    bm_bt = bmesh.new()
+    ch_ang = math.atan(0.55)
+    add_box(bm_bt, (0.0, 0.0, 0.24), (3.2, 1.05, 0.42), rot_z=ch_ang, bevel=0.14)
+    add_box(bm_bt, (-0.35 * math.cos(ch_ang), -0.35 * math.sin(ch_ang), 0.62), (1.2, 0.72, 0.45), rot_z=ch_ang, bevel=0.06)
+    boat = bm_to_object("Anim_FI_Boat", bm_bt, col, parent=root, material=mats["landmark"])
+    ch_dir = Vector((math.cos(ch_ang), math.sin(ch_ang), 0.0))
+    ch_mid = Vector((0.0, -1.5, 0.02))
+    animate_linear_loop(boat, ch_mid - ch_dir * 24.0, ch_mid + ch_dir * 24.0, 1, 240)
 
     add_callout_box("Callout_ARCH_BRIDGE", col, root, (bx, by, 3.6), (8.0, 14.0, 6.5), mats["callout"])
     return root
@@ -471,59 +531,70 @@ def build_sector_jp(mats):
         add_box(bm_t, (cx, cy, 0.22), (w, d, 0.14))
     bm_to_object("Terrain_JP", bm_t, col, parent=root, material=mats["terrain"])
 
-    # Struct_JP_Towers: high-density stepped towers with podiums & rooftop equipment
+    # Struct_JP_Towers: dense miniature Tokyo/Toyohashi urban blocks (26+ stepped towers)
     bm_s = bmesh.new()
     towers = [
-        (-10.5, 10.2, 6.2, 6.2, 15.2, True),
-        (-4.5, 11.4, 4.8, 5.2, 11.4, False),
-        (-11.4, -9.8, 6.4, 5.8, 13.8, True),
-        (-4.2, -10.8, 5.0, 4.6, 9.6, False),
-        (9.8, 10.8, 6.6, 5.6, 14.6, True),
-        (11.6, 4.2, 4.6, 4.4, 10.2, False),
+        # NW district
+        (-13.8, 13.8, 3.4, 3.4, 14.6, True), (-9.2, 14.0, 3.2, 3.0, 10.8, False),
+        (-4.6, 13.6, 3.4, 3.4, 12.4, True), (-14.0, 9.2, 3.2, 3.4, 9.6, False),
+        (-9.4, 9.2, 3.8, 3.6, 15.4, True), (-4.6, 9.0, 3.0, 3.2, 8.4, False),
+        (-13.8, 4.8, 3.2, 3.0, 7.2, False), (-9.2, 4.8, 3.4, 3.2, 11.2, False),
+        (-4.4, 4.8, 3.2, 3.0, 6.8, False),
+        # NE district
+        (4.6, 13.8, 3.4, 3.4, 11.6, False), (9.4, 13.8, 3.8, 3.6, 14.8, True),
+        (14.0, 13.6, 3.2, 3.4, 9.8, False), (4.6, 9.2, 3.2, 3.2, 8.6, False),
+        (9.4, 9.2, 3.6, 3.4, 13.2, True), (14.0, 9.2, 3.4, 3.4, 11.0, False),
+        (4.8, 4.6, 3.0, 3.0, 6.4, False), (9.6, 4.6, 3.4, 3.2, 9.8, False),
+        (14.0, 4.6, 3.2, 3.0, 7.8, False),
+        # SW district
+        (-13.8, -5.8, 3.4, 3.2, 9.2, False), (-9.2, -5.8, 3.6, 3.4, 12.6, True),
+        (-4.6, -5.8, 3.0, 3.0, 7.4, False), (-13.8, -10.4, 3.6, 3.4, 13.8, True),
+        (-9.2, -10.4, 3.2, 3.2, 8.8, False), (-4.6, -10.4, 3.4, 3.2, 10.6, False),
+        (-13.8, -14.6, 3.2, 2.8, 6.6, False), (-9.2, -14.6, 3.4, 2.8, 8.2, False),
+        (-4.6, -14.6, 3.2, 2.8, 5.8, False),
     ]
     for cx, cy, w, d, h, hero in towers:
-        # Commercial podium (first 3.2m)
-        add_box(bm_s, (cx, cy, 1.8), (w + 1.0, d + 1.0, 3.2), bevel=0.06)
-        # Main tower shaft
-        add_box(bm_s, (cx, cy, h * 0.5 + 0.2), (w, d, h), bevel=0.08)
-        # Upper stepped setback tier
-        setback_h = 2.4 if hero else 1.5
-        add_box(bm_s, (cx, cy, h + setback_h * 0.5 + 0.2), (w * 0.72, d * 0.72, setback_h), bevel=0.06)
-        # Rooftop parapet + HVAC + antenna mast
+        add_box(bm_s, (cx, cy, 1.3), (w + 0.5, d + 0.5, 2.2), bevel=0.04)
+        add_box(bm_s, (cx, cy, h * 0.5 + 0.2), (w, d, h), bevel=0.06)
+        setback_h = 2.0 if hero else 1.2
+        add_box(bm_s, (cx, cy, h + setback_h * 0.5 + 0.2), (w * 0.7, d * 0.7, setback_h), bevel=0.05)
         top_z = h + setback_h + 0.2
-        add_box(bm_s, (cx - w * 0.14, cy + d * 0.12, top_z + 0.45), (1.3, 1.1, 0.9))
+        add_box(bm_s, (cx - w * 0.12, cy + d * 0.1, top_z + 0.35), (0.9, 0.8, 0.7))
         if hero:
-            # Helipad disk + lightning mast
-            add_cylinder(bm_s, (cx + w * 0.1, cy - d * 0.1, top_z + 0.12), 1.35, 0.24, segments=16)
-            add_cone(bm_s, (cx - w * 0.2, cy - d * 0.2, top_z + 1.3), 0.12, 0.03, 2.6, segments=8)
+            add_cylinder(bm_s, (cx + w * 0.1, cy - d * 0.1, top_z + 0.1), 0.95, 0.18, segments=14)
+            add_cone(bm_s, (cx - w * 0.18, cy - d * 0.18, top_z + 1.0), 0.08, 0.02, 2.0, segments=8)
+    # Shipping container stacks near SE silo terminal
+    for ox, oy, oz in ((3.6, -6.2, 0.65), (3.6, -8.2, 0.65), (3.6, -6.2, 1.65), (14.8, -5.8, 0.65)):
+        add_box(bm_s, (ox, oy, oz), (2.4, 1.1, 0.95))
     bm_to_object("Struct_JP_Towers", bm_s, col, parent=root, material=mats["struct"])
 
-    # Util_JP_Viaduct: elevated Shinkansen viaduct at Z = 6.0m + aerodynamic bullet train
+    # Util_JP_Viaduct: elevated Shinkansen viaduct at Z = 6.0m (train separated into Anim_JP_Train)
     bm_v = bmesh.new()
-    v_ang = -0.24  # gentle diagonal sweep across central corridor
+    v_ang = -0.24
     v_dir = Vector((math.cos(v_ang), math.sin(v_ang), 0.0))
     v_perp = Vector((-math.sin(v_ang), math.cos(v_ang), 0.0))
     vc = Vector((0.0, -0.4, 6.0))
     v_len = 35.6
-    # Dual-track box girder deck
     add_box(bm_v, vc, (v_len, 4.4, 0.95), rot_z=v_ang, bevel=0.05)
-    # Left & right acoustic barrier walls
     for s in (-1.0, 1.0):
         add_box(bm_v, vc + v_perp * (s * 2.05) + Vector((0, 0, 0.85)), (v_len, 0.26, 0.95), rot_z=v_ang)
-    # 5 T-shaped concrete viaduct piers down to Z = 0
     for t in (-13.0, -6.5, 0.0, 6.5, 13.0):
         p = vc + v_dir * t
         add_box(bm_v, (p.x, p.y, 2.75), (1.1, 1.5, 5.5), rot_z=v_ang, bevel=0.05)
         add_box(bm_v, (p.x, p.y, 5.25), (1.2, 3.8, 0.75), rot_z=v_ang)
-    # 3-car aerodynamic Shinkansen train on track
-    for car_idx, offset in enumerate((-6.2, 0.0, 6.2)):
-        cp = vc + v_dir * offset + v_perp * 0.85 + Vector((0, 0, 1.25))
-        add_box(bm_v, cp, (5.6, 1.45, 1.55), rot_z=v_ang, bevel=0.18)
-        if car_idx == 2:
-            # Tapered bullet nose cone
-            nose = cp + v_dir * 3.45 + Vector((0, 0, -0.18))
-            add_cone(bm_v, nose, 0.72, 0.14, 1.6, segments=12, rot=(0.0, math.pi * 0.5, v_ang))
     bm_to_object("Util_JP_Viaduct", bm_v, col, parent=root, material=mats["landmark"])
+
+    # Anim_JP_Train: 3-car aerodynamic Shinkansen gliding across viaduct & clipping cleanly at plinth edges
+    bm_tr = bmesh.new()
+    for car_idx, offset in enumerate((-6.0, 0.0, 6.0)):
+        cp = v_dir * offset
+        add_box(bm_tr, cp, (5.4, 1.35, 1.45), rot_z=v_ang, bevel=0.16)
+        if car_idx == 2:
+            nose = cp + v_dir * 3.3 + Vector((0, 0, -0.16))
+            add_cone(bm_tr, nose, 0.68, 0.12, 1.5, segments=12, rot=(0.0, math.pi * 0.5, v_ang))
+    train = bm_to_object("Anim_JP_Train", bm_tr, col, parent=root, material=mats["landmark"])
+    track_base = vc + v_perp * 0.85 + Vector((0.0, 0.0, 1.22))
+    animate_linear_loop(train, track_base - v_dir * 27.0, track_base + v_dir * 27.0, 1, 240)
 
     # Util_JP_Silos: 4 cylindrical industrial silos + dome caps + overhead pipe bridge
     bm_si = bmesh.new()
@@ -613,22 +684,28 @@ def build_sector_be(mats):
     add_cone(bm_l, (bx, by, 15.45), 1.55, 0.06, 2.5, segments=8)
     bm_to_object("Landmark_BE_Belfry", bm_l, col, parent=root, material=mats["landmark"])
 
-    # Struct_BE_Gables: perimeter Flemish stepped-gable houses framing the square
+    # Struct_BE_Gables: dense medieval stepped-gable townhouses around plaza & alleys (24+ houses)
     bm_s = bmesh.new()
-    # West row (facing east into plaza)
-    for idx, y in enumerate((-11.0, -5.2, 0.6, 6.4, 11.8)):
-        h = 4.6 + (idx % 3) * 0.85
-        rh = 2.6 + (idx % 2) * 0.65
-        add_flemish_gable_house(bm_s, -12.6, y, 4.8, 5.6, h, rh, rot_z=math.pi * 0.5)
-    # North row (facing south into plaza)
-    for idx, x in enumerate((-6.8, -1.6, 3.6)):
-        h = 5.0 + (idx % 2) * 0.9
-        add_flemish_gable_house(bm_s, x, 13.0, 4.6, 5.4, h, 2.9, rot_z=0.0)
-    # South row (facing north into plaza)
-    for idx, x in enumerate((-6.4, -1.0, 4.4, 9.8)):
-        h = 4.4 + ((idx + 1) % 3) * 0.75
-        add_flemish_gable_house(bm_s, x, -13.0, 4.7, 5.4, h, 2.8, rot_z=math.pi)
+    for idx, y in enumerate((-13.2, -9.2, -5.2, -1.2, 2.8, 6.8, 10.8, 14.4)):
+        h = 3.8 + (idx % 3) * 0.75
+        rh = 2.1 + (idx % 2) * 0.55
+        add_flemish_gable_house(bm_s, -13.6, y, 3.2, 3.6, h, rh, rot_z=math.pi * 0.5)
+        if idx in (1, 2, 4, 6):
+            add_flemish_gable_house(bm_s, -8.8, y, 2.8, 3.2, h * 0.85, 1.9, rot_z=math.pi * 0.5)
+    for idx, x in enumerate((-9.2, -5.2, -1.2, 2.8, 6.8)):
+        h = 4.2 + (idx % 2) * 0.85
+        add_flemish_gable_house(bm_s, x, 13.8, 3.2, 3.8, h, 2.3, rot_z=0.0)
+    for idx, x in enumerate((-9.2, -5.2, -1.2, 2.8, 6.8, 10.8, 14.4)):
+        h = 3.8 + ((idx + 1) % 3) * 0.7
+        add_flemish_gable_house(bm_s, x, -13.8, 3.2, 3.8, h, 2.2, rot_z=math.pi)
     bm_to_object("Struct_BE_Gables", bm_s, col, parent=root, material=mats["struct"])
+
+    # Anim_BE_Traffic: electric plaza shuttle gliding along Y = -7.6m
+    bm_bt = bmesh.new()
+    add_box(bm_bt, (-1.1, 0.0, 0.45), (1.8, 1.05, 0.82), bevel=0.12)
+    add_box(bm_bt, (1.1, 0.0, 0.45), (1.8, 1.05, 0.82), bevel=0.12)
+    shuttle = bm_to_object("Anim_BE_Traffic", bm_bt, col, parent=root, material=mats["landmark"])
+    animate_linear_loop(shuttle, (-24.0, -7.6, 0.16), (24.0, -7.6, 0.16), 1, 240)
 
     add_callout_box("Callout_BELFRY_SPIRE", col, root, (bx, by, 8.4), (5.6, 5.6, 16.8), mats["callout"])
     return root
@@ -733,9 +810,11 @@ def build_drone_scene():
 
 def build_dioramas_scene():
     reset_scene()
+    bpy.context.scene.frame_start = 1
+    bpy.context.scene.frame_end = 240
     add_outliner_notes([
-        "NOTE_01 // Poly Budget: 5k-20k tris per sector (max 35k) | No UV/Textures needed",
-        "NOTE_02 // Prefixes: Plinth_ Terrain_ Water_ Struct_ Landmark_ Util_ Callout_",
+        "NOTE_01 // Poly Budget: 5k-25k tris per sector (max 35k) | No UV/Textures needed",
+        "NOTE_02 // Prefixes: Plinth_ Terrain_ Water_ Struct_ Landmark_ Util_ Anim_ Callout_",
         "NOTE_03 // Footprint: 36x36m | Datum Z=0 | Apply Scale (1,1,1) | npm run export:spatial",
     ])
     mats = {

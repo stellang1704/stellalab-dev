@@ -18,7 +18,7 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC_DIR = os.path.join(REPO_ROOT, "assets_src", "spatial")
 PUB_DIR = os.path.join(REPO_ROOT, "public", "models", "spatial")
 
-VALID_LAYER_PREFIXES = ("Plinth_", "Terrain_", "Water_", "Struct_", "Landmark_", "Util_", "Callout_")
+VALID_LAYER_PREFIXES = ("Plinth_", "Terrain_", "Water_", "Struct_", "Landmark_", "Util_", "Callout_", "Anim_")
 SECTORS = [
     ("Sector_FR", "sector_fr.glb"),
     ("Sector_FI", "sector_fi.glb"),
@@ -76,7 +76,7 @@ def count_hierarchy_tris(root_obj):
     return total
 
 
-def export_selected_glb(out_path, tris=0, max_tris=None):
+def export_selected_glb(out_path, tris=0, max_tris=None, animations=False):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=out_path,
@@ -86,6 +86,7 @@ def export_selected_glb(out_path, tris=0, max_tris=None):
         export_apply=True,
         export_normals=True,
         export_materials="NONE",
+        export_animations=animations,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
     )
@@ -114,7 +115,7 @@ def export_dioramas():
             if not child.name.startswith(VALID_LAYER_PREFIXES):
                 print(f"  [WARN] '{child.name}' under '{root_name}' does not match standard prefix {VALID_LAYER_PREFIXES}")
         select_hierarchy(root)
-        export_selected_glb(os.path.join(PUB_DIR, glb_name), tris=count_hierarchy_tris(root), max_tris=35000)
+        export_selected_glb(os.path.join(PUB_DIR, glb_name), tris=count_hierarchy_tris(root), max_tris=35000, animations=True)
 
 
 def export_drone():
