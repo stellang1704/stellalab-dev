@@ -17,6 +17,49 @@ import { transformPoint } from './mat4.js';
 
 export const DEG2RAD = Math.PI / 180;
 
+export const SCAN_SECTORS = Object.freeze({
+  fr: Object.freeze({
+    id: 'fr',
+    code: 'FR // ST-ÉTIENNE',
+    shortLabel: 'FR · St-Étienne',
+    gps: '45°26\'N 04°23\'E',
+    regime: 'Truss Canopy & Courtyard Occlusion',
+    url: '/models/spatial/sector_fr.glb',
+    defaultDronePose: Object.freeze({ x: 0, y: 14, z: 16, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-22, 22, 26], target: [0, 3, 0] }),
+  }),
+  fi: Object.freeze({
+    id: 'fi',
+    code: 'FI // JOENSUU',
+    shortLabel: 'FI · Joensuu',
+    gps: '62°36\'N 29°45\'E',
+    regime: 'Continuous Lakeland Terrain Relief',
+    url: '/models/spatial/sector_fi.glb',
+    defaultDronePose: Object.freeze({ x: 2, y: 14, z: 16, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-23, 21, 25], target: [0, 2.5, 0] }),
+  }),
+  jp: Object.freeze({
+    id: 'jp',
+    code: 'JP // TOYOHASHI',
+    shortLabel: 'JP · Toyohashi',
+    gps: '34°46\'N 137°23\'E',
+    regime: 'High-Density Towers & Viaduct Discontinuity',
+    url: '/models/spatial/sector_jp.glb',
+    defaultDronePose: Object.freeze({ x: 0, y: 16, z: 17, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-24, 24, 26], target: [0, 4, 0] }),
+  }),
+  be: Object.freeze({
+    id: 'be',
+    code: 'BE // LEUVEN',
+    shortLabel: 'BE · Leuven',
+    gps: '50°52\'N 04°42\'E',
+    regime: 'Oblique Stepped Gables & Belfry Spire',
+    url: '/models/spatial/sector_be.glb',
+    defaultDronePose: Object.freeze({ x: -2, y: 15, z: 16, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-23, 22, 25], target: [0, 3.5, 0] }),
+  }),
+});
+
 /** fx = fy = (H/2) / tan(FOV_v/2); principal point at image centre. */
 export function intrinsicsFromFov(fovDeg, width, height) {
   const fy = height / 2 / Math.tan((fovDeg * DEG2RAD) / 2);
@@ -59,8 +102,8 @@ export function backProjectDepthBuffer(depth, K, cameraMatrixWorld, { stride = 1
 }
 
 /** Flip a WebGL readback (row 0 = bottom) into image convention (row 0 = top), single channel from RGBA. */
-export function rgbaReadbackToDepth(rgba, width, height, channel = 0) {
-  const out = new Float32Array(width * height);
+export function rgbaReadbackToDepth(rgba, width, height, channel = 0, outDepth = null) {
+  const out = outDepth ?? new Float32Array(width * height);
   for (let y = 0; y < height; y++) {
     const src = (height - 1 - y) * width;
     for (let x = 0; x < width; x++) out[y * width + x] = rgba[(src + x) * 4 + channel];
@@ -144,15 +187,15 @@ export function synthesizePlaneDepth(K, cameraMatrixWorld, plane) {
 }
 
 /** Approximate pixel footprint (m) on a surface at optical depth D — the sampling limit for span accuracy. */
-export function pixelFootprint(D, K, tiltDeg = 0) {
-  return D / K.fx / Math.max(Math.cos(tiltDeg * DEG2RAD), 1e-6);
+export function pixelFootprint(D, K, tiltDeg = 0, stride = 1) {
+  return (D * stride) / K.fx / Math.max(Math.cos(tiltDeg * DEG2RAD), 1e-6);
 }
 
 /** Full evaluation: RMSE + spans vs. ground truth. */
-export function evaluateCalibration(points, count, plane, K, cameraDistance) {
+export function evaluateCalibration(points, count, plane, K, cameraDistance, stride = 1) {
   const rmse = pointToPlaneRMSE(points, count, plane);
   const { dX, dY } = planeSpans(points, count, plane);
-  const footprint = pixelFootprint(cameraDistance, K, plane.tiltDeg);
+  const footprint = pixelFootprint(cameraDistance, K, plane.tiltDeg, stride);
   return {
     count,
     rmse,
@@ -161,5 +204,42 @@ export function evaluateCalibration(points, count, plane, K, cameraDistance) {
     errX: Math.abs(dX - plane.width),
     errY: Math.abs(dY - plane.height),
     footprint,
+    stride,
   };
+}
+
+/** Compute live valid depth range and ray count from a depth buffer. */
+export function computeDepthStats(depth, maxDepth = Infinity) {
+  let minDepth = Infinity;
+  let maxOut = -Infinity;
+  let validCount = 0;
+  for (let i = 0; i < depth.length; i++) {
+    const d = depth[i];
+    if (!(d > 0) || d > maxDepth) continue;
+    if (d < minDepth) minDepth = d;
+    if (d > maxOut) maxOut = d;
+    validCount++;
+  }
+  return validCount > 0 ? { minDepth, maxDepth: maxOut, validCount } : { minDepth: 0, maxDepth: 0, validCount: 0 };
+}
+
+const SPECTRAL_STOPS = [
+  [0.106, 0.843, 1.000], // #1bd7ff Deep Cyan
+  [0.302, 0.553, 1.000], // #4d8dff Electric Blue
+  [0.510, 0.427, 0.965], // #826df6 Stella Indigo
+  [0.831, 0.357, 1.000], // #d45bff Magenta
+  [1.000, 0.722, 0.302], // #ffb84d Amber Gold
+];
+
+/** Zero-allocation spectral colormap lookup writing normalized RGB floats into outArray[offset..offset+2]. */
+export function sampleSpectralColormap(t, outArray, offset = 0) {
+  const clamped = t < 0 ? 0 : t > 1 ? 1 : t;
+  const scaled = clamped * (SPECTRAL_STOPS.length - 1);
+  const idx = Math.min(SPECTRAL_STOPS.length - 2, Math.floor(scaled));
+  const f = scaled - idx;
+  const a = SPECTRAL_STOPS[idx];
+  const b = SPECTRAL_STOPS[idx + 1];
+  outArray[offset] = a[0] + (b[0] - a[0]) * f;
+  outArray[offset + 1] = a[1] + (b[1] - a[1]) * f;
+  outArray[offset + 2] = a[2] + (b[2] - a[2]) * f;
 }

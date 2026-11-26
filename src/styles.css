@@ -862,6 +862,19 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   text-align: right;
 }
 
+.control-row {
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  align-items: center;
+  gap: 10px;
+}
+
+.control-row-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -2420,6 +2433,11 @@ body[data-route="robotic-arm"] .site-footer {
     grid-template-columns: 100px 1fr 48px;
   }
 
+  .control-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
   .controls input[type="range"] {
     width: 100%;
     min-width: 0;
@@ -3034,6 +3052,96 @@ html.is-theme-switching *::after {
   background: rgba(255, 255, 255, 0.92);
   border-color: rgba(17, 17, 17, 0.14);
   color: var(--text-primary);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+.si-depth-pip {
+  position: fixed;
+  bottom: 58px;
+  left: 28px;
+  z-index: 25;
+  width: 248px;
+  padding: 10px 12px;
+  border-radius: var(--radius-md);
+  border: var(--border-hairline);
+  background: var(--bg-glass-strong);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  pointer-events: auto;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+
+.si-depth-pip.is-hidden {
+  display: none;
+}
+
+.si-pip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.si-pip-title {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent-secondary);
+}
+
+.si-pip-close {
+  background: transparent;
+  border: 0;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+  padding: 2px 5px;
+}
+
+.si-pip-close:hover {
+  color: var(--text-primary);
+}
+
+.si-pip-canvas-wrap {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(130, 109, 246, 0.28);
+  background: #070a10;
+}
+
+.si-pip-canvas-wrap canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.si-pip-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--text-muted);
+}
+
+.si-pip-bar {
+  height: 5px;
+  border-radius: 999px;
+  margin-top: 6px;
+  background: linear-gradient(90deg, #1bd7ff, #4d8dff, #826df6, #d45bff, #ffb84d);
+}
+
+@media (max-width: 768px) {
+  .si-depth-pip {
+    left: 14px;
+    bottom: 14px;
+    width: 192px;
+    padding: 8px 10px;
+  }
 }
 
 :root:not([data-theme="dark"]) ::-webkit-scrollbar-thumb {
