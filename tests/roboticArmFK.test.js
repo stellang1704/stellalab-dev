@@ -7,6 +7,10 @@ import {
   fkError,
   computeJointTelemetry,
   samplePoseTrajectory,
+  STATION_CONSTRAINTS,
+  solveArmIK,
+  snapToBreadboardGrid,
+  validateStationPlacement,
 } from '../src/math/roboticArmFK.js';
 
 const D2R = Math.PI / 180;
@@ -55,4 +59,28 @@ test('samplePoseTrajectory returns finite coordinates matching endpoints', () =>
   const pEnd = endEffectorPosition(to.map((d) => d * D2R));
   assert.ok(fkError([pts[0], pts[1], pts[2]], pStart) <= 1e-6);
   assert.ok(fkError([pts[steps * 3], pts[steps * 3 + 1], pts[steps * 3 + 2]], pEnd) <= 1e-6);
+});
+
+test('solveArmIK round-trips canonical poses and reachable breadboard targets within 1e-6 m', () => {
+  for (const key of ['Reach', 'Pick', 'Inspect']) {
+    const target = endEffectorPosition(ARM_POSES_DEG[key].map((d) => d * D2R));
+    const res = solveArmIK(target, { referenceDeg: ARM_POSES_DEG[key] });
+    assert.equal(res.reachable, true);
+    assert.ok(res.positionError <= 1e-6);
+    assert.ok(fkError(endEffectorPosition(res.anglesDeg.map((d) => d * D2R)), target) <= 1e-6);
+  }
+  const [sx, sz] = snapToBreadboardGrid(1.12, -0.78);
+  assert.ok(Math.abs(sx - 1.05) <= 1e-9 && Math.abs(sz - -0.75) <= 1e-9);
+  const custom = solveArmIK([sx, 0.85, sz]);
+  assert.equal(custom.reachable, true);
+  assert.ok(custom.positionError <= 1e-6);
+});
+
+test('validateStationPlacement rejects too_close, out_of_reach corners, and station overlap', () => {
+  const others = { Pick: [-0.75, 0.16, -1.2] };
+  assert.equal(validateStationPlacement('Reach', [0.3, 0.8, 0.2], others).reason, 'too_close');
+  assert.equal(validateStationPlacement('Reach', [1.65, 0.8, 1.45], others).reason, 'out_of_reach');
+  assert.equal(validateStationPlacement('Reach', [-0.75, 0.8, -1.2], others).reason, 'overlap');
+  assert.equal(validateStationPlacement('Reach', [1.05, 0.8, 0.75], others).valid, true);
+  assert.equal(STATION_CONSTRAINTS.gridPitch, 0.15);
 });

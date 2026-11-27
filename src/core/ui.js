@@ -55,3 +55,45 @@ export function applyHudViewOffset(camera, root, w, h) {
   const hudW = !isCompactOrPortrait(w, h) && !hudCollapsed ? (root.querySelector('.panel.case')?.getBoundingClientRect().width || 480) : 0;
   camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
 }
+
+// Global fixed-position tooltip so HUD overflow/scrollbars never clip [data-tip]
+if (typeof document !== 'undefined') {
+  let tipEl = null;
+  let activeBtn = null;
+  const ensureTip = () => {
+    if (!tipEl) {
+      tipEl = document.createElement('div');
+      tipEl.className = 'hud-tooltip';
+      tipEl.setAttribute('role', 'tooltip');
+      document.body.appendChild(tipEl);
+    }
+    return tipEl;
+  };
+  const showTip = (e) => {
+    const btn = e.target?.closest?.('button[data-tip]');
+    if (!btn || !btn.dataset.tip) return;
+    if (e.type === 'pointerover' && window.matchMedia?.('(hover: none)').matches) return;
+    activeBtn = btn;
+    const el = ensureTip();
+    el.textContent = btn.dataset.tip;
+    el.classList.add('is-visible');
+    const r = btn.getBoundingClientRect();
+    const tw = el.offsetWidth;
+    const th = el.offsetHeight;
+    const left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width * 0.5 - tw * 0.5));
+    const top = r.top - th - 8 >= 8 ? r.top - th - 8 : r.bottom + 8;
+    el.style.left = `${Math.round(left)}px`;
+    el.style.top = `${Math.round(top)}px`;
+  };
+  const hideTip = (e) => {
+    if (!tipEl || !activeBtn) return;
+    if (e?.type === 'pointerout' && e.relatedTarget && activeBtn.contains(e.relatedTarget)) return;
+    activeBtn = null;
+    tipEl.classList.remove('is-visible');
+  };
+  document.addEventListener('pointerover', showTip, true);
+  document.addEventListener('pointerout', hideTip, true);
+  document.addEventListener('focusin', showTip, true);
+  document.addEventListener('focusout', hideTip, true);
+  document.addEventListener('scroll', hideTip, true);
+}

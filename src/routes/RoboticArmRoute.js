@@ -21,6 +21,10 @@ import {
   computeJointTelemetry,
   samplePoseTrajectory,
   VALIDATION_CONFIGS_DEG,
+  STATION_CONSTRAINTS,
+  solveArmIK,
+  snapToBreadboardGrid,
+  validateStationPlacement,
 } from '../math/roboticArmFK.js';
 
 /**
@@ -30,35 +34,122 @@ import {
  * real lever-arm telemetry.
  */
 const D2R = Math.PI / 180;
-const CLIP_OFF = 0.8;
+const CLIP_OFF = 2.4;
 const TRAJ_MAX_PTS = 64;
+const POSE_LABELS = { Home: 'Home', Reach: 'Optics', Pick: 'Gauge', Inspect: 'Sensor' };
+const POSE_TIPS = {
+  Home: 'Animate to Home pose',
+  Reach: 'Move to Optics lens mount station',
+  Pick: 'Move to Gauge calibration block station',
+  Inspect: 'Move to Sensor metrology probe station',
+};
 
 let ctx = null;
 
-function createMicroGrainTexture(size = 128) {
-  const data = new Uint8Array(size * size * 4);
+const GLB_GEAR_DRIVES = {
+  Gear_J0_Drive: { axis: 'y', ratio: -2.0 },
+  Gear_J0_Pinion: { axis: 'x', ratio: 3.33 },
+  Gear_J1_Harmonic: { axis: 'z', ratio: 2.0 },
+  Gear_J1_Idler: { axis: 'z', ratio: -2.91 },
+  Gear_J2_Harmonic: { axis: 'z', ratio: 2.0 },
+  Gear_J2_WristDrive: { axis: 'y', ratio: -2.55 },
+  Gear_J3_WristGear: { axis: 'z', ratio: 2.0 },
+};
+
+function createBrushedMetalMaps(size = 256) {
+  const height = new Float32Array(size * size);
+  const roughData = new Uint8Array(size * size * 4);
+  const normData = new Uint8Array(size * size * 4);
   let seed = 1337;
-  for (let i = 0; i < size * size; i++) {
+  const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
-    const v = 185 + ((seed >>> 24) % 70);
-    const o = i * 4;
-    data[o] = v;
-    data[o + 1] = v;
-    data[o + 2] = v;
-    data[o + 3] = 255;
+    return seed / 4294967296;
+  };
+  const addTileableNoise = (gridSize, amp) => {
+    const g = new Float32Array(gridSize * gridSize);
+    for (let i = 0; i < g.length; i++) g[i] = rand() * 2 - 1;
+    const step = size / gridSize;
+    for (let y = 0; y < size; y++) {
+      const gy = y / step;
+      const y0 = Math.floor(gy) % gridSize;
+      const y1 = (y0 + 1) % gridSize;
+      const ty = gy - Math.floor(gy);
+      const sy = ty * ty * (3 - 2 * ty);
+      for (let x = 0; x < size; x++) {
+        const gx = x / step;
+        const x0 = Math.floor(gx) % gridSize;
+        const x1 = (x0 + 1) % gridSize;
+        const tx = gx - Math.floor(gx);
+        const sx = tx * tx * (3 - 2 * tx);
+        const v0 = g[y0 * gridSize + x0] * (1 - sx) + g[y0 * gridSize + x1] * sx;
+        const v1 = g[y1 * gridSize + x0] * (1 - sx) + g[y1 * gridSize + x1] * sx;
+        height[y * size + x] += (v0 * (1 - sy) + v1 * sy) * amp;
+      }
+    }
+  };
+  // Soft multi-scale bead-blast noise + fine grain
+  addTileableNoise(32, 0.22);
+  addTileableNoise(64, 0.16);
+  for (let i = 0; i < height.length; i++) height[i] += (rand() - 0.5) * 0.14;
+
+  // Light randomized micro-scratches (no uniform rings)
+  for (let s = 0; s < 220; s++) {
+    let x = rand() * size;
+    let y = rand() * size;
+    const ang = rand() * Math.PI * 2;
+    const len = 10 + rand() * 26;
+    const depth = (rand() > 0.5 ? 1 : -1) * (0.04 + rand() * 0.08);
+    const dx = Math.cos(ang);
+    const dy = Math.sin(ang);
+    for (let t = 0; t < len; t++) {
+      const px = ((Math.round(x + dx * t) % size) + size) % size;
+      const py = ((Math.round(y + dy * t) % size) + size) % size;
+      height[py * size + px] += depth * Math.sin((t / len) * Math.PI);
+    }
   }
-  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(6, 6);
-  tex.needsUpdate = true;
-  return tex;
+
+  for (let i = 0; i < height.length; i++) {
+    const rv = Math.max(198, Math.min(248, Math.round(224 + height[i] * 32)));
+    const o = i * 4;
+    roughData[o] = rv;
+    roughData[o + 1] = rv;
+    roughData[o + 2] = rv;
+    roughData[o + 3] = 255;
+  }
+
+  const strength = 0.65;
+  for (let y = 0; y < size; y++) {
+    const ym = (y - 1 + size) % size;
+    const yp = (y + 1) % size;
+    for (let x = 0; x < size; x++) {
+      const xm = (x - 1 + size) % size;
+      const xp = (x + 1) % size;
+      const dx = (height[y * size + xp] - height[y * size + xm]) * strength;
+      const dy = (height[yp * size + x] - height[ym * size + x]) * strength;
+      const len = Math.hypot(-dx, -dy, 1);
+      const o = (y * size + x) * 4;
+      normData[o] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+      normData[o + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+      normData[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+      normData[o + 3] = 255;
+    }
+  }
+  const makeTex = (data) => {
+    const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.repeat.set(6, 6);
+    tex.needsUpdate = true;
+    return tex;
+  };
+  return { normalMap: makeTex(normData), roughnessMap: makeTex(roughData) };
 }
 
 function createStudioEnvScene() {
   const env = new THREE.Scene();
-  // Mid-slate ambient studio room prevents metallic surfaces from reflecting pitch black
-  env.background = new THREE.Color(0x3a4252);
+  // Soft mid-slate studio cyclorama prevents harsh dark-band reflections on curved chrome
+  env.background = new THREE.Color(0x4a5468);
   const addPanel = (color, intensity, pos, size, rot = [0, 0, 0]) => {
     const c = new THREE.Color(color).multiplyScalar(intensity);
     const m = new THREE.Mesh(
@@ -69,62 +160,71 @@ function createStudioEnvScene() {
     m.rotation.set(...rot);
     env.add(m);
   };
-  // Wrap-around studio softboxes: overhead, front-left, front-right, back-left rim, back-right kicker, floor bounce
-  addPanel(0xffffff, 2.8, [0, 7, 1], [10, 6], [Math.PI / 2, 0, 0]);
-  addPanel(0xeef4ff, 2.0, [-6, 2.5, 5], [7, 6], [0, Math.PI * 0.72, 0]);
-  addPanel(0xfff6ed, 1.6, [6, 2.5, 5], [7, 6], [0, -Math.PI * 0.72, 0]);
-  addPanel(0xc4dcff, 2.4, [-6.5, 3.5, -4], [7, 5], [0, Math.PI * 0.3, 0]);
-  addPanel(0xdbe8ff, 1.8, [6.5, 3.0, -4], [6, 5], [0, -Math.PI * 0.3, 0]);
-  addPanel(0x4a5264, 1.0, [0, -5, 0], [16, 16], [-Math.PI / 2, 0, 0]);
+  // Broad, controlled studio softboxes for satin metal without blown-out glare
+  addPanel(0xffffff, 1.55, [0, 7, 0.5], [14, 10], [Math.PI / 2, 0, 0]);
+  addPanel(0xeef4ff, 1.05, [0, 2.5, 6.5], [14, 7], [0, Math.PI, 0]);
+  addPanel(0xe6eefc, 0.98, [-6.5, 2.5, 2], [9, 7], [0, Math.PI * 0.5, 0]);
+  addPanel(0xfaf4ec, 0.92, [6.5, 2.5, 2], [9, 7], [0, -Math.PI * 0.5, 0]);
+  addPanel(0xc8dcff, 1.35, [-5.5, 3.5, -5.5], [9, 6], [0, Math.PI * 0.25, 0]);
+  addPanel(0xdbe8ff, 1.15, [5.5, 3.2, -5.5], [9, 6], [0, -Math.PI * 0.25, 0]);
+  addPanel(0x465062, 0.85, [0, -5, 0], [18, 18], [-Math.PI / 2, 0, 0]);
   return env;
 }
 
-function createPbrMaterials(clipPlane, grainTex) {
+function createPbrMaterials(clipPlane, { normalMap, roughnessMap }) {
   return {
     shell: new THREE.MeshPhysicalMaterial({
-      color: 0x242933,
-      metalness: 0.45,
+      color: 0x252b36,
+      metalness: 0.56,
       roughness: 0.42,
-      roughnessMap: grainTex,
-      bumpMap: grainTex,
-      bumpScale: 0.001,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.3,
-      envMapIntensity: 1.05,
+      roughnessMap,
+      normalMap,
+      normalScale: new THREE.Vector2(0.055, 0.055),
+      clearcoat: 0.16,
+      clearcoatRoughness: 0.28,
+      envMapIntensity: 1.15,
       clippingPlanes: [clipPlane],
       side: THREE.DoubleSide,
     }),
     gear: new THREE.MeshStandardMaterial({
-      color: 0x7a8599,
-      metalness: 0.85,
-      roughness: 0.25,
-      envMapIntensity: 1.35,
+      color: 0x7c889e,
+      metalness: 0.88,
+      roughness: 0.28,
+      roughnessMap,
+      normalMap,
+      normalScale: new THREE.Vector2(0.075, 0.075),
+      envMapIntensity: 1.4,
     }),
     chrome: new THREE.MeshPhysicalMaterial({
-      color: 0xe2e8f2,
-      metalness: 0.88,
-      roughness: 0.16,
-      clearcoat: 0.2,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.45,
+      color: 0x9aa6ba,
+      metalness: 0.86,
+      roughness: 0.3,
+      roughnessMap,
+      normalMap,
+      normalScale: new THREE.Vector2(0.035, 0.035),
+      clearcoat: 0.1,
+      clearcoatRoughness: 0.26,
+      envMapIntensity: 0.92,
     }),
     copper: new THREE.MeshStandardMaterial({
       color: 0xd97d45,
-      metalness: 0.86,
-      roughness: 0.22,
-      envMapIntensity: 1.3,
+      metalness: 0.88,
+      roughness: 0.24,
+      normalMap,
+      normalScale: new THREE.Vector2(0.045, 0.045),
+      envMapIntensity: 1.35,
     }),
     rubber: new THREE.MeshStandardMaterial({ color: 0x1b1e24, metalness: 0.08, roughness: 0.76 }),
     table: new THREE.MeshPhysicalMaterial({
-      color: 0x222732,
-      metalness: 0.45,
-      roughness: 0.38,
-      roughnessMap: grainTex,
-      bumpMap: grainTex,
-      bumpScale: 0.0007,
+      color: 0x202631,
+      metalness: 0.48,
+      roughness: 0.4,
+      roughnessMap,
+      normalMap,
+      normalScale: new THREE.Vector2(0.05, 0.05),
       clearcoat: 0.1,
       clearcoatRoughness: 0.35,
-      envMapIntensity: 1.2,
+      envMapIntensity: 1.25,
     }),
     hole: new THREE.MeshBasicMaterial({ color: 0x06080b, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     ruler: new THREE.MeshStandardMaterial({
@@ -401,26 +501,30 @@ function buildKinematicOverlays(scene) {
   };
 }
 
-function createSectionCapTexture(size = 64) {
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const g = canvas.getContext('2d');
-  g.fillStyle = '#9aa4b4';
-  g.fillRect(0, 0, size, size);
-  g.strokeStyle = 'rgba(28, 34, 46, 0.36)';
-  g.lineWidth = 4;
-  for (let o = -size; o <= size * 2; o += 16) {
-    g.beginPath();
-    g.moveTo(o, 0);
-    g.lineTo(o + size, size);
-    g.stroke();
+function createSectionCapTexture(size = 256) {
+  // Balanced machined aluminum micro-grain (~0.48 mm/texel on 5.2 x 3.2 m cap)
+  const data = new Uint8Array(size * size * 4);
+  let seed = 4242;
+  for (let i = 0; i < size * size; i++) {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    const micro = ((seed >>> 24) % 44) - 22;
+    const v = 166 + micro;
+    const o = i * 4;
+    data[o] = v - 4;
+    data[o + 1] = v + 2;
+    data[o + 2] = Math.min(255, v + 11);
+    data[o + 3] = 255;
   }
-  const tex = new THREE.CanvasTexture(canvas);
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(44, 44);
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.anisotropy = 16;
+  tex.repeat.set(42, 26);
+  tex.needsUpdate = true;
   return tex;
 }
 
@@ -510,20 +614,93 @@ function createFloorGrid() {
 }
 
 function createClipFrame(clipPlane) {
-  const geo = new THREE.PlaneGeometry(2.6, 2.8);
+  const S = 3.0;
   const group = new THREE.Group();
   group.rotation.y = Math.PI / 2;
-  group.position.set(clipPlane.constant, 1.35, 0);
-  group.add(
-    new THREE.Mesh(
-      geo,
-      new THREE.MeshBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false }),
-    ),
-    new THREE.LineSegments(
-      new THREE.EdgesGeometry(geo),
-      new THREE.LineBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.35 }),
-    ),
-  );
+  group.position.set(clipPlane.constant, 1.25, 0);
+
+  // Translucent CAD laser-grid glass shader (stronger at perimeter, subtle in center)
+  const glassMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(0x38bdf8) },
+      uAccent: { value: new THREE.Color(0x8b5cf6) },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform vec3 uAccent;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * vec2(12.0, 12.0);
+        vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p);
+        float grid = 1.0 - min(min(g.x, g.y), 1.0);
+        float edgeX = min(vUv.x, 1.0 - vUv.x);
+        float edgeY = min(vUv.y, 1.0 - vUv.y);
+        float borderGlow = smoothstep(0.08, 0.0, min(edgeX, edgeY));
+        vec3 col = mix(uAccent, uColor, 0.65 + 0.35 * borderGlow);
+        float alpha = 0.025 + grid * 0.055 + borderGlow * 0.11;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  const glass = new THREE.Mesh(new THREE.PlaneGeometry(S, S), glassMat);
+  glass.renderOrder = 1;
+
+  // Crisp 2.2px cyan border around the fixed square section frame
+  const edgesGeo = new THREE.EdgesGeometry(glass.geometry);
+  const borderGeo = new LineSegmentsGeometry().fromEdgesGeometry(edgesGeo);
+  edgesGeo.dispose();
+  const borderMat = new LineMaterial({
+    color: 0x38bdf8,
+    linewidth: 2.2,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+  });
+  borderMat.resolution.set(window.innerWidth, window.innerHeight);
+  const border = new LineSegments2(borderGeo, borderMat);
+  border.renderOrder = 2;
+
+  // Corner tick brackets + cutaway normal chevrons pointing toward the kept (-X world / -Z local) side
+  const tickPts = [];
+  const cLen = 0.18;
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const x = sx * S * 0.5;
+      const y = sy * S * 0.5;
+      tickPts.push(x, y, 0.004, x - sx * cLen, y, 0.004);
+      tickPts.push(x, y, 0.004, x, y - sy * cLen, 0.004);
+    }
+  }
+  for (const cx of [-0.75, 0.75]) {
+    const cy = S * 0.5;
+    tickPts.push(cx, cy, 0, cx, cy, -0.14);
+    tickPts.push(cx - 0.045, cy, -0.08, cx, cy, -0.14);
+    tickPts.push(cx + 0.045, cy, -0.08, cx, cy, -0.14);
+  }
+  const tickGeo = new LineSegmentsGeometry().setPositions(tickPts);
+  const tickMat = new LineMaterial({
+    color: 0xc4b5fd,
+    linewidth: 2.6,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+  });
+  tickMat.resolution.set(window.innerWidth, window.innerHeight);
+  const ticks = new LineSegments2(tickGeo, tickMat);
+  ticks.renderOrder = 3;
+
+  group.userData = { lineMats: [borderMat, tickMat] };
+  group.add(glass, border, ticks);
   return group;
 }
 
@@ -539,11 +716,11 @@ function resolveGlbMaterial(name, mats) {
 }
 
 /**
- * Zero-UV Blender .glb attachment hook: maps Part_BaseStatic & Part_J0..J3
+ * Blender .glb attachment hook: maps Part_BaseStatic & Part_J0..J3
  * onto the ARM_SPEC kinematic nodes, classifies Shell/Gear/Core/Gripper parts,
  * and hides the procedural placeholder once loaded.
  */
-function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats) {
+function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats) {
   if (!url) return Promise.resolve();
   proceduralParts.forEach((p) => (p.visible = false));
   const draco = new DRACOLoader();
@@ -560,6 +737,7 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proced
         const partNames = ['Part_BaseStatic', 'Part_J0_BaseYaw', 'Part_J1_Shoulder', 'Part_J2_Elbow', 'Part_J3_Wrist'];
         let attached = 0;
         const newPickables = [];
+        const newGears = [];
         partNames.forEach((pName, idx) => {
           const part = gltf.scene.getObjectByName(pName);
           const target = idx === 0 ? rootNode : jointNodes[idx - 1];
@@ -579,8 +757,10 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proced
             if (isShell) shellMeshes.push(child);
             newPickables.push(child);
             if (isGear && idx > 0) {
-              child.userData.isGlbGear = true;
-              jointGears[idx - 1] = child;
+              const jIdx = idx - 1;
+              const fallbackAxis = ARM_SPEC.joints[jIdx].axis;
+              const spec = GLB_GEAR_DRIVES[child.name] || { axis: fallbackAxis, ratio: fallbackAxis === 'y' ? -2.0 : 2.0 };
+              newGears.push({ mesh: child, jointIndex: jIdx, axis: spec.axis, ratio: spec.ratio });
             }
             if (child.name === 'Gripper_L') gripperRefs.left = child;
             if (child.name === 'Gripper_R') gripperRefs.right = child;
@@ -590,6 +770,8 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proced
           attached++;
         });
         if (attached > 0) {
+          glbGearDrives.length = 0;
+          glbGearDrives.push(...newGears);
           pickables.length = 0;
           pickables.push(...newPickables);
         }
@@ -601,7 +783,7 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proced
   return runLoad();
 }
 
-function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive, loadingManager }, mats) {
+function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive, loadingManager, onWorkcellLoaded }, mats) {
   if (!url) return Promise.resolve();
   if (proceduralWorkcell) proceduralWorkcell.visible = false;
   const draco = new DRACOLoader();
@@ -620,12 +802,16 @@ function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive,
           if (!child.isMesh) return;
           if (/Holes/i.test(child.name)) {
             child.material = mats.hole;
-            child.position.y += 0.002;
+            child.position.y += 0.0015;
           } else if (/Ruler/i.test(child.name)) {
             child.material = mats.ruler;
-            child.position.y += 0.003;
+            child.position.y += 0.0025;
           } else if (child.name.startsWith('Table_')) {
             child.material = mats.table;
+          } else if (/Optics/i.test(child.name)) {
+            child.material = mats.copper;
+          } else if (/Target|Reticle|Sensor/i.test(child.name)) {
+            child.material = mats.gear;
           } else {
             child.material = mats.chrome;
           }
@@ -633,6 +819,7 @@ function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive,
           child.receiveShadow = true;
         });
         scene.add(wc);
+        onWorkcellLoaded?.(wc);
       })
       .catch(() => {
         if (isAlive()) showAssetRetryBanner(root, 'workcell.glb', runLoad);
@@ -647,15 +834,24 @@ export default {
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Pillar 03 // Forward Kinematics & Interactive Inspection',
+      kicker: 'Pillar 03 // Forward &amp; Inverse Kinematics &middot; Cutaway Digital Twin',
       title: 'Articulated Robotic Arm',
-      subtitle: 'Studio-lit 4-DOF digital twin on an optical breadboard &mdash; Float64 FK skeleton, selective shell cutaway, and lever-arm telemetry.',
+      subtitle: 'Studio-lit 4-DOF digital twin on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, selective shell cutaway, and lever-arm telemetry.',
       controls: `
         ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="0" step="1"/><output id="ra-o${i}">0°</output></label>`).join('')}
-        <label>Clipping plane X <input id="ra-clip" type="range" min="-0.8" max="0.8" step="0.01" value="0.00"/><output id="ra-clip-o">0.00 m</output></label>
+        <label>Clip offset <input id="ra-clip" type="range" min="-2.4" max="2.4" step="0.01" value="0.00"/><output id="ra-clip-o">0.00 m</output></label>
+        <label>Clip angle Y <input id="ra-clip-yaw" type="range" min="-180" max="180" step="1" value="0"/><output id="ra-clip-yaw-o">0°</output></label>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Cutaway</span>
+          <div class="row" id="ra-cutaway">
+            <button id="ra-clip-align" data-tip="Align section plane longitudinally along current arm yaw">Align to Arm</button>
+            <button id="ra-clip-flip" data-tip="Flip which half of the outer shell is clipped">Flip Side</button>
+            <button id="ra-clip-reset" data-tip="Reset clipping plane to origin (0.00 m, 0°)">Reset Clip</button>
+          </div>
+        </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Target pose</span>
-          <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" class="${p === 'Home' ? 'on' : ''}" data-tip="Animate to ${p} pose">${p}</button>`).join('')}</div>
+          <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" class="${p === 'Home' ? 'on' : ''}" data-tip="${POSE_TIPS[p]}">${POSE_LABELS[p]}</button>`).join('')}</div>
         </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Overlays</span>
@@ -664,18 +860,26 @@ export default {
             <button id="ra-traj-toggle" class="on" data-tip="Sweeping 3D end-effector path">Trajectory Trail</button>
           </div>
         </div>
+        <div class="hud-cta-row">
+          <span class="hud-cta-label">Stations</span>
+          <div class="row" id="ra-stations">
+            <button id="ra-snap-toggle" class="on" data-tip="Snap dragged pedestals to 0.15 m breadboard holes">Grid Snap</button>
+            <button id="ra-reset-stations" data-tip="Restore canonical station positions">Reset Stations</button>
+          </div>
+        </div>
+        <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
         <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
         <table class="metrics" id="ra-metrics"></table>
         <table class="metrics" id="ra-hud"><tr><td class="muted">Click a shell or internal gear to inspect</td><td></td></tr></table>`,
       stages: {
-        Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while opaque housings hide both internal harmonic drives and the mathematical kinematic skeleton.</p>',
-        Objective: '<p>Build a studio-lit 4-DOF digital twin with live Float64 FK validation, X-ray kinematic skeleton &amp; trajectory overlays, selective outer-shell cutaway, and through-shell part telemetry.</p>',
-        'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS.</li>
-          <li><code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code> vs. <code>endEffector.matrixWorld</code>; overlays render <code>frames[0..3]</code> &amp; <code>T0n</code> triad.</li>
-          <li>Selective <code>Shell_*</code> clipping plane exposes unclipped <code>Gear_*</code> / <code>Core_*</code>; through-shell Raycaster reports lever-arm <code>L_&perp;,i</code> &amp; nominal static moment (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
-        Implementation: '<p class="muted">Procedural CAD digital twin with RoomEnvironment PMREM studio PBR, optical breadboard pedestals, violet/emerald FK overlays, selective shell cutaway, and zero-UV <code>.glb</code> attachment hooks.</p>',
-        Evaluation: '<p>FK error over representative configurations and live joint lever-arm telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>.</p>',
-        Limitations: '<ul><li>No inverse kinematics (IK) solver, rigid-body dynamics, or collision physics.</li><li>Selective shell cutaway renders stencil cross-section caps on manifold <code>Shell_*</code> walls while keeping internal 3D gears exposed.</li></ul>',
+        Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while opaque housings hide internal harmonic drives and static presets fail to show how workspace limits and reach reshape joint lever-arm loads.</p>',
+        Objective: '<p>Build a studio-lit 4-DOF digital twin combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, X-ray kinematic overlays, a rotatable selective shell cutaway, and through-shell part telemetry.</p>',
+        'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS; <code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code>.</li>
+          <li>Closed-form 4-DOF IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup6; m</code>) solves draggable stations with <code>0.15 m</code> M6 breadboard grid snap, base keep-out (<code>r &ge; 0.55 m</code>), and <code>1.87 m</code> reach guardrails.</li>
+          <li>Rotatable/flippable <code>Shell_*</code> cutaway with stencil cross-section caps exposes meshing <code>Gear_*</code> / <code>Core_*</code> internals; through-shell Raycaster reports lever-arm <code>L_&perp;,i</code> &amp; nominal static moment (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
+        Implementation: '<p class="muted">UV-mapped Draco <code>.glb</code> CAD assemblies (arm + optical breadboard workcell) with procedural brushed-metal normal/roughness maps, wrap-around studio PMREM lighting, violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
+        Evaluation: '<p>Live FK error, IK reachability status, and joint lever-arm telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>, verified by <code>verify-3d-math</code> and <code>node --test</code>.</p>',
+        Limitations: '<ul><li>No rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Selective shell cutaway renders stencil cross-section caps on manifold <code>Shell_*</code> walls while keeping internal 3D gears and shafts exposed.</li></ul>',
       },
     });
 
@@ -713,42 +917,51 @@ export default {
     const floorGrid = createFloorGrid();
     scene.add(floorGrid);
 
+    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
+    const metalMaps = createBrushedMetalMaps();
+    const mats = createPbrMaterials(clipPlane, metalMaps);
+
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
       const bg = dark ? 0x0b0d12 : 0xf2f3f6;
       scene.background.setHex(bg);
       scene.fog.color.setHex(bg);
       scene.fog.density = dark ? 0.065 : 0.04;
-      scene.environmentIntensity = dark ? 1.1 : 1.35;
+      scene.environmentIntensity = dark ? 1.05 : 1.0;
       floorGrid.material.uniforms.uColorMinor.value.setHex(dark ? 0x3a4766 : 0xc2c8d4);
       floorGrid.material.uniforms.uColorMajor.value.setHex(dark ? 0x6277a8 : 0x949eb0);
       floorGrid.material.uniforms.uOpacity.value = dark ? 0.72 : 0.65;
-      hemi.intensity = dark ? 0.7 : 1.05;
-      key.intensity = dark ? 2.2 : 2.5;
-      fill.intensity = dark ? 0.95 : 1.25;
-      rim.color.setHex(dark ? 0xc4d8ff : 0xf8fafc);
-      rim.intensity = dark ? 2.0 : 1.4;
-      kicker.intensity = dark ? 1.0 : 0.9;
+      hemi.intensity = dark ? 0.75 : 0.9;
+      key.intensity = dark ? 2.05 : 2.1;
+      fill.intensity = dark ? 0.95 : 1.05;
+      rim.color.setHex(dark ? 0xc4d8ff : 0xeef4ff);
+      rim.intensity = dark ? 1.85 : 1.15;
+      kicker.intensity = dark ? 0.95 : 0.75;
+      mats.shell.color.setHex(dark ? 0x6f7c94 : 0x1e242e);
+      mats.shell.envMapIntensity = dark ? 1.25 : 1.0;
+      mats.gear.color.setHex(dark ? 0x353d4b : 0x5d677a);
+      mats.chrome.color.setHex(dark ? 0x566278 : 0x9aa6ba);
+      mats.chrome.envMapIntensity = dark ? 1.05 : 0.88;
+      mats.copper.color.setHex(dark ? 0xc46d3b : 0xd97d45);
+      mats.table.color.setHex(dark ? 0x262e3c : 0x1b202a);
+      mats.ruler.color.setHex(dark ? 0x94a2b8 : 0x7c8799);
     };
     syncSceneTheme(getTheme());
     const offTheme = onThemeChange(syncSceneTheme);
 
-    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
-    const grainTex = createMicroGrainTexture();
-    const mats = createPbrMaterials(clipPlane, grainTex);
     const stencilMats = createStencilMaterials(clipPlane);
     const { group: breadboardGroup, replaceable: proceduralWorkcell } = buildOpticalBreadboard(mats);
     scene.add(breadboardGroup);
     const clipFrame = createClipFrame(clipPlane);
     const capTex = createSectionCapTexture();
     const capPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.2, 3.2),
+      new THREE.PlaneGeometry(5.2, 3.2),
       new THREE.MeshStandardMaterial({
         map: capTex,
         metalness: 0.78,
-        roughness: 0.32,
-        bumpMap: grainTex,
-        bumpScale: 0.0008,
+        roughness: 0.34,
+        bumpMap: capTex,
+        bumpScale: 0.0022,
         side: THREE.DoubleSide,
         polygonOffset: true,
         polygonOffsetFactor: -1,
@@ -788,12 +1001,15 @@ export default {
     highlightCapPlane.position.set(clipPlane.constant, 1.25, 0);
     highlightCapPlane.renderOrder = 4;
     highlightCapPlane.visible = false;
-    scene.add(clipFrame, capPlane, highlightCapPlane);
+    const clipGroup = new THREE.Group();
+    clipGroup.add(clipFrame, capPlane, highlightCapPlane);
+    scene.add(clipGroup);
 
     // Build ARM_SPEC kinematic hierarchy + detailed CAD placeholder parts
     const pickables = [];
     const jointNodes = [];
     const jointGears = [];
+    const glbGearDrives = [];
     const proceduralParts = [];
     const rootNode = new THREE.Object3D();
     scene.add(rootNode);
@@ -829,11 +1045,11 @@ export default {
 
     const wristActuator = tagPart(new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.07, 20), mats.chrome), 'Gripper actuator core', 'End-Effector', 3, false);
     wristActuator.position.y = -0.04;
-    const jawGeo = new THREE.BoxGeometry(0.022, 0.095, 0.036);
+    const jawGeo = new THREE.BoxGeometry(0.036, 0.095, 0.022);
     const jawL = tagPart(new THREE.Mesh(jawGeo, mats.chrome), 'Gripper jaw L', 'End-Effector', 3, false);
     const jawR = tagPart(new THREE.Mesh(jawGeo, mats.chrome), 'Gripper jaw R', 'End-Effector', 3, false);
-    jawL.position.set(-0.045, 0.01, 0);
-    jawR.position.set(0.045, 0.01, 0);
+    jawL.position.set(0, 0.01, -0.045);
+    jawR.position.set(0, 0.01, 0.045);
     endEffector.add(wristActuator, jawL, jawR);
     proceduralParts.push(wristActuator, jawL, jawR);
     pickables.push(wristActuator, jawL, jawR);
@@ -848,8 +1064,37 @@ export default {
     const workcellGlbUrl = typeof window !== 'undefined' && window.__STELLALAB_WORKCELL_GLB__ !== undefined
       ? window.__STELLALAB_WORKCELL_GLB__
       : `${DEFAULT_WORKCELL_GLB}${bust}`;
-    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats);
-    const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loadingManager }, mats);
+    const stations = {};
+    for (const key of ['Reach', 'Pick', 'Inspect']) {
+      const def = endEffectorPosition(ARM_POSES_DEG[key].map((d) => d * D2R));
+      stations[key] = { id: key, obj: null, defaultPos: def, pos: [...def] };
+    }
+    const stationPickables = [];
+    const stationRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.11, 32),
+      new THREE.MeshBasicMaterial({ color: 0x6ee7b7, side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthWrite: false }),
+    );
+    stationRing.rotation.x = -Math.PI / 2;
+    stationRing.position.y = 0.006;
+    stationRing.visible = false;
+    scene.add(stationRing);
+
+    const onWorkcellLoaded = (wc) => {
+      stationPickables.length = 0;
+      for (const key of ['Reach', 'Pick', 'Inspect']) {
+        const st = wc.getObjectByName(`Station_${key}`);
+        if (!st) continue;
+        stations[key].obj = st;
+        st.traverse((child) => {
+          if (!child.isMesh) return;
+          child.userData.stationId = key;
+          stationPickables.push(child);
+        });
+      }
+    };
+
+    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats);
+    const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loadingManager, onWorkcellLoaded }, mats);
 
     const overlays = buildKinematicOverlays(scene);
     const angles = ARM_SPEC.joints.map(() => 0);
@@ -857,13 +1102,14 @@ export default {
       jointNodes.forEach((n, i) => {
         n.rotation.set(0, 0, 0);
         n.rotation[ARM_SPEC.joints[i].axis] = angles[i] * D2R;
-        if (jointGears[i]) {
-          const axis = ARM_SPEC.joints[i].axis;
-          const sign = axis === 'y' ? -1 : 1;
-          if (jointGears[i].userData?.isGlbGear) jointGears[i].rotation[axis] = sign * angles[i] * 2 * D2R;
-          else jointGears[i].rotation.y = sign * angles[i] * 2 * D2R;
+        if (!glbGearDrives.length && jointGears[i]) {
+          const sign = ARM_SPEC.joints[i].axis === 'y' ? -1 : 1;
+          jointGears[i].rotation.y = sign * angles[i] * 2 * D2R;
         }
       });
+      for (const g of glbGearDrives) {
+        g.mesh.rotation[g.axis] = angles[g.jointIndex] * g.ratio * D2R;
+      }
       rootNode.updateMatrixWorld(true);
     };
     const measure = (degArr) => {
@@ -945,15 +1191,21 @@ export default {
     const gripperState = { open: 0 };
     const syncGripper = () => {
       const offset = 0.042 + gripperState.open * 0.032;
-      if (gripperRefs.left) gripperRefs.left.position.x = -offset;
-      if (gripperRefs.right) gripperRefs.right.position.x = offset;
+      if (gripperRefs.left) gripperRefs.left.position.z = -offset;
+      if (gripperRefs.right) gripperRefs.right.position.z = offset;
     };
 
-    root.querySelector('#ra-poses').addEventListener('click', (e) => {
-      const b = e.target.closest('button');
-      if (!b) return;
-      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
-      const target = ARM_POSES_DEG[b.dataset.p];
+    const warnEl = root.querySelector('#ra-station-warn');
+    const setStationWarn = (msg) => {
+      if (!warnEl) return;
+      warnEl.textContent = msg || '';
+      warnEl.style.display = msg ? 'block' : 'none';
+    };
+
+    let activePose = 'Home';
+    let snapEnabled = true;
+
+    const animateToAngles = (target) => {
       overlays.setTrajectory(samplePoseTrajectory(angles, target, 48));
       const proxy = { ...angles };
       ctx.poseTween?.kill();
@@ -971,19 +1223,100 @@ export default {
           update(false);
         },
       });
+    };
+
+    const solvePoseForStation = (poseName) => {
+      if (poseName === 'Home') return ARM_POSES_DEG.Home;
+      const st = stations[poseName];
+      if (!st) return ARM_POSES_DEG[poseName];
+      const moved = Math.hypot(st.pos[0] - st.defaultPos[0], st.pos[2] - st.defaultPos[2]) > 1e-4;
+      if (!moved) return ARM_POSES_DEG[poseName];
+      const ik = solveArmIK(st.pos, { referenceDeg: angles });
+      return ik.reachable ? ik.anglesDeg : null;
+    };
+
+    root.querySelector('#ra-poses').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      activePose = b.dataset.p;
+      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
+      const target = solvePoseForStation(activePose);
+      if (!target) {
+        setStationWarn(`Station ${POSE_LABELS[activePose]} is outside 4-DOF arm reach.`);
+        return;
+      }
+      setStationWarn('');
+      animateToAngles(target);
     });
 
-    root.querySelector('#ra-clip').addEventListener('input', (e) => {
-      const val = +e.target.value;
-      clipPlane.constant = val;
-      clipFrame.position.x = val;
-      capPlane.position.x = val;
-      highlightCapPlane.position.x = val;
-      const active = val < CLIP_OFF;
+    root.querySelector('#ra-snap-toggle').addEventListener('click', (e) => {
+      snapEnabled = e.currentTarget.classList.toggle('on');
+    });
+
+    root.querySelector('#ra-reset-stations').addEventListener('click', () => {
+      for (const key of ['Reach', 'Pick', 'Inspect']) {
+        const st = stations[key];
+        st.pos = [...st.defaultPos];
+        st.obj?.position.set(...st.defaultPos);
+      }
+      setStationWarn('');
+      if (activePose !== 'Home') animateToAngles(ARM_POSES_DEG[activePose]);
+    });
+
+    const clipInput = root.querySelector('#ra-clip');
+    const clipYawInput = root.querySelector('#ra-clip-yaw');
+    const clipOut = root.querySelector('#ra-clip-o');
+    const clipYawOut = root.querySelector('#ra-clip-yaw-o');
+    const syncClipPlane = () => {
+      const d = +clipInput.value;
+      const yawDeg = +clipYawInput.value;
+      const yawRad = yawDeg * D2R;
+      const cosY = Math.cos(yawRad);
+      const sinY = Math.sin(yawRad);
+      // Rotate around (0,0,0) first, then translate along rotated local normal by d
+      clipGroup.position.set(0, 0, 0);
+      clipGroup.rotation.y = yawRad;
+      clipPlane.normal.set(-cosY, 0, sinY);
+      clipPlane.constant = d;
+
+      clipFrame.position.set(d, 1.25, 0);
+      capPlane.position.x = d;
+      highlightCapPlane.position.x = d;
+
+      const active = d < CLIP_OFF;
       clipFrame.visible = active;
       capPlane.visible = active;
       highlightCapPlane.visible = active && Boolean(selectedCapPair);
-      root.querySelector('#ra-clip-o').textContent = val >= CLIP_OFF ? 'off' : `${val.toFixed(2)} m`;
+      clipOut.textContent = d >= CLIP_OFF ? 'off' : `${d.toFixed(2)} m`;
+      clipYawOut.textContent = `${Math.round(yawDeg)}°`;
+    };
+    clipInput.addEventListener('input', syncClipPlane);
+    clipYawInput.addEventListener('input', () => {
+      // Snap offset back to origin (0,0,0) before rotating yaw
+      clipInput.value = '0.00';
+      syncClipPlane();
+    });
+    syncClipPlane();
+
+    const wrapDeg180 = (deg) => {
+      let a = ((deg + 180) % 360 + 360) % 360 - 180;
+      return a === -180 ? 180 : a;
+    };
+    root.querySelector('#ra-clip-align').addEventListener('click', () => {
+      clipInput.value = '0.00';
+      clipYawInput.value = String(Math.round(wrapDeg180(angles[0] - 90)));
+      syncClipPlane();
+    });
+    root.querySelector('#ra-clip-flip').addEventListener('click', () => {
+      const d = +clipInput.value;
+      if (d < CLIP_OFF) clipInput.value = (-d).toFixed(2);
+      clipYawInput.value = String(Math.round(wrapDeg180(+clipYawInput.value + 180)));
+      syncClipPlane();
+    });
+    root.querySelector('#ra-clip-reset').addEventListener('click', () => {
+      clipInput.value = '0.00';
+      clipYawInput.value = '0';
+      syncClipPlane();
     });
 
     root.querySelector('#ra-vec-toggle').addEventListener('click', (e) => {
@@ -995,18 +1328,97 @@ export default {
       overlays.trajLine.visible = on;
     });
 
-    // Through-shell Raycaster picking on clean left-click release (ignores right-click & orbit/pan drags)
+    // Station drag-to-snap + Through-shell Raycaster picking on clean left-click release
     const raycaster = new THREE.Raycaster();
     const ndc = new THREE.Vector2();
+    const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPt = new THREE.Vector3();
     let downPt = null;
+    let draggingStation = null;
+    let dragLastValid = null;
+
+    const getOtherStationsMap = (excludeId) => {
+      const m = {};
+      for (const [k, s] of Object.entries(stations)) {
+        if (k !== excludeId) m[k] = s.pos;
+      }
+      return m;
+    };
+
     const onDown = (e) => {
-      if (e.button === 0 && e.target === renderer.domElement) {
-        downPt = { x: e.clientX, y: e.clientY };
-      } else {
+      if (e.button !== 0 || e.target !== renderer.domElement) {
         downPt = null;
+        return;
+      }
+      const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+      ndc.set(p.x, p.y);
+      raycaster.setFromCamera(ndc, camera);
+      const stHit = raycaster.intersectObjects(stationPickables, false)[0];
+      if (stHit?.object?.userData?.stationId) {
+        draggingStation = stations[stHit.object.userData.stationId];
+        dragLastValid = [...draggingStation.pos];
+        controls.enabled = false;
+        renderer.domElement.style.cursor = 'grabbing';
+        stationRing.position.set(draggingStation.pos[0], 0.006, draggingStation.pos[2]);
+        stationRing.material.color.setHex(0x6ee7b7);
+        stationRing.visible = true;
+        downPt = null;
+        return;
+      }
+      downPt = { x: e.clientX, y: e.clientY };
+    };
+
+    const onMove = (e) => {
+      if (!draggingStation || !draggingStation.obj) {
+        if (e.target === renderer.domElement && stationPickables.length > 0) {
+          const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+          ndc.set(p.x, p.y);
+          raycaster.setFromCamera(ndc, camera);
+          const hovered = raycaster.intersectObjects(stationPickables, false)[0];
+          renderer.domElement.style.cursor = hovered ? 'grab' : '';
+        }
+        return;
+      }
+      const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
+      ndc.set(p.x, p.y);
+      raycaster.setFromCamera(ndc, camera);
+      if (!raycaster.ray.intersectPlane(tablePlane, hitPt)) return;
+
+      const { minX, maxX, minZ, maxZ } = STATION_CONSTRAINTS.tableBounds;
+      const cx = Math.max(minX, Math.min(maxX, hitPt.x));
+      const cz = Math.max(minZ, Math.min(maxZ, hitPt.z));
+      const [nx, nz] = snapEnabled ? snapToBreadboardGrid(cx, cz) : [cx, cz];
+      const candPos = [nx, draggingStation.pos[1], nz];
+      draggingStation.obj.position.set(...candPos);
+      stationRing.position.set(nx, 0.006, nz);
+
+      const check = validateStationPlacement(draggingStation.id, candPos, getOtherStationsMap(draggingStation.id));
+      stationRing.material.color.setHex(check.valid ? 0x6ee7b7 : 0xf87171);
+      if (check.valid) {
+        dragLastValid = candPos;
+        setStationWarn('');
+      } else {
+        const msg = check.message.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k);
+        setStationWarn(msg);
       }
     };
+
     const onUp = (e) => {
+      if (draggingStation) {
+        const st = draggingStation;
+        draggingStation = null;
+        controls.enabled = true;
+        renderer.domElement.style.cursor = '';
+        stationRing.visible = false;
+        st.pos = [...dragLastValid];
+        st.obj?.position.set(...dragLastValid);
+        setStationWarn('');
+        if (activePose === st.id) {
+          const solved = solvePoseForStation(st.id);
+          if (solved) animateToAngles(solved);
+        }
+        return;
+      }
       const start = downPt;
       downPt = null;
       if (!start || e.button !== 0 || e.target !== renderer.domElement) return;
@@ -1063,13 +1475,18 @@ export default {
       showHud(lastPick);
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
+    renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerup', onUp);
+    renderer.domElement.addEventListener('pointercancel', onUp);
 
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
-    camera.position.set(3.1, 2.35, 3.4);
+    const portrait = innerHeight > innerWidth;
+    camera.position.set(portrait ? 3.7 : 3.1, portrait ? 2.65 : 2.35, portrait ? 4.05 : 3.4);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.05, 0);
     controls.enableDamping = true;
+    controls.minDistance = 0.45;
+    controls.maxDistance = 12;
     // Keep camera above the y=0 optical breadboard surface
     const MIN_CAMERA_Y = 0.08;
     const clampOrbitToTable = () => {
@@ -1082,11 +1499,12 @@ export default {
 
     const applyViewOffset = (w, h) => {
       if (selectedOutline?.material?.resolution) selectedOutline.material.resolution.set(w, h);
+      clipFrame.userData?.lineMats?.forEach((m) => m.resolution.set(w, h));
       applyHudViewOffset(camera, root, w, h);
     };
 
     update(false);
-    ctx = { scene, envRT, controls, onDown, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
+    ctx = { scene, envRT, controls, onDown, onMove, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
     sm.setView({
       scene,
       camera,
@@ -1111,7 +1529,9 @@ export default {
     ctx.clearHighlight();
     gsap.killTweensOf(ctx.camera.position);
     ctx.renderer.domElement.removeEventListener('pointerdown', ctx.onDown);
+    ctx.renderer.domElement.removeEventListener('pointermove', ctx.onMove);
     ctx.renderer.domElement.removeEventListener('pointerup', ctx.onUp);
+    ctx.renderer.domElement.removeEventListener('pointercancel', ctx.onUp);
     ctx.controls.dispose();
     ctx.scene.environment = null;
     ctx.envRT.dispose();

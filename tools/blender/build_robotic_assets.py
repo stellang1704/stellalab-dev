@@ -120,6 +120,23 @@ def create_empty(name, col, location=(0.0, 0.0, 0.0), parent=None, size=0.18):
 
 def bm_to_object(name, bm, col, parent=None, material=None, location=(0.0, 0.0, 0.0), bevel_width=0.0):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    sharp_rad = math.radians(38.0)
+    for f in bm.faces:
+        f.smooth = True
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0.0) > sharp_rad)
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    for f in bm.faces:
+        n = f.normal
+        ax, ay, az = abs(n.x), abs(n.y), abs(n.z)
+        for loop in f.loops:
+            co = loop.vert.co
+            if az >= ax and az >= ay:
+                loop[uv_layer].uv = (co.x, co.y)
+            elif ax >= ay and ax >= az:
+                loop[uv_layer].uv = (co.y, co.z)
+            else:
+                loop[uv_layer].uv = (co.x, co.z)
     mesh = bpy.data.meshes.new(name)
     bm.to_mesh(mesh)
     bm.free()
@@ -138,6 +155,9 @@ def bm_to_object(name, bm, col, parent=None, material=None, location=(0.0, 0.0, 
         mod.limit_method = "ANGLE"
         mod.angle_limit = math.radians(32.0)
         mod.harden_normals = False
+    wn = obj.modifiers.new(name="WeightedNormal", type="WEIGHTED_NORMAL")
+    wn.keep_sharp = True
+    wn.weight = 60
     return obj
 
 
@@ -240,7 +260,7 @@ def add_ball_bearing(bm, center, r_outer, r_inner, width, balls=14, rot=(0.0, 0.
     for i in range(balls):
         a = (2.0 * math.pi * i) / balls
         pos = rot_m @ Vector((mid_r * math.cos(a), mid_r * math.sin(a), 0.0))
-        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=ball_r, matrix=Matrix.Translation(pos))
+        bmesh.ops.create_icosphere(bm, subdivisions=3, radius=ball_r, matrix=Matrix.Translation(pos))
 
 
 # ---------------------------------------------------------------------------
@@ -267,44 +287,63 @@ def build_robotic_arm():
     p_base = create_empty("Part_BaseStatic", col_base, (0.0, 0.0, PIVOTS_Z["Part_BaseStatic"]))
 
     bm = bmesh.new()
-    add_hollow_cylinder(bm, (0, 0, 0.025), 0.28, 0.26, 0.16, 0.16, 0.05, 32)
-    add_hollow_cylinder(bm, (0, 0, 0.115), 0.23, 0.20, 0.175, 0.165, 0.14, 32)
+    # Multi-tier bolted base flange + 8 scalloped mounting lugs + 8 gusset ribs
+    add_hollow_cylinder(bm, (0, 0, 0.018), 0.295, 0.282, 0.165, 0.165, 0.036, 48)
+    add_hollow_cylinder(bm, (0, 0, 0.052), 0.255, 0.238, 0.168, 0.168, 0.034, 48)
+    add_hollow_cylinder(bm, (0, 0, 0.130), 0.228, 0.198, 0.175, 0.165, 0.125, 48)
     for i in range(8):
         a = i * math.pi / 4.0
-        add_box(bm, (0.215 * math.cos(a), 0.215 * math.sin(a), 0.095), (0.036, 0.022, 0.11), (0, 0, a))
+        ca, sa = math.cos(a), math.sin(a)
+        add_box(bm, (0.215 * ca, 0.215 * sa, 0.105), (0.044, 0.024, 0.115), (0, 0, a))
+        a_lug = a + math.pi / 8.0
+        add_cylinder(bm, (0.275 * math.cos(a_lug), 0.275 * math.sin(a_lug), 0.018), 0.030, 0.028, 0.036, 20)
+    # Rear power/telemetry junction box
+    add_box(bm, (-0.235, 0.0, 0.085), (0.11, 0.16, 0.12))
     bm_to_object("Shell_Base_Housing", bm, col_base, p_base, mats["shell"], bevel_width=0.0025)
 
     bm = bmesh.new()
-    add_ball_bearing(bm, (0, 0, 0.175), 0.175, 0.115, 0.036, balls=16)
-    add_cylinder(bm, (0, 0, 0.09), 0.09, 0.09, 0.16, 24)
+    add_ball_bearing(bm, (0, 0, 0.178), 0.178, 0.116, 0.036, balls=18)
+    add_cylinder(bm, (0, 0, 0.092), 0.092, 0.092, 0.164, 32)
     bm_to_object("Core_Base_Bearing", bm, col_base, p_base, mats["chrome"])
 
     bm = bmesh.new()
     for i in range(8):
         a = i * math.pi / 4.0 + math.pi / 8.0
-        add_cylinder(bm, (0.245 * math.cos(a), 0.245 * math.sin(a), 0.058), 0.012, 0.012, 0.018, 6)
-    bm_to_object("Core_Base_Bolts", bm, col_base, p_base, mats["chrome"])
+        add_cylinder(bm, (0.275 * math.cos(a), 0.275 * math.sin(a), 0.042), 0.013, 0.013, 0.016, 8)
+    for zc in (0.065, 0.110):
+        add_cylinder(bm, (-0.295, -0.042, zc), 0.012, 0.012, 0.022, 16, (0, math.pi / 2, 0))
+        add_cylinder(bm, (-0.295, +0.042, zc), 0.012, 0.012, 0.022, 16, (0, math.pi / 2, 0))
+    bm_to_object("Shell_Base_Bolts", bm, col_base, p_base, mats["shell"])
 
     # --- 02_J0_BaseYaw (0.20m -> 0.55m, local span 0.00 -> 0.35m) ---
     col_j0 = ensure_collection("02_J0_BaseYaw")
     p_j0 = create_empty("Part_J0_BaseYaw", col_j0, (0.0, 0.0, PIVOTS_Z["Part_J0_BaseYaw"]))
 
     bm = bmesh.new()
-    add_hollow_cylinder(bm, (0, 0, 0.09), 0.195, 0.175, 0.155, 0.145, 0.17, 32)
-    # Twin shoulder clevis cheeks supporting J1
-    add_box(bm, (0.0, -0.135, 0.255), (0.20, 0.042, 0.22))
-    add_box(bm, (0.0, +0.135, 0.255), (0.20, 0.042, 0.22))
-    add_box(bm, (-0.115, 0.0, 0.165), (0.12, 0.24, 0.14))
+    add_hollow_cylinder(bm, (0, 0, 0.088), 0.198, 0.178, 0.155, 0.145, 0.168, 48)
+    # Twin sculpted shoulder clevis cheeks + bearing boss rings around J1
+    add_box(bm, (0.0, -0.138, 0.255), (0.205, 0.040, 0.225))
+    add_box(bm, (0.0, +0.138, 0.255), (0.205, 0.040, 0.225))
+    add_hollow_cylinder(bm, (0.0, -0.138, 0.350), 0.132, 0.132, 0.088, 0.088, 0.046, 36, (math.pi / 2, 0, 0))
+    add_hollow_cylinder(bm, (0.0, +0.138, 0.350), 0.132, 0.132, 0.088, 0.088, 0.046, 36, (math.pi / 2, 0, 0))
+    # Rear servo drive housing with cooling ribs
+    add_box(bm, (-0.155, 0.0, 0.185), (0.14, 0.20, 0.18))
+    for rz in (0.13, 0.17, 0.21, 0.25):
+        add_box(bm, (-0.228, 0.0, rz), (0.016, 0.17, 0.014))
     bm_to_object("Shell_J0_Turntable", bm, col_j0, p_j0, mats["shell"], bevel_width=0.0025)
 
     bm = bmesh.new()
-    add_spur_gear(bm, (0, 0, 0.045), 0.145, 0.036, teeth=28, tooth_h=0.011, bore_r=0.045)
+    add_spur_gear(bm, (0, 0, 0.045), 0.145, 0.036, teeth=30, tooth_h=0.011, bore_r=0.045)
     add_spur_gear(bm, (0, 0, 0.115), 0.105, 0.028, teeth=22, tooth_h=0.010, bore_r=0.040)
     bm_to_object("Gear_J0_Drive", bm, col_j0, p_j0, mats["gear"])
 
     bm = bmesh.new()
-    add_cylinder(bm, (0, 0, 0.14), 0.042, 0.042, 0.26, 20)
-    add_cylinder(bm, (-0.105, 0.0, 0.165), 0.055, 0.055, 0.15, 24, (0, math.pi / 2, 0))
+    add_spur_gear(bm, (0, 0, 0), 0.044, 0.024, teeth=18, tooth_h=0.007, bore_r=0.016, rot=(0, math.pi / 2, 0))
+    bm_to_object("Gear_J0_Pinion", bm, col_j0, p_j0, mats["gear"], location=(-0.135, 0.0, 0.185))
+
+    bm = bmesh.new()
+    add_cylinder(bm, (0, 0, 0.145), 0.042, 0.042, 0.26, 28)
+    add_hollow_cylinder(bm, (-0.135, 0.0, 0.185), 0.056, 0.056, 0.024, 0.024, 0.13, 28, (0, math.pi / 2, 0))
     bm_to_object("Core_J0_MotorBox", bm, col_j0, p_j0, mats["copper"])
 
     # --- 03_J1_Shoulder (0.55m -> 1.45m, local span 0.00 -> 0.90m) ---
@@ -312,35 +351,46 @@ def build_robotic_arm():
     p_j1 = create_empty("Part_J1_Shoulder", col_j1, (0.0, 0.0, PIVOTS_Z["Part_J1_Shoulder"]))
 
     bm = bmesh.new()
-    # Shoulder drum around Y axis (Three.js Z pitch axis)
-    add_hollow_cylinder(bm, (0, 0, 0.0), 0.145, 0.145, 0.122, 0.122, 0.22, 32, (math.pi / 2, 0, 0))
-    # Tapered hollow upper arm link (0.10 -> 0.82m)
-    add_hollow_cylinder(bm, (0, 0, 0.45), 0.115, 0.095, 0.096, 0.078, 0.74, 28)
-    # Side structural ribs
-    add_box(bm, (0.0, -0.098, 0.45), (0.075, 0.022, 0.66))
-    add_box(bm, (0.0, +0.098, 0.45), (0.075, 0.022, 0.66))
+    # Shoulder drum + stepped end bezels
+    add_hollow_cylinder(bm, (0, 0, 0.0), 0.148, 0.148, 0.122, 0.122, 0.22, 44, (math.pi / 2, 0, 0))
+    add_hollow_cylinder(bm, (0, 0, 0.45), 0.112, 0.094, 0.092, 0.076, 0.74, 36)
+    # Tapered aerospace frame side rails + front/rear flange ribs
+    add_box(bm, (0.0, -0.098, 0.45), (0.082, 0.024, 0.68))
+    add_box(bm, (0.0, +0.098, 0.45), (0.082, 0.024, 0.68))
+    add_box(bm, (-0.078, 0.0, 0.45), (0.028, 0.145, 0.62))
+    add_box(bm, (+0.078, 0.0, 0.45), (0.028, 0.145, 0.62))
+    # Cross brace collars along upper arm
+    for zc in (0.28, 0.56):
+        add_hollow_cylinder(bm, (0, 0, zc), 0.116, 0.116, 0.094, 0.094, 0.036, 36)
     bm_to_object("Shell_J1_OuterArm", bm, col_j1, p_j1, mats["shell"], bevel_width=0.0025)
 
     bm = bmesh.new()
-    add_spur_gear(bm, (0, 0.0, 0.0), 0.112, 0.048, teeth=30, tooth_h=0.011, bore_r=0.036, rot=(math.pi / 2, 0, 0))
-    add_spur_gear(bm, (0, -0.058, 0.0), 0.088, 0.028, teeth=24, tooth_h=0.009, bore_r=0.036, rot=(math.pi / 2, 0, 0))
+    add_spur_gear(bm, (0, 0.0, 0.0), 0.114, 0.046, teeth=32, tooth_h=0.011, bore_r=0.036, rot=(math.pi / 2, 0, 0))
+    add_spur_gear(bm, (0, -0.056, 0.0), 0.088, 0.028, teeth=24, tooth_h=0.009, bore_r=0.036, rot=(math.pi / 2, 0, 0))
     bm_to_object("Gear_J1_Harmonic", bm, col_j1, p_j1, mats["gear"])
 
+    # Separate centered idler gear near elbow transition so it spins on its own axle
     bm = bmesh.new()
-    add_ball_bearing(bm, (0, +0.068, 0.0), 0.108, 0.058, 0.026, balls=14, rot=(math.pi / 2, 0, 0))
-    add_ball_bearing(bm, (0, -0.068, 0.0), 0.108, 0.058, 0.026, balls=14, rot=(math.pi / 2, 0, 0))
-    add_cylinder(bm, (0, 0, 0.0), 0.034, 0.034, 0.25, 20, (math.pi / 2, 0, 0))
-    add_cylinder(bm, (0, 0, 0.46), 0.028, 0.024, 0.78, 20)
+    add_spur_gear(bm, (0, 0, 0), 0.070, 0.032, teeth=22, tooth_h=0.009, bore_r=0.024, rot=(math.pi / 2, 0, 0))
+    bm_to_object("Gear_J1_Idler", bm, col_j1, p_j1, mats["gear"], location=(0.0, 0.0, 0.74))
+
+    bm = bmesh.new()
+    add_ball_bearing(bm, (0, +0.068, 0.0), 0.108, 0.058, 0.026, balls=16, rot=(math.pi / 2, 0, 0))
+    add_ball_bearing(bm, (0, -0.068, 0.0), 0.108, 0.058, 0.026, balls=16, rot=(math.pi / 2, 0, 0))
+    add_cylinder(bm, (0, 0, 0.0), 0.034, 0.034, 0.25, 28, (math.pi / 2, 0, 0))
+    add_cylinder(bm, (0, 0, 0.46), 0.028, 0.024, 0.78, 28)
+    for zc in (0.18, 0.36, 0.54, 0.72):
+        add_cylinder(bm, (0, 0, zc), 0.044, 0.044, 0.022, 24)
     bm_to_object("Core_J1_Bearings", bm, col_j1, p_j1, mats["chrome"])
 
     bm = bmesh.new()
-    for zc in (0.24, 0.46, 0.68):
-        add_hollow_cylinder(bm, (0, 0, zc), 0.066, 0.066, 0.038, 0.038, 0.085, 24)
+    for zc in (0.24, 0.45, 0.66):
+        add_hollow_cylinder(bm, (0, 0, zc), 0.066, 0.066, 0.038, 0.038, 0.085, 32)
     bm_to_object("Core_J1_StatorCoils", bm, col_j1, p_j1, mats["copper"])
 
     bm = bmesh.new()
-    add_cylinder(bm, (-0.055, 0.0, 0.46), 0.012, 0.012, 0.76, 12)
-    add_cylinder(bm, (+0.055, 0.0, 0.46), 0.012, 0.012, 0.76, 12)
+    add_cylinder(bm, (-0.055, 0.0, 0.46), 0.012, 0.012, 0.76, 16)
+    add_cylinder(bm, (+0.055, 0.0, 0.46), 0.012, 0.012, 0.76, 16)
     bm_to_object("Core_J1_Cables", bm, col_j1, p_j1, mats["rubber"])
 
     # --- 04_J2_Elbow (1.45m -> 2.20m, local span 0.00 -> 0.75m) ---
@@ -348,26 +398,36 @@ def build_robotic_arm():
     p_j2 = create_empty("Part_J2_Elbow", col_j2, (0.0, 0.0, PIVOTS_Z["Part_J2_Elbow"]))
 
     bm = bmesh.new()
-    add_hollow_cylinder(bm, (0, 0, 0.0), 0.118, 0.118, 0.098, 0.098, 0.18, 32, (math.pi / 2, 0, 0))
-    add_hollow_cylinder(bm, (0, 0, 0.375), 0.092, 0.072, 0.076, 0.058, 0.62, 28)
-    add_box(bm, (0.0, -0.076, 0.375), (0.058, 0.018, 0.54))
-    add_box(bm, (0.0, +0.076, 0.375), (0.058, 0.018, 0.54))
+    add_hollow_cylinder(bm, (0, 0, 0.0), 0.122, 0.122, 0.098, 0.098, 0.185, 44, (math.pi / 2, 0, 0))
+    # Rear elbow counterbalance housing
+    add_box(bm, (-0.095, 0.0, 0.02), (0.12, 0.145, 0.145))
+    # Cylindrical rotary forearm + machined rectangular wrist-fork shroud
+    add_hollow_cylinder(bm, (0, 0, 0.28), 0.090, 0.078, 0.072, 0.062, 0.42, 36)
+    add_box(bm, (0.0, -0.072, 0.54), (0.085, 0.022, 0.36))
+    add_box(bm, (0.0, +0.072, 0.54), (0.085, 0.022, 0.36))
+    add_hollow_cylinder(bm, (0, 0, 0.44), 0.092, 0.092, 0.070, 0.070, 0.042, 36)
     bm_to_object("Shell_J2_Forearm", bm, col_j2, p_j2, mats["shell"], bevel_width=0.002)
 
     bm = bmesh.new()
-    add_spur_gear(bm, (0, 0.0, 0.0), 0.090, 0.042, teeth=26, tooth_h=0.010, bore_r=0.030, rot=(math.pi / 2, 0, 0))
+    add_spur_gear(bm, (0, 0.0, 0.0), 0.092, 0.042, teeth=28, tooth_h=0.010, bore_r=0.030, rot=(math.pi / 2, 0, 0))
     bm_to_object("Gear_J2_Harmonic", bm, col_j2, p_j2, mats["gear"])
 
     bm = bmesh.new()
-    add_ball_bearing(bm, (0, +0.052, 0.0), 0.088, 0.046, 0.022, balls=12, rot=(math.pi / 2, 0, 0))
-    add_ball_bearing(bm, (0, -0.052, 0.0), 0.088, 0.046, 0.022, balls=12, rot=(math.pi / 2, 0, 0))
-    add_cylinder(bm, (0, 0, 0.0), 0.028, 0.028, 0.20, 20, (math.pi / 2, 0, 0))
-    add_cylinder(bm, (0, 0, 0.38), 0.022, 0.018, 0.64, 20)
+    add_spur_gear(bm, (0, 0, 0), 0.064, 0.028, teeth=22, tooth_h=0.008, bore_r=0.022)
+    bm_to_object("Gear_J2_WristDrive", bm, col_j2, p_j2, mats["gear"], location=(0.0, 0.0, 0.145))
+
+    bm = bmesh.new()
+    add_ball_bearing(bm, (0, +0.054, 0.0), 0.088, 0.046, 0.022, balls=14, rot=(math.pi / 2, 0, 0))
+    add_ball_bearing(bm, (0, -0.054, 0.0), 0.088, 0.046, 0.022, balls=14, rot=(math.pi / 2, 0, 0))
+    add_cylinder(bm, (0, 0, 0.0), 0.028, 0.028, 0.205, 28, (math.pi / 2, 0, 0))
+    add_cylinder(bm, (0, 0, 0.38), 0.022, 0.018, 0.64, 28)
+    for zc in (0.28, 0.56):
+        add_cylinder(bm, (0, 0, zc), 0.034, 0.034, 0.020, 24)
     bm_to_object("Core_J2_DriveShaft", bm, col_j2, p_j2, mats["chrome"])
 
     bm = bmesh.new()
-    for zc in (0.22, 0.46):
-        add_hollow_cylinder(bm, (0, 0, zc), 0.052, 0.052, 0.028, 0.028, 0.075, 22)
+    for zc in (0.24, 0.46):
+        add_hollow_cylinder(bm, (0, 0, zc), 0.052, 0.052, 0.028, 0.028, 0.075, 28)
     bm_to_object("Core_J2_StatorCoils", bm, col_j2, p_j2, mats["copper"])
 
     # --- 05_J3_Wrist (2.20m -> 2.42m tip, local span 0.00 -> 0.22m) ---
@@ -375,30 +435,34 @@ def build_robotic_arm():
     p_j3 = create_empty("Part_J3_Wrist", col_j3, (0.0, 0.0, PIVOTS_Z["Part_J3_Wrist"]))
 
     bm = bmesh.new()
-    add_hollow_cylinder(bm, (0, 0, 0.0), 0.082, 0.082, 0.066, 0.066, 0.13, 28, (math.pi / 2, 0, 0))
-    add_hollow_cylinder(bm, (0, 0, 0.075), 0.068, 0.058, 0.054, 0.045, 0.09, 24)
+    add_hollow_cylinder(bm, (0, 0, 0.0), 0.084, 0.084, 0.066, 0.066, 0.135, 36, (math.pi / 2, 0, 0))
+    add_hollow_cylinder(bm, (0, 0, 0.075), 0.068, 0.058, 0.052, 0.044, 0.088, 32)
     bm_to_object("Shell_J3_WristBody", bm, col_j3, p_j3, mats["shell"], bevel_width=0.0015)
 
     bm = bmesh.new()
-    add_spur_gear(bm, (0, 0.0, 0.0), 0.062, 0.032, teeth=20, tooth_h=0.008, bore_r=0.022, rot=(math.pi / 2, 0, 0))
+    add_spur_gear(bm, (0, 0.0, 0.0), 0.062, 0.032, teeth=22, tooth_h=0.008, bore_r=0.022, rot=(math.pi / 2, 0, 0))
     bm_to_object("Gear_J3_WristGear", bm, col_j3, p_j3, mats["gear"])
 
     bm = bmesh.new()
-    add_cylinder(bm, (0, 0, 0.0), 0.020, 0.020, 0.14, 18, (math.pi / 2, 0, 0))
-    add_box(bm, (0.0, 0.0, 0.125), (0.125, 0.056, 0.038))
-    add_cylinder(bm, (0.0, 0.0, 0.145), 0.014, 0.014, 0.115, 16, (0, math.pi / 2, 0))
+    add_cylinder(bm, (0, 0, 0.0), 0.020, 0.020, 0.145, 24, (math.pi / 2, 0, 0))
+    # Horizontal gripper rail along Blender +/-Y (Three.js +/-Z) so jaws never clip pedestal collars
+    add_cylinder(bm, (0.0, 0.0, 0.118), 0.056, 0.052, 0.024, 32)
+    add_box(bm, (0.0, 0.0, 0.132), (0.052, 0.128, 0.026))
+    add_cylinder(bm, (0.0, 0.0, 0.148), 0.013, 0.013, 0.115, 20, (math.pi / 2, 0, 0))
     bm_to_object("Core_J3_GripperMount", bm, col_j3, p_j3, mats["chrome"], bevel_width=0.0015)
 
-    # Parallel gripper jaws — jaw tips reach exact local z = 0.22m (world 2.42m)
+    # Tapered articulated parallel gripper jaws along +/-Y (Three.js +/-Z) — tips at local z = 0.22m
     bm = bmesh.new()
-    add_box(bm, (0.0, 0.0, 0.032), (0.018, 0.034, 0.064))
-    add_box(bm, (0.007, 0.0, 0.070), (0.014, 0.026, 0.020))
-    bm_to_object("Gripper_L", bm, col_j3, p_j3, mats["chrome"], location=(-0.044, 0.0, 0.140), bevel_width=0.0012)
+    add_box(bm, (0.0, 0.0, 0.022), (0.032, 0.018, 0.044))
+    add_box(bm, (0.0, 0.004, 0.054), (0.024, 0.013, 0.032), (-0.18, 0, 0))
+    add_box(bm, (0.0, 0.009, 0.072), (0.020, 0.010, 0.016))
+    bm_to_object("Gripper_L", bm, col_j3, p_j3, mats["chrome"], location=(0.0, -0.044, 0.140), bevel_width=0.0012)
 
     bm = bmesh.new()
-    add_box(bm, (0.0, 0.0, 0.032), (0.018, 0.034, 0.064))
-    add_box(bm, (-0.007, 0.0, 0.070), (0.014, 0.026, 0.020))
-    bm_to_object("Gripper_R", bm, col_j3, p_j3, mats["chrome"], location=(+0.044, 0.0, 0.140), bevel_width=0.0012)
+    add_box(bm, (0.0, 0.0, 0.022), (0.032, 0.018, 0.044))
+    add_box(bm, (0.0, -0.004, 0.054), (0.024, 0.013, 0.032), (0.18, 0, 0))
+    add_box(bm, (0.0, -0.009, 0.072), (0.020, 0.010, 0.016))
+    bm_to_object("Gripper_R", bm, col_j3, p_j3, mats["chrome"], location=(0.0, +0.044, 0.140), bevel_width=0.0012)
 
     os.makedirs(OUT_DIR, exist_ok=True)
     out_path = os.path.join(OUT_DIR, "robotic_arm.blend")

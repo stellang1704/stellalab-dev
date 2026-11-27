@@ -132,3 +132,137 @@ export function samplePoseTrajectory(fromDeg, toDeg, steps = 36, spec = ARM_SPEC
   }
   return out;
 }
+
+/** Breadboard placement constraints shared by IK validation, drag-snap UI, and tests. */
+export const STATION_CONSTRAINTS = Object.freeze({
+  minBaseRadius: 0.55,
+  maxReachRadius: 1.87,
+  minStationSpacing: 0.25,
+  gridPitch: 0.15,
+  tableBounds: Object.freeze({ minX: -1.65, maxX: 1.65, minZ: -1.45, maxZ: 1.45 }),
+});
+
+function wrapPi(rad) {
+  let a = rad;
+  while (a > Math.PI) a -= 2 * Math.PI;
+  while (a < -Math.PI) a += 2 * Math.PI;
+  return a;
+}
+
+/**
+ * Closed-form analytic 4-DOF inverse kinematics for ARM_SPEC.
+ * Returns { reachable, reason, anglesDeg, pFK, positionError }.
+ */
+export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, spec = ARM_SPEC } = {}) {
+  const [tx, ty, tz] = targetXYZ;
+  const rHoriz = Math.hypot(tx, tz);
+  if (rHoriz < STATION_CONSTRAINTS.minBaseRadius) {
+    return { reachable: false, reason: 'too_close', anglesDeg: null, pFK: null, positionError: Infinity };
+  }
+
+  const hBase = spec.joints[0].offset[1] + spec.joints[1].offset[1];
+  const L1 = spec.joints[2].offset[1];
+  const L2 = spec.joints[3].offset[1];
+  const L3 = spec.endEffectorOffset[1];
+  const v = ty - hBase;
+
+  if (Math.hypot(rHoriz, v) > L1 + L2 + L3 + 1e-9) {
+    return { reachable: false, reason: 'out_of_reach', anglesDeg: null, pFK: null, positionError: Infinity };
+  }
+
+  const yawBranches = rHoriz > 1e-9
+    ? [
+        { theta0: Math.atan2(tz, -tx), u: rHoriz },
+        { theta0: Math.atan2(-tz, tx), u: -rHoriz },
+      ]
+    : [{ theta0: (referenceDeg[0] ?? 0) * DEG2RAD, u: 0 }];
+
+  const pitchCandidatesDeg = [105, 90, 120, 75, 135, 60, 150, 45, 165, 30, 15, 0, -15, -30, -45, -60];
+  let best = null;
+  let bestScore = Infinity;
+  let sawJointLimit = false;
+
+  for (const yb of yawBranches) {
+    const deg0 = yb.theta0 * RAD2DEG;
+    if (deg0 < spec.joints[0].limitsDeg[0] - 1e-6 || deg0 > spec.joints[0].limitsDeg[1] + 1e-6) continue;
+
+    for (const pitchDeg of pitchCandidatesDeg) {
+      const phi = (yb.u >= 0 ? pitchDeg : -pitchDeg) * DEG2RAD;
+      const uw = yb.u - L3 * Math.sin(phi);
+      const vw = v - L3 * Math.cos(phi);
+      const d2 = uw * uw + vw * vw;
+      const cos2 = (d2 - L1 * L1 - L2 * L2) / (2 * L1 * L2);
+      if (cos2 < -1 - 1e-7 || cos2 > 1 + 1e-7) continue;
+
+      const c2 = Math.max(-1, Math.min(1, cos2));
+      const baseTheta2 = Math.acos(c2);
+
+      for (const sign of [1, -1]) {
+        const theta2 = sign * baseTheta2;
+        const theta1 = wrapPi(Math.atan2(uw, vw) - Math.atan2(L2 * Math.sin(theta2), L1 + L2 * Math.cos(theta2)));
+        const theta3 = wrapPi(phi - theta1 - theta2);
+
+        const deg = [deg0, theta1 * RAD2DEG, theta2 * RAD2DEG, theta3 * RAD2DEG];
+        const inLimits = spec.joints.every((j, i) => deg[i] >= j.limitsDeg[0] - 1e-6 && deg[i] <= j.limitsDeg[1] + 1e-6);
+        if (!inLimits) {
+          sawJointLimit = true;
+          continue;
+        }
+        const clamped = deg.map((d, i) => Math.max(spec.joints[i].limitsDeg[0], Math.min(spec.joints[i].limitsDeg[1], d)));
+        const pFK = endEffectorPosition(clamped.map((d) => d * DEG2RAD), spec);
+        const err = distance3(pFK, targetXYZ);
+        if (err > 1e-5) continue;
+
+        const travel = clamped.reduce((acc, d, i) => acc + Math.abs(d - (referenceDeg[i] ?? 0)), 0);
+        const flipPenalty = yb.u < 0 ? 45 : 0;
+        const score = travel + flipPenalty;
+        if (score < bestScore) {
+          bestScore = score;
+          best = { reachable: true, reason: 'ok', anglesDeg: clamped, pFK, positionError: err };
+        }
+      }
+    }
+  }
+
+  return best ?? {
+    reachable: false,
+    reason: sawJointLimit ? 'joint_limit' : 'out_of_reach',
+    anglesDeg: null,
+    pFK: null,
+    positionError: Infinity,
+  };
+}
+
+/** Snaps (x, z) to the optical breadboard M6 hole grid within table bounds. */
+export function snapToBreadboardGrid(x, z, constraints = STATION_CONSTRAINTS) {
+  const { gridPitch, tableBounds } = constraints;
+  const cx = Math.max(tableBounds.minX, Math.min(tableBounds.maxX, x));
+  const cz = Math.max(tableBounds.minZ, Math.min(tableBounds.maxZ, z));
+  return [
+    Math.round(cx / gridPitch) * gridPitch,
+    Math.round(cz / gridPitch) * gridPitch,
+  ];
+}
+
+/** Validates a candidate station [x, y, z] against base keep-out, overlap, and 4-DOF IK reachability. */
+export function validateStationPlacement(stationId, targetXYZ, stationsMap = {}, constraints = STATION_CONSTRAINTS) {
+  const [x, , z] = targetXYZ;
+  const r = Math.hypot(x, z);
+  if (r < constraints.minBaseRadius) {
+    return { valid: false, reason: 'too_close', message: `Too close to robot base (r < ${constraints.minBaseRadius} m)`, ik: null };
+  }
+  for (const [otherId, pos] of Object.entries(stationsMap)) {
+    if (otherId === stationId) continue;
+    if (Math.hypot(x - pos[0], z - pos[2]) < constraints.minStationSpacing) {
+      return { valid: false, reason: 'overlap', message: `Too close to ${otherId} (< ${constraints.minStationSpacing} m)`, ik: null };
+    }
+  }
+  if (r > constraints.maxReachRadius) {
+    return { valid: false, reason: 'out_of_reach', message: `Outside ${constraints.maxReachRadius} m reach envelope`, ik: null };
+  }
+  const ik = solveArmIK(targetXYZ);
+  if (!ik.reachable) {
+    return { valid: false, reason: ik.reason, message: 'Target exceeds 4-DOF joint limits / reach', ik };
+  }
+  return { valid: true, reason: 'ok', message: '', ik };
+}

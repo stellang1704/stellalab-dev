@@ -85,7 +85,8 @@ export class SceneManager {
     if (!this.view) return;
     this.view.update?.(dt, t);
     this.renderer.setRenderTarget(null);
-    this.renderer.render(this.view.scene, this.view.camera);
+    if (this.view.render) this.view.render(this.renderer);
+    else this.renderer.render(this.view.scene, this.view.camera);
   }
 }
 
