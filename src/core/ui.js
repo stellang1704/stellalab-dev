@@ -45,3 +45,13 @@ export function setHudCollapsed(shell, collapsed) {
 
 export const fmt = (x, digits = 4) =>
   x === null || x === undefined || Number.isNaN(x) ? '—' : Math.abs(x) < 1e-3 && x !== 0 ? x.toExponential(2) : x.toFixed(digits);
+
+export const isCompactOrPortrait = (w = window.innerWidth, h = window.innerHeight) => w <= 900 || h > w;
+
+/** Shifts camera frustum left of the expanded desktop HUD and clear of the fixed top navbar. */
+export function applyHudViewOffset(camera, root, w, h) {
+  const offsetY = -Math.round(h * 0.045);
+  const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
+  const hudW = !isCompactOrPortrait(w, h) && !hudCollapsed ? (root.querySelector('.panel.case')?.getBoundingClientRect().width || 480) : 0;
+  camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
+}
