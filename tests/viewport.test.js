@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cappedDpr, clientToNdc } from '../src/core/viewport.js';
-import { setHudCollapsed } from '../src/core/ui.js';
+import { applyHudViewOffset, isCompactOrPortrait, setHudCollapsed } from '../src/core/ui.js';
 
 test('cappedDpr clamps devicePixelRatio to [1, max] and guards invalid values', () => {
   assert.equal(cappedDpr(1), 1);
@@ -64,4 +64,31 @@ test('setHudCollapsed syncs class, ARIA attributes, and tooltip label', () => {
   assert.equal(attrs.get('aria-expanded'), 'true');
   assert.equal(attrs.get('aria-label'), 'Minimize HUD');
   assert.equal(tip.textContent, 'Minimize HUD');
+});
+
+test('isCompactOrPortrait and applyHudViewOffset keep mobile and portrait viewports centered', () => {
+  assert.equal(isCompactOrPortrait(390, 844), true);
+  assert.equal(isCompactOrPortrait(900, 600), true);
+  assert.equal(isCompactOrPortrait(1080, 1920), true);
+  assert.equal(isCompactOrPortrait(1440, 900), false);
+
+  const calls = [];
+  const camera = { setViewOffset: (...args) => calls.push(args) };
+  const makeRoot = (collapsed) => ({
+    querySelector(sel) {
+      if (sel === '.hud-shell') return { classList: { contains: (c) => c === 'is-collapsed' && collapsed } };
+      if (sel === '.panel.case') return { getBoundingClientRect: () => ({ width: 480 }) };
+      return null;
+    },
+  });
+
+  applyHudViewOffset(camera, makeRoot(false), 1080, 1920);
+  applyHudViewOffset(camera, makeRoot(false), 768, 1024);
+  applyHudViewOffset(camera, makeRoot(true), 1440, 900);
+  applyHudViewOffset(camera, makeRoot(false), 1440, 900);
+
+  assert.deepEqual(calls[0], [1080, 1920, 0, -86, 1080, 1920]);
+  assert.deepEqual(calls[1], [768, 1024, 0, -46, 768, 1024]);
+  assert.deepEqual(calls[2], [1440, 900, 0, -41, 1440, 900]);
+  assert.deepEqual(calls[3], [1440, 900, 216, -41, 1440, 900]);
 });

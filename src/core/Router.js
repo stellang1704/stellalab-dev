@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
-import { setHudCollapsed } from './ui.js';
+import { isCompactOrPortrait, setHudCollapsed } from './ui.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
 const ROUTE_LABELS = {
@@ -216,6 +216,10 @@ export class Router {
       this.current = mod;
       this.currentParams = params;
 
+      if (typeof gsap !== 'undefined' && this.root && !isInitialBoot404) {
+        gsap.set(this.root, { autoAlpha: 0 });
+      }
+
       await mod.mount({
         root: this.root,
         sm: this.sm,
@@ -226,7 +230,7 @@ export class Router {
       });
 
       const isHudRoute = HUD_ROUTE_IDS.has(mod.id);
-      if (isHudRoute && typeof window !== 'undefined' && window.innerWidth <= 768) {
+      if (isHudRoute && typeof window !== 'undefined' && isCompactOrPortrait()) {
         setHudCollapsed(this.root?.querySelector('.hud-shell'), true);
       }
 
