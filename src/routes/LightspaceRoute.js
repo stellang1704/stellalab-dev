@@ -19,20 +19,21 @@ import {
  * aoMap is ALWAYS null (AGENTS.md §2). Heatmap = per-material clay override that keeps lightMap.
  */
 
-const DEFAULT_PENTHOUSE_GLB = null; // Set to '/models/lightspace/penthouse.glb' when exported
+const DEFAULT_PENTHOUSE_GLB = '/models/lightspace/penthouse.glb';
+const DEFAULT_CITY_GLB = '/models/lightspace/city_env.glb';
 const HEATMAP_REF = 1.2; // fixed reference scale (linear radiance) shared by all scenarios
 const EYE_HEIGHT = 1.65;
 const WAYPOINTS = {
-  Living: { pos: [-3.5, EYE_HEIGHT, 2.5], target: [-1, 1.3, -1] },
-  'Kitchen & Dining': { pos: [2.2, EYE_HEIGHT, 2.6], target: [2.6, 1.1, -1.5] },
-  'Master Bedroom': { pos: [3.5, 3.125 + EYE_HEIGHT, 2.2], target: [3.5, 3.125 + 1.2, -1.5] },
-  Balcony: { pos: [0, EYE_HEIGHT, 5.8], target: [0, 1.4, 0] },
+  Living: { label: 'Living', pos: [-3.5, EYE_HEIGHT, 2.5], target: [-1, 1.3, -1] },
+  'Kitchen & Dining': { label: 'Kitchen', pos: [2.2, EYE_HEIGHT, 2.6], target: [2.6, 1.1, -1.5] },
+  'Master Bedroom': { label: 'Bedroom', pos: [3.5, 3.125 + EYE_HEIGHT, 2.2], target: [3.5, 3.125 + 1.2, -1.5] },
+  Balcony: { label: 'Balcony', pos: [0, EYE_HEIGHT, 5.8], target: [0, 1.4, 0] },
 };
 const MACRO = { pos: [11, 13, 13], target: [0, 0, 0] };
 const NAV_HINTS = {
-  dollhouse: '<span class="hint-fine">Drag to orbit · Scroll to zoom</span><span class="hint-coarse">1-finger orbit · Pinch to zoom</span> · Roof hidden for cutaway view',
-  click: '<span class="hint-fine">Click</span><span class="hint-coarse">Tap</span> any floor spot to glide there · Drag to look around',
-  wasd: '<span class="hint-fine">WASD or Arrow keys to walk · Drag to look around</span><span class="hint-coarse">1-finger drag to look · Use Click-to-Move on touch</span>',
+  dollhouse: '<span class="hint-fine">Drag: 360° orbit · Scroll: dolly</span><span class="hint-coarse">1-finger: orbit · Pinch: dolly</span> · Ceiling cutaway active',
+  click: '<span class="hint-fine">Click floor</span><span class="hint-coarse">Tap floor</span> to raycast &amp; glide · Drag: look',
+  wasd: '<span class="hint-fine">WASD / Arrows: walk · Drag: look</span><span class="hint-coarse">1-finger: look · Use Raycast on touch</span>',
 };
 
 let ctx = null;
@@ -194,25 +195,31 @@ export default {
     const controlsHTML = `
       <div class="hud-cta-row">
         <span class="hud-cta-label">Scenario</span>
-        <div class="row" id="ls-scen">
+        <div class="hud-cta-grid-2" id="ls-scen">
           ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}">${s.label}</button>`).join('')}
         </div>
       </div>
       <label>Sun azimuth <input id="ls-az" type="range" min="0" max="360" step="1" /><output id="ls-az-o"></output></label>
-      <label>Sun elevation <input id="ls-el" type="range" min="-10" max="80" step="1" /><output id="ls-el-o"></output></label>
+      <label>Sun elevation <input id="ls-el" type="range" min="-10" max="90" step="1" /><output id="ls-el-o"></output></label>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Navigation</span>
-        <div class="row" id="ls-nav-mode">
-          <button data-nav="dollhouse" class="on" data-tip="Overhead 360° cutaway view">Dollhouse</button>
-          <button data-nav="click" data-tip="Click floor spot to glide there">Click-to-Move</button>
-          <button data-nav="wasd" data-tip="Walk freely with WASD / Arrows">WASD Walk</button>
+        <div class="hud-cta-stack">
+          <div class="hud-cta-grid-3" id="ls-nav-mode">
+            <button data-nav="dollhouse" class="on" data-tip="Overhead 360° orbit with ceiling cutaway">Cutaway</button>
+            <button data-nav="click" data-tip="Raycast floor target &amp; GSAP camera glide">Raycast</button>
+            <button data-nav="wasd" data-tip="First-person WASD walkthrough on floor colliders">FPS</button>
+          </div>
+          <div class="hud-cta-grid-2" id="ls-cutaway-floor">
+            <button data-floor="all" class="on">All Floors</button>
+            <button data-floor="l1">Level 1 Cut</button>
+          </div>
+          <p class="hud-nav-hint" id="ls-nav-hint">${NAV_HINTS.dollhouse}</p>
         </div>
       </div>
-      <p class="mono" id="ls-nav-hint" style="margin:0;font-size:11px;color:var(--text-subtle)">${NAV_HINTS.dollhouse}</p>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Waypoints</span>
-        <div class="row" id="ls-view">
-          ${Object.keys(WAYPOINTS).map((w) => `<button data-v="${w}">${w}</button>`).join('')}
+        <div class="hud-cta-grid-4" id="ls-view">
+          ${Object.entries(WAYPOINTS).map(([k, w]) => `<button data-v="${k}">${w.label}</button>`).join('')}
         </div>
       </div>
       <div class="hud-cta-row">
@@ -225,24 +232,26 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 01 // Real-Time Lighting & Spatial Illumination',
       title: 'Hybrid Architectural Lighting',
-      subtitle: 'Architectural Lightspace (duplex penthouse) — 6-zone time-of-day lightmap interpolation and 3-mode interactive tour.',
+      subtitle: 'Architectural Lightspace (rooftop duplex penthouse) — 4-state time-of-day lighting, 3-mode interactive tour, and GPU radiometric validation.',
       controls: controlsHTML,
       stages: {
-        Problem: '<p>Offline GI is physically rich but static; discrete lightmap swaps pop abruptly when scrubbing sun elevation, while hemisphere fill leaks sky light indoors. A double-height duplex penthouse spanning high noon, daylight, golden hour, and night needs smooth, leak-free indirect bounce and intuitive navigation in a browser.</p>',
-        Objective: '<p>Continuously interpolate precomputed indirect light (4 elevation keyframes across 6 <code>uv1</code> zones) alongside a dynamic direct sun, pair it with 3-mode virtual tour navigation, and validate the renderer’s falloff model.</p>',
-        'Technical Approach': `<ul><li>Linear sRGB pipeline &rarr; ACES Filmic output.</li><li>6-zone &times; 4-keyframe lightmaps on <code>uv1</code>, blended via 2-texture GLSL linear mix (<code>aoMap = null</code>).</li>
-          <li>DirectionalLight + PCFSoftShadowMap with on-demand shadow updates; zero HemisphereLight sky leak.</li>
-          <li>3-mode tour: <code>Click-to-Move</code> floor reticle, <code>WASD Walk</code> with low-poly <code>Collider_*</code> proxies, and <code>Dollhouse</code> ceiling cutaway.</li>
-          <li>Heatmap: per-material white clay override preserving blended <code>lightMap</code>, fixed reference scale.</li>
+        Problem: '<p>Offline GI is physically rich but static; discrete lightmap swaps pop abruptly when scrubbing sun elevation, while uncalibrated fill leaks sky light indoors. A rooftop double-height duplex spanning high noon, daylight, golden hour, and night needs smooth direct-to-indirect lighting transitions and intuitive multi-mode navigation in a browser.</p>',
+        Objective: '<p>Pair 4 canonical solar keyframes (High Noon, Natural Daylight, Golden Hour, Night Gathering) with smooth horizon fade and <code>uv1</code> lightmaps, provide <code>Cutaway</code> (All Floors / Level 1 Cut), <code>Raycast</code>, and <code>FPS</code> navigation, and verify the renderer’s physical falloff model on GPU.</p>',
+        'Technical Approach': `<ul><li>Linear sRGB working space &rarr; ACES Filmic tone mapping; 4 scenarios (75&deg;, 40&deg;, 12&deg;, &minus;8&deg;) with <code>smoothstep(0&deg;&ndash;12&deg;)</code> horizon fade.</li>
+          <li>6-zone Draco <code>penthouse.glb</code> (<code>LM_struct1</code>, <code>LM_struct2</code>, <code>Ceiling</code>, <code>LM_living</code>, <code>LM_kitchen</code>, <code>LM_bed1</code>, <code>LM_circ</code> + <code>NoLM_*</code>) and rooftop <code>city_env.glb</code> skyline with <code>uv1</code> lightmaps (<code>aoMap = null</code>).</li>
+          <li>DirectionalLight + PCFSoftShadowMap paired with eased GSAP transitions (<code>power4.inOut</code> / <code>power3.inOut</code>).</li>
+          <li>3-mode tour: <code>Cutaway</code> (constrained orbit + <code>Y = 2.85 m</code> Level 1 section clip), <code>Raycast</code> (<code>Collider_Floor</code> ray-glide), and <code>FPS</code> (WASD eye-level walkthrough).</li>
+          <li>Heatmap: per-material white clay override preserving <code>uv1</code> <code>lightMap</code> against a fixed reference scale.</li>
           <li>Validation: <code>E_rel &prop; I&middot;cos&theta;/d&sup2;</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,
-        Implementation: '<p class="muted">Scaffold: procedural geometry and placeholder lightmaps with 3-mode navigation UI; upgrading to continuous elevation bracketing (&minus;10&deg; to 90&deg;), 6-zone FloatType registry, and Draco <code>.glb</code> + KTX2 (UASTC linear) Cycles bakes.</p>',
+        Implementation: '<p class="muted">Draco <code>penthouse.glb</code> and <code>city_env.glb</code> load in parallel via the shared <code>LoadingManager</code> with hidden procedural fallbacks; currently using 4 procedural <code>uv1</code> placeholder lightmaps while awaiting the 24 Cycles <code>.ktx2</code> bakes and continuous 2-texture GLSL elevation bracketing (&minus;10&deg; to 90&deg;).</p>',
         Evaluation: '<p>Live GPU readback results are shown in the metrics table above (also exported to <code>window.__STELLALAB_TELEMETRY__</code>).</p>',
-        Limitations: '<ul><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>No real-time planar or screen-space reflections (SSR).</li><li>Relative, uncalibrated illuminance &mdash; no lux metering claims.</li></ul>',
+        Limitations: '<ul><li>Placeholder <code>uv1</code> lightmaps currently swap per scenario until the 6-zone Cycles <code>.ktx2</code> bakes and 2-texture GLSL mix land.</li><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>No real-time planar or screen-space reflections (SSR); relative, uncalibrated illuminance &mdash; no lux metering claims.</li></ul>',
       },
     });
 
     // Lightmaps preloaded for instant switching
     const lightmaps = {
+      midday: makePlaceholderLightmap({ r: 0.96, g: 0.98, b: 1.0 }, 1.05),
       daylight: makePlaceholderLightmap({ r: 0.85, g: 0.92, b: 1.0 }, 0.9),
       golden: makePlaceholderLightmap({ r: 1.0, g: 0.72, b: 0.45 }, 0.75),
       night: makePlaceholderLightmap({ r: 1.0, g: 0.78, b: 0.55 }, 0.55),
@@ -257,40 +266,146 @@ export default {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...MACRO.target);
     controls.enableDamping = true;
-    controls.maxPolarAngle = Math.PI * 0.49;
+    controls.dampingFactor = 0.06;
+    const applyNavConstraints = (mode) => {
+      const isCutaway = mode === 'dollhouse';
+      controls.enablePan = false;
+      controls.enableZoom = isCutaway;
+      controls.minDistance = isCutaway ? 13 : 0.1;
+      controls.maxDistance = isCutaway ? 28 : 0.1;
+      controls.minPolarAngle = isCutaway ? 0.2 : Math.PI * 0.18;
+      controls.maxPolarAngle = isCutaway ? Math.PI * 0.36 : Math.PI * 0.82;
+    };
+    applyNavConstraints('dollhouse');
 
-    const { group, meshes, ceiling } = buildPenthouse(lightmaps);
-    scene.add(group);
+    const prevLocalClipping = renderer.localClippingEnabled;
+    renderer.localClippingEnabled = true;
+    const level1Plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 2.85);
+    const penthouseMaterials = new Set();
+
+    const fallback = buildPenthouse(lightmaps);
+    fallback.group.visible = false;
+    scene.add(fallback.group);
+
+    const meshes = [];
+    let ceiling = fallback.ceiling;
+    let walkMeshes = [];
+    const uniforms = { uRefScale: { value: HEATMAP_REF } };
+    const originals = new Map();
+    const clays = new Map();
+
+    const registerMeshes = (list, { fromGlb = false } = {}) => {
+      meshes.length = 0;
+      originals.clear();
+      clays.clear();
+      penthouseMaterials.clear();
+      walkMeshes = [];
+      for (const m of list) {
+        if (m.name === 'Ceiling') ceiling = m;
+        if (m.name === 'Collider_Floor') { m.visible = false; walkMeshes = [m]; continue; }
+        if (m.name === 'Collider_Walls') { m.visible = false; continue; }
+        if (!m.isMesh) continue;
+        if (fromGlb) {
+          m.castShadow = true;
+          m.receiveShadow = true;
+        }
+        if (m.material) penthouseMaterials.add(m.material);
+        if (m.name.startsWith('NoLM_')) continue;
+        m.material.aoMap = null;
+        m.material.lightMap = lightmaps.daylight;
+        m.material.lightMapIntensity = 1;
+        m.material.needsUpdate = true;
+        const clay = makeClayHeatmapMaterial(m.material, uniforms);
+        penthouseMaterials.add(clay);
+        meshes.push(m);
+        originals.set(m, m.material);
+        clays.set(m, clay);
+      }
+      if (!walkMeshes.length) {
+        walkMeshes = list.filter((m) => m.name === 'Floor' || m.name === 'Mezzanine slab' || m.name === 'Balcony');
+      }
+    };
+
     let alive = true;
-    const draco = new DRACOLoader();
-    draco.setDecoderPath('/draco/');
-    const gltfLoader = new GLTFLoader(loadingManager);
-    gltfLoader.setDRACOLoader(draco);
-    if (DEFAULT_PENTHOUSE_GLB) {
-      group.visible = false;
-      const loadPenthouse = () =>
-        loadGlbWithRetry(gltfLoader, DEFAULT_PENTHOUSE_GLB, { isAlive: () => alive })
-          .then((gltf) => {
-            if (!alive) { disposeObject(gltf.scene); return; }
-            scene.add(gltf.scene);
-          })
-          .catch(() => {
-            if (alive) showAssetRetryBanner(root, 'penthouse.glb', loadPenthouse);
-          });
-      await loadPenthouse();
-      if (!alive) return;
-    }
-    // Exterior massing (skyline)
+    const bust = import.meta.env?.DEV ? `?t=${Date.now()}` : '';
+    const penthouseUrl = typeof window !== 'undefined' && window.__STELLALAB_LIGHTSPACE_GLB__ !== undefined
+      ? window.__STELLALAB_LIGHTSPACE_GLB__
+      : `${DEFAULT_PENTHOUSE_GLB}${bust}`;
+
     const city = new THREE.Group();
     const cityMat = new THREE.MeshStandardMaterial({ color: 0x5d6673, roughness: 0.9 });
     for (let i = 0; i < 40; i++) {
       const h = 10 + Math.random() * 40;
       const b = new THREE.Mesh(new THREE.BoxGeometry(4 + Math.random() * 4, h, 4 + Math.random() * 4), cityMat);
       const a = Math.random() * Math.PI * 2, r = 35 + Math.random() * 40;
-      b.position.set(Math.cos(a) * r, h / 2 - 30, Math.sin(a) * r);
+      b.position.set(Math.cos(a) * r, h / 2 - 48, Math.sin(a) * r);
       city.add(b);
     }
+    city.visible = false;
     scene.add(city);
+
+    const cityUrl = typeof window !== 'undefined' && window.__STELLALAB_LIGHTSPACE_CITY_GLB__ !== undefined
+      ? window.__STELLALAB_LIGHTSPACE_CITY_GLB__
+      : `${DEFAULT_CITY_GLB}${bust}`;
+
+    const draco = (penthouseUrl || cityUrl) ? new DRACOLoader().setDecoderPath('/draco/') : null;
+    const gltfLoader = draco ? new GLTFLoader(loadingManager).setDRACOLoader(draco) : null;
+    const loadPromises = [];
+
+    if (penthouseUrl) {
+      const loadPenthouse = () =>
+        loadGlbWithRetry(gltfLoader, penthouseUrl, { isAlive: () => alive })
+          .then((gltf) => {
+            if (!alive) { disposeObject(gltf.scene); return; }
+            scene.remove(fallback.group);
+            disposeObject(fallback.group);
+            const glbMeshes = [];
+            gltf.scene.traverse((c) => { if (c.isMesh) glbMeshes.push(c); });
+            registerMeshes(glbMeshes, { fromGlb: true });
+            scene.add(gltf.scene);
+          })
+          .catch(() => {
+            if (!alive) return;
+            fallback.group.visible = true;
+            registerMeshes(fallback.meshes);
+            showAssetRetryBanner(root, 'penthouse.glb', loadPenthouse);
+          });
+      loadPromises.push(loadPenthouse());
+    } else {
+      fallback.group.visible = true;
+      registerMeshes(fallback.meshes);
+    }
+
+    if (cityUrl) {
+      const loadCity = () =>
+        loadGlbWithRetry(gltfLoader, cityUrl, { isAlive: () => alive })
+          .then((gltf) => {
+            if (!alive) { disposeObject(gltf.scene); return; }
+            scene.remove(city);
+            disposeObject(city);
+            gltf.scene.traverse((c) => {
+              if (c.isMesh) {
+                c.castShadow = false;
+                c.receiveShadow = true;
+              }
+            });
+            scene.add(gltf.scene);
+          })
+          .catch(() => {
+            if (!alive) return;
+            city.visible = true;
+            showAssetRetryBanner(root, 'city_env.glb', loadCity);
+          });
+      loadPromises.push(loadCity());
+    } else {
+      city.visible = true;
+    }
+
+    if (loadPromises.length) {
+      await Promise.all(loadPromises);
+      draco?.dispose();
+      if (!alive) return;
+    }
 
     const sun = new THREE.DirectionalLight(0xfff1dd, 3);
     sun.castShadow = true;
@@ -304,11 +419,7 @@ export default {
     cove.position.set(-2, 5.4, -1);
     scene.add(cove);
 
-    const state = { scenario: 'daylight', az: 135, el: 45, heat: false, view: 'dollhouse', navMode: 'dollhouse', keys: new Set() };
-    const uniforms = { uRefScale: { value: HEATMAP_REF } };
-    const originals = new Map(meshes.map((m) => [m, m.material]));
-    const clays = new Map(meshes.map((m) => [m, makeClayHeatmapMaterial(m.material, uniforms)]));
-    const walkMeshes = meshes.filter((m) => m.name === 'Floor' || m.name === 'Mezzanine slab' || m.name === 'Balcony');
+    const state = { scenario: 'daylight', az: 135, el: 45, heat: false, view: 'dollhouse', navMode: 'dollhouse', floor: 'all', keys: new Set() };
 
     // Subtle floor target reticle ring for Click-to-Move mode
     const reticle = new THREE.Mesh(
@@ -328,10 +439,12 @@ export default {
       const s = LIGHTING_SCENARIOS[state.scenario];
       const dir = sunDirection(state.az, state.el);
       sun.position.copy(dir.multiplyScalar(25));
-      sun.visible = s.sun && state.el > 0;
+      const horizonFade = THREE.MathUtils.smoothstep(state.el, 0, 12);
+      sun.intensity = 3.0 * horizonFade;
+      sun.visible = horizonFade > 0.001;
       // Delta-fill only for the deviation from the canonical baked angle (avoid double-counting the baked sky)
       const dev = s.sun ? Math.abs(state.el - s.sunElevationDeg) / 90 : 0;
-      hemi.intensity = 0.6 * dev;
+      hemi.intensity = 0.6 * dev * horizonFade;
       azOut.textContent = `${Math.round(state.az)}°`;
       elOut.textContent = `${Math.round(state.el)}°`;
     };
@@ -342,8 +455,8 @@ export default {
         originals.get(m).lightMap = lightmaps[id];
         clays.get(m).lightMap = lightmaps[id];
       }
-      const bg = new THREE.Color(id === 'night' ? 0x0b0f1a : id === 'golden' ? 0xd99a6c : 0x9fb6cc);
-      sun.color.set(id === 'golden' ? 0xffb070 : 0xfff1dd);
+      const bg = new THREE.Color(id === 'night' ? 0x0b0f1a : id === 'golden' ? 0xd99a6c : id === 'midday' ? 0xaec6de : 0x9fb6cc);
+      sun.color.set(id === 'golden' ? 0xffb070 : id === 'midday' ? 0xfff8ef : 0xfff1dd);
       scene.fog.color = scene.background;
 
       if (ctx?.scenTween) ctx.scenTween.kill();
@@ -375,21 +488,50 @@ export default {
       });
       if (ctx) ctx.scenTween = tween;
     };
+    const applyFloorCut = () => {
+      const activeCut = state.navMode === 'dollhouse' && state.floor === 'l1';
+      const clip = activeCut ? [level1Plane] : [];
+      for (const mat of penthouseMaterials) mat.clippingPlanes = clip;
+      const floorRow = document.getElementById('ls-cutaway-floor');
+      if (floorRow) {
+        floorRow.hidden = state.navMode !== 'dollhouse';
+        floorRow.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.floor === state.floor));
+      }
+    };
     const setHeat = (on) => {
       state.heat = on;
       for (const m of meshes) m.material = on ? clays.get(m) : originals.get(m);
       document.getElementById('ls-heat').classList.toggle('on', on);
       publish();
     };
+    let isGliding = false;
     const goTo = (name) => {
       state.view = name;
       const isDollhouse = name === 'dollhouse';
       const wp = isDollhouse ? MACRO : WAYPOINTS[name];
       if (!wp) return;
+      gsap.killTweensOf([camera.position, controls.target]);
+      isGliding = true;
+      controls.enabled = false;
       ceiling.visible = !isDollhouse; // Dollhouse cutaway hides the roof automatically
-      controls.maxPolarAngle = isDollhouse ? Math.PI * 0.49 : Math.PI * 0.85;
-      gsap.to(camera.position, { x: wp.pos[0], y: wp.pos[1], z: wp.pos[2], duration: 1.4, ease: 'power3.inOut' });
-      gsap.to(controls.target, { x: wp.target[0], y: wp.target[1], z: wp.target[2], duration: 1.4, ease: 'power3.inOut' });
+      applyFloorCut();
+      let target = wp.target;
+      if (!isDollhouse) {
+        const dir = new THREE.Vector3(...wp.target).sub(new THREE.Vector3(...wp.pos)).normalize().multiplyScalar(0.1);
+        target = [wp.pos[0] + dir.x, wp.pos[1] + dir.y, wp.pos[2] + dir.z];
+      }
+      gsap.to(camera.position, {
+        x: wp.pos[0], y: wp.pos[1], z: wp.pos[2],
+        duration: 1.75, ease: 'power4.inOut',
+        onUpdate: () => camera.lookAt(controls.target),
+        onComplete: () => {
+          isGliding = false;
+          applyNavConstraints(isDollhouse ? 'dollhouse' : state.navMode);
+          controls.enabled = true;
+          controls.update();
+        },
+      });
+      gsap.to(controls.target, { x: target[0], y: target[1], z: target[2], duration: 1.75, ease: 'power4.inOut' });
       document.querySelectorAll('#ls-view button').forEach((b) => b.classList.toggle('on', b.dataset.v === name));
     };
     const setNavMode = (mode) => {
@@ -404,7 +546,11 @@ export default {
         goTo('Living');
       } else {
         ceiling.visible = true;
-        controls.maxPolarAngle = Math.PI * 0.85;
+        applyFloorCut();
+        applyNavConstraints(mode);
+        const lookDir = new THREE.Vector3();
+        camera.getWorldDirection(lookDir);
+        controls.target.copy(camera.position).addScaledVector(lookDir, 0.1);
       }
     };
 
@@ -441,6 +587,12 @@ export default {
     root.querySelector('#ls-nav-mode').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (b) setNavMode(b.dataset.nav);
+    });
+    root.querySelector('#ls-cutaway-floor').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      state.floor = b.dataset.floor;
+      applyFloorCut();
     });
     root.querySelector('#ls-view').addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -482,11 +634,23 @@ export default {
       raycaster.setFromCamera(ndc, camera);
       const hit = raycaster.intersectObjects(walkMeshes, false)[0];
       if (!hit) return;
-      const look = controls.target.clone().sub(camera.position);
+      gsap.killTweensOf([camera.position, controls.target]);
+      isGliding = true;
+      controls.enabled = false;
+      const look = controls.target.clone().sub(camera.position).normalize().multiplyScalar(0.1);
       const nextPos = new THREE.Vector3(hit.point.x, hit.point.y + EYE_HEIGHT, hit.point.z);
       const nextTarget = nextPos.clone().add(look);
-      gsap.to(camera.position, { x: nextPos.x, y: nextPos.y, z: nextPos.z, duration: 0.9, ease: 'power2.out' });
-      gsap.to(controls.target, { x: nextTarget.x, y: nextTarget.y, z: nextTarget.z, duration: 0.9, ease: 'power2.out' });
+      gsap.to(camera.position, {
+        x: nextPos.x, y: nextPos.y, z: nextPos.z,
+        duration: 1.25, ease: 'power3.inOut',
+        onUpdate: () => camera.lookAt(controls.target),
+        onComplete: () => {
+          isGliding = false;
+          controls.enabled = true;
+          controls.update();
+        },
+      });
+      gsap.to(controls.target, { x: nextTarget.x, y: nextTarget.y, z: nextTarget.z, duration: 1.25, ease: 'power3.inOut' });
     };
     const onKeyDown = (e) => state.keys.add(e.code);
     const onKeyUp = (e) => state.keys.delete(e.code);
@@ -502,7 +666,7 @@ export default {
     const fwd = new THREE.Vector3();
     const right = new THREE.Vector3();
     const move = new THREE.Vector3();
-    ctx = { scene, camera, renderer, cove, controls, lightmaps, clays, originals, scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp };
+    ctx = { scene, camera, renderer, prevLocalClipping, cove, controls, lightmaps, clays, originals, scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp, cancelLoad: () => { alive = false; } };
     sm.setView({
       scene,
       camera,
@@ -526,12 +690,14 @@ export default {
             camera.position.z = THREE.MathUtils.clamp(camera.position.z, -4.5, 7.0);
           }
         }
-        controls.update();
+        if (!isGliding) controls.update();
       },
     });
   },
   unmount() {
     if (!ctx) return;
+    ctx.cancelLoad?.();
+    if (ctx.renderer) ctx.renderer.localClippingEnabled = ctx.prevLocalClipping;
     ctx.scenTween?.kill();
     gsap.killTweensOf([ctx.camera.position, ctx.controls.target, ctx.cove, ctx.scene.background]);
     ctx.renderer?.domElement?.removeEventListener('pointermove', ctx.onPointerMove);

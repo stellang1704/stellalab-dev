@@ -94,7 +94,8 @@ export function heatmapColor(t) {
 
 /** Canonical bake definitions (must match the Blender Cycles bakes). */
 export const LIGHTING_SCENARIOS = Object.freeze({
-  daylight: { id: 'daylight', label: 'Natural Daylight', sunElevationDeg: 45, sunAzimuthDeg: 135, sun: true, coveLed: 0 },
+  midday: { id: 'midday', label: 'High Noon', sunElevationDeg: 75, sunAzimuthDeg: 165, sun: true, coveLed: 0 },
+  daylight: { id: 'daylight', label: 'Natural Daylight', sunElevationDeg: 40, sunAzimuthDeg: 135, sun: true, coveLed: 0 },
   golden: { id: 'golden', label: 'Golden Hour', sunElevationDeg: 12, sunAzimuthDeg: 250, sun: true, coveLed: 0.35 },
-  night: { id: 'night', label: 'Night Gathering', sunElevationDeg: -10, sunAzimuthDeg: 0, sun: false, coveLed: 1 },
+  night: { id: 'night', label: 'Night Gathering', sunElevationDeg: -8, sunAzimuthDeg: 260, sun: false, coveLed: 1 },
 });
