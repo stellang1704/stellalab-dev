@@ -7,9 +7,10 @@ import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
+import { loadGlbWithRetry, showAssetRetryBanner } from '../core/assets.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
-import { caseStudy, fmt } from '../core/ui.js';
+import { applyHudViewOffset, caseStudy, fmt } from '../core/ui.js';
 import { clientToNdc } from '../core/viewport.js';
 import {
   ARM_SPEC,
@@ -542,108 +543,108 @@ function resolveGlbMaterial(name, mats) {
  * onto the ARM_SPEC kinematic nodes, classifies Shell/Gear/Core/Gripper parts,
  * and hides the procedural placeholder once loaded.
  */
-function attachOptionalGlb(url, { rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive }, mats, pickables, stencilMats) {
-  if (!url) return;
+function attachOptionalGlb(url, { root, rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats) {
+  if (!url) return Promise.resolve();
+  proceduralParts.forEach((p) => (p.visible = false));
   const draco = new DRACOLoader();
   draco.setDecoderPath('/draco/');
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader(loadingManager);
   loader.setDRACOLoader(draco);
-  loader.load(
-    url,
-    (gltf) => {
-      if (!isAlive()) {
-        disposeObject(gltf.scene);
-        draco.dispose();
-        return;
-      }
-      const partNames = ['Part_BaseStatic', 'Part_J0_BaseYaw', 'Part_J1_Shoulder', 'Part_J2_Elbow', 'Part_J3_Wrist'];
-      let attached = 0;
-      const newPickables = [];
-      partNames.forEach((pName, idx) => {
-        const part = gltf.scene.getObjectByName(pName);
-        const target = idx === 0 ? rootNode : jointNodes[idx - 1];
-        if (!part || !target) return;
-        part.position.set(0, 0, 0);
-        part.rotation.set(0, 0, 0);
-        const shellMeshes = [];
-        part.traverse((child) => {
-          if (!child.isMesh) return;
-          const isShell = child.name.startsWith('Shell_');
-          const isGear = child.name.startsWith('Gear_');
-          child.material = resolveGlbMaterial(child.name, mats);
-          child.castShadow = true;
-          child.receiveShadow = true;
-          const category = isShell ? 'Shell' : isGear ? 'Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Core';
-          tagPart(child, child.name, category, Math.max(0, idx - 1), isShell);
-          if (isShell) shellMeshes.push(child);
-          newPickables.push(child);
-          if (isGear && idx > 0) {
-            child.userData.isGlbGear = true;
-            jointGears[idx - 1] = child;
-          }
-          if (child.name === 'Gripper_L') gripperRefs.left = child;
-          if (child.name === 'Gripper_R') gripperRefs.right = child;
+  const runLoad = () =>
+    loadGlbWithRetry(loader, url, { isAlive })
+      .then((gltf) => {
+        if (!isAlive()) {
+          disposeObject(gltf.scene);
+          return;
+        }
+        const partNames = ['Part_BaseStatic', 'Part_J0_BaseYaw', 'Part_J1_Shoulder', 'Part_J2_Elbow', 'Part_J3_Wrist'];
+        let attached = 0;
+        const newPickables = [];
+        partNames.forEach((pName, idx) => {
+          const part = gltf.scene.getObjectByName(pName);
+          const target = idx === 0 ? rootNode : jointNodes[idx - 1];
+          if (!part || !target) return;
+          part.position.set(0, 0, 0);
+          part.rotation.set(0, 0, 0);
+          const shellMeshes = [];
+          part.traverse((child) => {
+            if (!child.isMesh) return;
+            const isShell = child.name.startsWith('Shell_');
+            const isGear = child.name.startsWith('Gear_');
+            child.material = resolveGlbMaterial(child.name, mats);
+            child.castShadow = true;
+            child.receiveShadow = true;
+            const category = isShell ? 'Shell' : isGear ? 'Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Core';
+            tagPart(child, child.name, category, Math.max(0, idx - 1), isShell);
+            if (isShell) shellMeshes.push(child);
+            newPickables.push(child);
+            if (isGear && idx > 0) {
+              child.userData.isGlbGear = true;
+              jointGears[idx - 1] = child;
+            }
+            if (child.name === 'Gripper_L') gripperRefs.left = child;
+            if (child.name === 'Gripper_R') gripperRefs.right = child;
+          });
+          if (stencilMats) shellMeshes.forEach((m) => attachStencilPair(m, stencilMats));
+          target.add(part);
+          attached++;
         });
-        if (stencilMats) shellMeshes.forEach((m) => attachStencilPair(m, stencilMats));
-        target.add(part);
-        attached++;
-      });
-      if (attached > 0) {
-        proceduralParts.forEach((p) => (p.visible = false));
-        pickables.length = 0;
-        pickables.push(...newPickables);
-      }
-      draco.dispose();
-    },
-    undefined,
-    () => draco.dispose(),
-  );
+        if (attached > 0) {
+          pickables.length = 0;
+          pickables.push(...newPickables);
+        }
+      })
+      .catch(() => {
+        if (isAlive()) showAssetRetryBanner(root, 'robotic_arm.glb', runLoad);
+      })
+      .finally(() => draco.dispose());
+  return runLoad();
 }
 
-function attachOptionalWorkcell(url, { scene, proceduralWorkcell, isAlive }, mats) {
-  if (!url) return;
+function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive, loadingManager }, mats) {
+  if (!url) return Promise.resolve();
+  if (proceduralWorkcell) proceduralWorkcell.visible = false;
   const draco = new DRACOLoader();
   draco.setDecoderPath('/draco/');
-  const loader = new GLTFLoader();
+  const loader = new GLTFLoader(loadingManager);
   loader.setDRACOLoader(draco);
-  loader.load(
-    url,
-    (gltf) => {
-      if (!isAlive()) {
-        disposeObject(gltf.scene);
-        draco.dispose();
-        return;
-      }
-      const wc = gltf.scene.getObjectByName('Workcell_Root') || gltf.scene;
-      wc.traverse((child) => {
-        if (!child.isMesh) return;
-        if (/Holes/i.test(child.name)) {
-          child.material = mats.hole;
-          child.position.y += 0.002;
-        } else if (/Ruler/i.test(child.name)) {
-          child.material = mats.ruler;
-          child.position.y += 0.003;
-        } else if (child.name.startsWith('Table_')) {
-          child.material = mats.table;
-        } else {
-          child.material = mats.chrome;
+  const runLoad = () =>
+    loadGlbWithRetry(loader, url, { isAlive })
+      .then((gltf) => {
+        if (!isAlive()) {
+          disposeObject(gltf.scene);
+          return;
         }
-        child.castShadow = !/Holes|Ruler/i.test(child.name);
-        child.receiveShadow = true;
-      });
-      scene.add(wc);
-      if (proceduralWorkcell) proceduralWorkcell.visible = false;
-      draco.dispose();
-    },
-    undefined,
-    () => draco.dispose(),
-  );
+        const wc = gltf.scene.getObjectByName('Workcell_Root') || gltf.scene;
+        wc.traverse((child) => {
+          if (!child.isMesh) return;
+          if (/Holes/i.test(child.name)) {
+            child.material = mats.hole;
+            child.position.y += 0.002;
+          } else if (/Ruler/i.test(child.name)) {
+            child.material = mats.ruler;
+            child.position.y += 0.003;
+          } else if (child.name.startsWith('Table_')) {
+            child.material = mats.table;
+          } else {
+            child.material = mats.chrome;
+          }
+          child.castShadow = !/Holes|Ruler/i.test(child.name);
+          child.receiveShadow = true;
+        });
+        scene.add(wc);
+      })
+      .catch(() => {
+        if (isAlive()) showAssetRetryBanner(root, 'workcell.glb', runLoad);
+      })
+      .finally(() => draco.dispose());
+  return runLoad();
 }
 
 export default {
   id: 'robotic-arm',
   title: 'Robotic Arm',
-  mount({ root, sm }) {
+  async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
       kicker: 'Pillar 03 // Forward Kinematics & Interactive Inspection',
@@ -847,8 +848,8 @@ export default {
     const workcellGlbUrl = typeof window !== 'undefined' && window.__STELLALAB_WORKCELL_GLB__ !== undefined
       ? window.__STELLALAB_WORKCELL_GLB__
       : `${DEFAULT_WORKCELL_GLB}${bust}`;
-    attachOptionalGlb(armGlbUrl, { rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive }, mats, pickables, stencilMats);
-    attachOptionalWorkcell(workcellGlbUrl, { scene, proceduralWorkcell, isAlive }, mats);
+    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, jointGears, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats);
+    const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loadingManager }, mats);
 
     const overlays = buildKinematicOverlays(scene);
     const angles = ARM_SPEC.joints.map(() => 0);
@@ -1069,24 +1070,37 @@ export default {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(0, 1.05, 0);
     controls.enableDamping = true;
+    // Keep camera above the y=0 optical breadboard surface
+    const MIN_CAMERA_Y = 0.08;
+    const clampOrbitToTable = () => {
+      if (controls.target.y < MIN_CAMERA_Y) controls.target.y = MIN_CAMERA_Y;
+      const dist = Math.max(camera.position.distanceTo(controls.target), 1e-4);
+      controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((MIN_CAMERA_Y - controls.target.y) / dist, -1, 1));
+    };
+    clampOrbitToTable();
     gsap.from(camera.position, { x: 5.5, y: 4.5, z: 6.2, duration: 1.5, ease: 'power3.out' });
 
-    // Shift frustum left of the HUD and slightly down below the fixed top navbar
     const applyViewOffset = (w, h) => {
       if (selectedOutline?.material?.resolution) selectedOutline.material.resolution.set(w, h);
-      const offsetY = -Math.round(h * 0.045);
-      const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
-      if (w > 900 && !hudCollapsed) {
-        const hudW = root.querySelector('.panel.case')?.getBoundingClientRect().width || 480;
-        camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
-      } else {
-        camera.setViewOffset(w, h, 0, offsetY, w, h);
-      }
+      applyHudViewOffset(camera, root, w, h);
     };
 
     update(false);
     ctx = { scene, envRT, controls, onDown, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
-    sm.setView({ scene, camera, update: () => controls.update(), resize: applyViewOffset });
+    sm.setView({
+      scene,
+      camera,
+      update: () => {
+        clampOrbitToTable();
+        controls.update();
+      },
+      resize: applyViewOffset,
+    });
+
+    await Promise.all([armGlbPromise, workcellGlbPromise]);
+    if (!alive) return;
+    setAngles();
+    update();
   },
   unmount() {
     if (!ctx) return;
