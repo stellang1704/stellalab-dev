@@ -58,8 +58,9 @@ export class SceneManager {
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
+    const el = this.renderer.domElement;
+    const w = el.clientWidth || window.innerWidth;
+    const h = el.clientHeight || window.innerHeight;
     this.renderer.setPixelRatio(cappedDpr());
     this.renderer.setSize(w, h, false);
     const cam = this.view?.camera;

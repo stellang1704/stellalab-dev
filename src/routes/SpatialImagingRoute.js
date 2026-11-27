@@ -367,21 +367,21 @@ export default {
       controls: `
         <div class="hud-cta-row">
           <span class="hud-cta-label">Mode</span>
-          <div class="row" id="si-mode"><button data-m="cal" class="on">Calibration plane</button><button data-m="scan">Diorama scan</button></div>
+          <div class="row" id="si-mode"><button data-m="cal" class="on" data-tip="4.0 × 3.0 m planar target for RMSE &amp; span check">Calibration plane</button><button data-m="scan" data-tip="Flyable 4-sector holographic urban dioramas">Diorama scan</button></div>
         </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Target</span>
-          <div class="row" id="si-tilt"><button data-t="0" class="on">0° plane</button><button data-t="30">30° tilt</button></div>
+          <div class="row" id="si-tilt"><button data-t="0" class="on" data-tip="Fronto-parallel calibration plane at 5.0 m">0° plane</button><button data-t="30" data-tip="30° yaw-tilted calibration plane at 5.0 m">30° tilt</button></div>
         </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Scan sector</span>
-          <div class="hud-cta-grid-2" id="si-sector">${SECTOR_LIST.map((s) => `<button data-s="${s.id}">${s.shortLabel}</button>`).join('')}</div>
+          <div class="hud-cta-grid-2" id="si-sector">${SECTOR_LIST.map((s) => `<button data-s="${s.id}" data-tip="${s.code} — ${s.regime}">${s.shortLabel}</button>`).join('')}</div>
         </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Overlays</span>
           <div class="row" id="si-overlays">
-            <button id="si-wire-toggle" class="on">Ground Truth</button>
-            <button id="si-pip-toggle" class="on">Z-Depth Feed</button>
+            <button id="si-wire-toggle" class="on" data-tip="Toggle X-ray holographic wireframe ground truth">Ground Truth</button>
+            <button id="si-pip-toggle" class="on" data-tip="Toggle live 2D Z-depth sensor monitor">Z-Depth Feed</button>
           </div>
         </div>
         <div id="si-sector-info" style="display:flex;flex-direction:column;gap:3px;margin:6px 0 2px;padding-top:10px;border-top:var(--border-hairline)">
@@ -400,11 +400,11 @@ export default {
         Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and measure resolution- and stride-aware calibration accuracy.</p>',
         'Technical Approach': `<ul>
           <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback), rows flipped bottom-to-top.</li>
-          <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>.</li>
+          <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>, <code>(cx, cy) = (W/2, H/2)</code> on the centered virtual sensor.</li>
           <li><code>P_world = camera.matrixWorld &middot; P_cam</code> across 5 resolution tiers (<code>160&times;120</code> to <code>1280&times;960</code>) with hardware-risk guard &amp; buffer reuse.</li>
           <li>Dual-pass ground truth: solid depth occluders + X-ray <code>EdgesGeometry</code> wireframe, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
-        Implementation: '<p class="muted">Zero-allocation CPU readback reconstruction, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
-        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) and reconstructed &Delta;X/&Delta;Y vs. ground truth, bounded by stride-aware pixel footprint.</p>',
+        Implementation: '<p class="muted">Preallocated CPU readback buffers, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
+        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) under idealized noise-free synthetic depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint.</p>',
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
     });

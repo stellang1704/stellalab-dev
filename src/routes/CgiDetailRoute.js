@@ -455,8 +455,12 @@ export default {
           <div class="cgi-gallery-head">
             <h2>Project Gallery</h2>
             <div class="cgi-gallery-controls">
-              <button type="button" class="cgi-gallery-arrow" data-dir="-1" aria-label="Scroll gallery left">&#8592;</button>
-              <button type="button" class="cgi-gallery-arrow" data-dir="1" aria-label="Scroll gallery right">&#8594;</button>
+              <button type="button" class="cgi-gallery-arrow" data-dir="-1" aria-label="Scroll gallery left">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
+              </button>
+              <button type="button" class="cgi-gallery-arrow" data-dir="1" aria-label="Scroll gallery right">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+              </button>
             </div>
           </div>
           <div class="cgi-gallery-track-wrap">

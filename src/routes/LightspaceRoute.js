@@ -196,7 +196,7 @@ export default {
       <div class="hud-cta-row">
         <span class="hud-cta-label">Scenario</span>
         <div class="hud-cta-grid-2" id="ls-scen">
-          ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}">${s.label}</button>`).join('')}
+          ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}" data-tip="${s.el}° elevation · ${s.az}° azimuth">${s.label}</button>`).join('')}
         </div>
       </div>
       <label>Sun azimuth <input id="ls-az" type="range" min="0" max="360" step="1" /><output id="ls-az-o"></output></label>
@@ -210,8 +210,8 @@ export default {
             <button data-nav="wasd" data-tip="First-person WASD walkthrough on floor colliders">FPS</button>
           </div>
           <div class="hud-cta-grid-2" id="ls-cutaway-floor">
-            <button data-floor="all" class="on">All Floors</button>
-            <button data-floor="l1">Level 1 Cut</button>
+            <button data-floor="all" class="on" data-tip="Show both duplex levels with ceiling cutaway">Level 1 &amp; 2</button>
+            <button data-floor="l1" data-tip="Section cut at Y = 2.85 m to inspect Level 1">Level 1 Only</button>
           </div>
           <p class="hud-nav-hint" id="ls-nav-hint">${NAV_HINTS.dollhouse}</p>
         </div>
@@ -219,12 +219,16 @@ export default {
       <div class="hud-cta-row">
         <span class="hud-cta-label">Waypoints</span>
         <div class="hud-cta-grid-4" id="ls-view">
-          ${Object.entries(WAYPOINTS).map(([k, w]) => `<button data-v="${k}">${w.label}</button>`).join('')}
+          ${Object.entries(WAYPOINTS).map(([k, w]) => `<button data-v="${k}" data-tip="Glide camera to ${k}">${w.label}</button>`).join('')}
         </div>
       </div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Overlay</span>
-        <div class="row"><button id="ls-heat">Relative illuminance heatmap</button></div>
+        <div class="row"><button id="ls-heat" data-tip="White-clay false-color irradiance proxy (not calibrated lux)">Relative illumination heatmap</button></div>
+      </div>
+      <div class="hud-cta-row">
+        <span class="hud-cta-label">WebXR</span>
+        <div class="row"><button id="ls-vr" disabled data-tip="Checking WebXR immersive-vr support...">Enter VR</button></div>
       </div>
       <div class="hud-section-divider">// GPU &amp; RADIOMETRIC VALIDATION</div>
       <table class="metrics" id="ls-metrics"></table>`;
@@ -232,20 +236,20 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 01 // Real-Time Lighting & Spatial Illumination',
       title: 'Hybrid Architectural Lighting',
-      subtitle: 'Architectural Lightspace (rooftop duplex penthouse) — 4-state time-of-day lighting, 3-mode interactive tour, and GPU radiometric validation.',
+      subtitle: 'Architectural Lightspace (rooftop duplex penthouse) — 4-state time-of-day lighting, 3-mode &amp; WebXR interactive tour, and GPU radiometric validation.',
       controls: controlsHTML,
       stages: {
         Problem: '<p>Offline GI is physically rich but static; discrete lightmap swaps pop abruptly when scrubbing sun elevation, while uncalibrated fill leaks sky light indoors. A rooftop double-height duplex spanning high noon, daylight, golden hour, and night needs smooth direct-to-indirect lighting transitions and intuitive multi-mode navigation in a browser.</p>',
-        Objective: '<p>Pair 4 canonical solar keyframes (High Noon, Natural Daylight, Golden Hour, Night Gathering) with smooth horizon fade and <code>uv1</code> lightmaps, provide <code>Cutaway</code> (All Floors / Level 1 Cut), <code>Raycast</code>, and <code>FPS</code> navigation, and verify the renderer’s physical falloff model on GPU.</p>',
-        'Technical Approach': `<ul><li>Linear sRGB working space &rarr; ACES Filmic tone mapping; 4 scenarios (75&deg;, 40&deg;, 12&deg;, &minus;8&deg;) with <code>smoothstep(0&deg;&ndash;12&deg;)</code> horizon fade.</li>
-          <li>6-zone Draco <code>penthouse.glb</code> (<code>LM_struct1</code>, <code>LM_struct2</code>, <code>Ceiling</code>, <code>LM_living</code>, <code>LM_kitchen</code>, <code>LM_bed1</code>, <code>LM_circ</code> + <code>NoLM_*</code>) and rooftop <code>city_env.glb</code> skyline with <code>uv1</code> lightmaps (<code>aoMap = null</code>).</li>
+        Objective: '<p>Pair 4 curated lighting states (High Noon, Natural Daylight, Golden Hour, Night Gathering) with smooth horizon fade and <code>uv1</code> lightmaps, provide <code>Cutaway</code> (Level 1 &amp; 2 / Level 1 Only), <code>Raycast</code>, <code>FPS</code>, and WebXR <code>immersive-vr</code> navigation, and verify the renderer’s physical falloff model on GPU.</p>',
+        'Technical Approach': `<ul><li>Linear sRGB working space &rarr; ACES Filmic tone mapping; 4 curated states (75&deg;, 40&deg;, 12&deg;, &minus;8&deg;) with <code>smoothstep(0&deg;&ndash;12&deg;)</code> horizon fade.</li>
+          <li>6-zone Draco <code>penthouse.glb</code> (<code>LM_struct1</code>, <code>LM_struct2</code> + cutaway <code>Ceiling</code> sharing <code>LM_struct2</code> UV1, <code>LM_living</code>, <code>LM_kitchen</code>, <code>LM_bed1</code>, <code>LM_circ</code> + <code>NoLM_*</code>) and rooftop <code>city_env.glb</code> skyline with <code>uv1</code> lightmaps (<code>aoMap = null</code>).</li>
           <li>DirectionalLight + PCFSoftShadowMap paired with eased GSAP transitions (<code>power4.inOut</code> / <code>power3.inOut</code>).</li>
-          <li>3-mode tour: <code>Cutaway</code> (constrained orbit + <code>Y = 2.85 m</code> Level 1 section clip), <code>Raycast</code> (<code>Collider_Floor</code> ray-glide), and <code>FPS</code> (WASD eye-level walkthrough).</li>
+          <li>3-mode tour: <code>Cutaway</code> (constrained orbit + <code>Y = 2.85 m</code> Level 1 section clip), <code>Raycast</code> (<code>Collider_Floor</code> ray-glide), and <code>FPS</code> (WASD eye-level walkthrough), plus WebXR <code>immersive-vr</code> controller teleportation.</li>
           <li>Heatmap: per-material white clay override preserving <code>uv1</code> <code>lightMap</code> against a fixed reference scale.</li>
           <li>Validation: <code>E_rel &prop; I&middot;cos&theta;/d&sup2;</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,
-        Implementation: '<p class="muted">Draco <code>penthouse.glb</code> and <code>city_env.glb</code> load in parallel via the shared <code>LoadingManager</code> with hidden procedural fallbacks; currently using 4 procedural <code>uv1</code> placeholder lightmaps while awaiting the 24 Cycles <code>.ktx2</code> bakes and continuous 2-texture GLSL elevation bracketing (&minus;10&deg; to 90&deg;).</p>',
+        Implementation: '<p class="muted">Draco <code>penthouse.glb</code> and <code>city_env.glb</code> load in parallel via the shared <code>LoadingManager</code> with hidden procedural fallbacks, paired with a WebXR <code>local-floor</code> <code>cameraRig</code> for <code>Collider_Floor</code> teleportation; currently using 4 procedural <code>uv1</code> placeholder lightmaps while awaiting the 24 Cycles <code>.ktx2</code> bakes and continuous 2-texture GLSL elevation bracketing (&minus;10&deg; to 90&deg;).</p>',
         Evaluation: '<p>Live GPU readback results are shown in the metrics table above (also exported to <code>window.__STELLALAB_TELEMETRY__</code>).</p>',
-        Limitations: '<ul><li>Placeholder <code>uv1</code> lightmaps currently swap per scenario until the 6-zone Cycles <code>.ktx2</code> bakes and 2-texture GLSL mix land.</li><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>No real-time planar or screen-space reflections (SSR); relative, uncalibrated illuminance &mdash; no lux metering claims.</li></ul>',
+        Limitations: '<ul><li>Placeholder <code>uv1</code> lightmaps currently swap per scenario until the 6-zone Cycles <code>.ktx2</code> bakes and 2-texture GLSL mix land.</li><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>WebXR <code>immersive-vr</code> requires a WebXR-capable headset or browser emulator (unavailable on Safari iOS or standard desktop browsers without XR).</li><li>No real-time planar or screen-space reflections (SSR); relative, uncalibrated illumination visualization proxy &mdash; no photometric lux metering claims.</li></ul>',
       },
     });
 
@@ -263,6 +267,9 @@ export default {
     scene.fog = new THREE.FogExp2(0x9fb6cc, 0.012);
     const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.05, 200);
     camera.position.set(...MACRO.pos);
+    const cameraRig = new THREE.Group();
+    cameraRig.add(camera);
+    scene.add(cameraRig);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...MACRO.target);
     controls.enableDamping = true;
@@ -663,15 +670,98 @@ export default {
     setScenario('daylight', false);
     ceiling.visible = false;
 
+    // WebXR immersive-vr setup: local-floor cameraRig + Collider_Floor controller teleportation
+    const prevXrEnabled = renderer.xr.enabled;
+    renderer.xr.enabled = true;
+    renderer.xr.setReferenceSpaceType('local-floor');
+    const vrBtn = root.querySelector('#ls-vr');
+    let activeXrSession = null;
+    const ctrlRayGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -6)]);
+    const ctrlRayMat = new THREE.LineBasicMaterial({ color: 0xa899fa, transparent: true, opacity: 0.75 });
+    const xrTempMat = new THREE.Matrix4();
+    const xrControllers = [0, 1].map((idx) => {
+      const ctrl = renderer.xr.getController(idx);
+      const rayLine = new THREE.Line(ctrlRayGeo, ctrlRayMat);
+      rayLine.visible = false;
+      ctrl.add(rayLine);
+      const onSelect = () => {
+        if (!renderer.xr.isPresenting || !walkMeshes.length) return;
+        xrTempMat.identity().extractRotation(ctrl.matrixWorld);
+        raycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+        raycaster.ray.direction.set(0, 0, -1).applyMatrix4(xrTempMat);
+        const hit = raycaster.intersectObjects(walkMeshes, false)[0];
+        if (hit) cameraRig.position.copy(hit.point);
+      };
+      ctrl.addEventListener('selectend', onSelect);
+      cameraRig.add(ctrl);
+      return { ctrl, rayLine, onSelect };
+    });
+
+    const onXrSessionStart = () => {
+      controls.enabled = false;
+      camera.clearViewOffset();
+      ceiling.visible = true;
+      cameraRig.position.set(0, 0, 2.5);
+      xrControllers.forEach((c) => { c.rayLine.visible = true; });
+      if (vrBtn) vrBtn.textContent = 'Exit VR';
+    };
+    const onXrSessionEnd = () => {
+      activeXrSession = null;
+      cameraRig.position.set(0, 0, 0);
+      xrControllers.forEach((c) => { c.rayLine.visible = false; });
+      ceiling.visible = state.navMode !== 'dollhouse';
+      applyHudViewOffset(camera, root, window.innerWidth, window.innerHeight);
+      controls.enabled = true;
+      controls.update();
+      if (vrBtn) vrBtn.textContent = 'Enter VR';
+    };
+    renderer.xr.addEventListener('sessionstart', onXrSessionStart);
+    renderer.xr.addEventListener('sessionend', onXrSessionEnd);
+
+    if (vrBtn && 'xr' in navigator && navigator.xr?.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then((supported) => {
+        if (!alive || !vrBtn) return;
+        if (supported) {
+          vrBtn.disabled = false;
+          vrBtn.dataset.tip = 'Launch immersive-vr walkthrough (teleport on Collider_Floor)';
+        } else {
+          vrBtn.dataset.tip = 'WebXR immersive-vr unavailable on this device/browser';
+        }
+      }).catch(() => {
+        if (alive && vrBtn) vrBtn.dataset.tip = 'WebXR immersive-vr unavailable on this device/browser';
+      });
+      vrBtn.addEventListener('click', async () => {
+        if (activeXrSession) { await activeXrSession.end(); return; }
+        if (!navigator.xr) return;
+        try {
+          activeXrSession = await navigator.xr.requestSession('immersive-vr', {
+            optionalFeatures: ['local-floor', 'bounded-floor'],
+          });
+          await renderer.xr.setSession(activeXrSession);
+        } catch {
+          activeXrSession = null;
+        }
+      });
+    } else if (vrBtn) {
+      vrBtn.dataset.tip = 'WebXR immersive-vr unavailable on this device/browser';
+    }
+
     const fwd = new THREE.Vector3();
     const right = new THREE.Vector3();
     const move = new THREE.Vector3();
-    ctx = { scene, camera, renderer, prevLocalClipping, cove, controls, lightmaps, clays, originals, scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp, cancelLoad: () => { alive = false; } };
+    ctx = {
+      scene, camera, renderer, prevLocalClipping, prevXrEnabled, cove, controls, lightmaps, clays, originals,
+      scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp,
+      xrControllers, onXrSessionStart, onXrSessionEnd, ctrlRayGeo, ctrlRayMat,
+      getActiveXrSession: () => activeXrSession,
+      cancelLoad: () => { alive = false; },
+    };
     sm.setView({
       scene,
       camera,
-      resize: (w, h) => applyHudViewOffset(camera, root, w, h),
+      resize: (w, h) => { if (!renderer.xr.isPresenting) applyHudViewOffset(camera, root, w, h); },
       update: (dt) => {
+        if (renderer.xr.isPresenting) return;
         if (state.navMode === 'wasd' && state.keys.size) {
           camera.getWorldDirection(fwd);
           fwd.y = 0;
@@ -697,7 +787,16 @@ export default {
   unmount() {
     if (!ctx) return;
     ctx.cancelLoad?.();
-    if (ctx.renderer) ctx.renderer.localClippingEnabled = ctx.prevLocalClipping;
+    ctx.getActiveXrSession?.()?.end?.().catch(() => {});
+    if (ctx.renderer) {
+      ctx.renderer.localClippingEnabled = ctx.prevLocalClipping;
+      ctx.renderer.xr.removeEventListener('sessionstart', ctx.onXrSessionStart);
+      ctx.renderer.xr.removeEventListener('sessionend', ctx.onXrSessionEnd);
+      ctx.renderer.xr.enabled = ctx.prevXrEnabled;
+    }
+    ctx.xrControllers?.forEach(({ ctrl, onSelect }) => ctrl.removeEventListener('selectend', onSelect));
+    ctx.ctrlRayGeo?.dispose();
+    ctx.ctrlRayMat?.dispose();
     ctx.scenTween?.kill();
     gsap.killTweensOf([ctx.camera.position, ctx.controls.target, ctx.cove, ctx.scene.background]);
     ctx.renderer?.domElement?.removeEventListener('pointermove', ctx.onPointerMove);

@@ -3,7 +3,7 @@ import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
 import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 
-let scene, camera, tl, onMove, offTheme;
+let scene, camera, tl, onMove, onLeave, offTheme;
 
 const PROJECTS = [
   {
@@ -11,7 +11,7 @@ const PROJECTS = [
     no: '01',
     domain: 'Real-Time Lighting',
     title: 'Hybrid Architectural Lighting',
-    text: 'Continuous 4-keyframe uv1 lightmap interpolation + runtime solar irradiance, relative illuminance heatmap, and 1/d² · cos θ validation.',
+    text: '4-state uv1 lightmap switching + runtime solar irradiance, 3-mode & WebXR VR tour, relative illumination heatmap, and 1/d² · cos θ validation.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="var(--icon-highlight)" />
       <path d="M14.3 27a1.7 1.7 0 0 0 3.4 0" fill="var(--bg-surface)" />
@@ -44,7 +44,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK skeleton & trajectory, selective shell cutaway, and lever-arm HUD.',
+    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK/IK skeleton & trajectory, selective shell cutaway, and static-moment HUD.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
@@ -118,45 +118,146 @@ export default {
     camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 0, 9);
 
-    // Tech-Art point field around an articulated geometric core
+    // Tech-Art interactive point field around a Stella Octangula branding core
     const N = 4200;
     const pos = new Float32Array(N * 3);
     const darkCol = new Float32Array(N * 3);
     const lightCol = new Float32Array(N * 3);
+    const phase = new Float32Array(N);
     const c = new THREE.Color();
     for (let i = 0; i < N; i++) {
       const r = 3.2 + Math.random() * 2.8;
       const th = Math.random() * Math.PI * 2;
       const ph = Math.acos(2 * Math.random() - 1);
       pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.65, r * Math.sin(ph) * Math.sin(th)], i * 3);
+      phase[i] = Math.random() * Math.PI * 2;
       c.setHSL(0.72 + Math.random() * 0.1, 0.78, 0.56);
       darkCol.set([c.r, c.g, c.b], i * 3);
-      const shade = 0.22 + Math.random() * 0.34;
-      lightCol.set([shade, shade, shade], i * 3);
+      const shade = 0.16 + Math.random() * 0.20;
+      lightCol.set([shade * 0.9, shade * 0.92, shade * 1.15], i * 3);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const colorAttr = new THREE.BufferAttribute(new Float32Array(lightCol), 3);
     g.setAttribute('color', colorAttr);
-    const pointsMat = new THREE.PointsMaterial({ size: 0.028, vertexColors: true, transparent: true, opacity: 0.85 });
+    g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+
+    const pointsUniforms = {
+      uTime: { value: 0 },
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
+      uBaseSize: { value: 18.0 },
+      uOpacity: { value: 0.85 },
+      uCursor: { value: new THREE.Vector3(2.6, 0.45, 0) },
+      uHover: { value: 0 },
+      uAccent: { value: new THREE.Color(0x6fd3ff) },
+    };
+    const pointsMat = new THREE.ShaderMaterial({
+      uniforms: pointsUniforms,
+      vertexShader: `
+        attribute vec3 color;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        uniform float uBaseSize;
+        uniform vec3 uCursor;
+        uniform float uHover;
+        varying vec3 vColor;
+        varying float vBoost;
+        void main() {
+          vec4 worldPos = modelMatrix * vec4(position, 1.0);
+          vec3 radialDir = normalize(position + vec3(1e-5));
+          worldPos.xyz += radialDir * (sin(uTime * 0.85 + aPhase) * 0.035);
+
+          // Wide, gentle cursor repulsion with soft squared smoothstep falloff
+          vec3 toPt = worldPos.xyz - uCursor;
+          float dist = length(toPt);
+          float t = clamp(1.0 - dist / 3.6, 0.0, 1.0);
+          float sm = t * t * (3.0 - 2.0 * t);
+          float infl = sm * sm * uHover;
+          vec3 pushDir = dist > 1e-4 ? toPt / dist : vec3(0.0, 1.0, 0.0);
+          vec3 swirlDir = normalize(cross(pushDir, vec3(0.0, 1.0, 0.35)) + vec3(1e-4));
+          worldPos.xyz += (pushDir * 0.62 + swirlDir * 0.16) * infl;
+
+          vec4 mvPos = viewMatrix * worldPos;
+          gl_Position = projectionMatrix * mvPos;
+          gl_PointSize = uBaseSize * uPixelRatio * (1.0 + infl * 0.65) / max(-mvPos.z, 1.0);
+          vColor = color;
+          vBoost = infl;
+        }
+      `,
+      fragmentShader: `
+        uniform float uOpacity;
+        uniform vec3 uAccent;
+        varying vec3 vColor;
+        varying float vBoost;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float alpha = smoothstep(0.5, 0.14, d) * uOpacity * (1.0 + vBoost * 0.22);
+          vec3 col = mix(vColor, uAccent, vBoost * 0.65);
+          gl_FragColor = vec4(col, alpha);
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+    });
     const points = new THREE.Points(g, pointsMat);
 
-    const coreMat = new THREE.MeshStandardMaterial({ color: 0x1e1c28, roughness: 0.25, metalness: 0.85, flatShading: true });
-    const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.6, 1), coreMat);
-    const wireMat = new THREE.LineBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.35 });
-    const wire = new THREE.LineSegments(new THREE.WireframeGeometry(core.geometry), wireMat);
-    wire.scale.setScalar(1.06);
+    // Stella Octangula (interlocked star-tetrahedra) + precision optical calibration rings
+    const tetGeo = new THREE.TetrahedronGeometry(1.62, 0);
+    const coreMat = new THREE.MeshStandardMaterial({ color: 0x1e1c28, roughness: 0.24, metalness: 0.86, flatShading: true });
+    const edgeGeo = new THREE.EdgesGeometry(tetGeo);
+    const wireMat = new THREE.LineBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.45 });
 
-    const group = new THREE.Group();
-    group.add(points, core, wire);
-    group.position.set(2.6, 0.45, 0);
-    scene.add(group);
+    const tetGroupA = new THREE.Group();
+    const wireA = new THREE.LineSegments(edgeGeo, wireMat);
+    wireA.scale.setScalar(1.045);
+    tetGroupA.add(new THREE.Mesh(tetGeo, coreMat), wireA);
 
-    const hemi = new THREE.HemisphereLight(0x826df6, 0x141416, 0.8);
+    const tetGroupB = new THREE.Group();
+    const wireB = new THREE.LineSegments(edgeGeo, wireMat);
+    wireB.scale.setScalar(1.045);
+    tetGroupB.add(new THREE.Mesh(tetGeo, coreMat), wireB);
+    tetGroupB.rotation.set(Math.PI, Math.PI / 2, 0);
+
+    const ringMat = new THREE.LineBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.28 });
+    const ringGeo1 = new THREE.EdgesGeometry(new THREE.TorusGeometry(2.1, 0.008, 6, 96));
+    const ring1 = new THREE.LineSegments(ringGeo1, ringMat);
+    ring1.rotation.set(Math.PI * 0.36, 0.25, 0);
+    const ring2 = new THREE.LineSegments(ringGeo1, ringMat);
+    ring2.scale.setScalar(1.12);
+    ring2.rotation.set(-Math.PI * 0.28, -0.4, 0.3);
+
+    const stellaCore = new THREE.Group();
+    stellaCore.add(tetGroupA, tetGroupB);
+    stellaCore.position.set(3.65, 0.45, 0);
+
+    const ringsGroup = new THREE.Group();
+    ringsGroup.add(ring1, ring2);
+    ringsGroup.position.copy(stellaCore.position);
+
+    points.position.set(2.6, 0.45, 0);
+    const syncHeroScale = (w = window.innerWidth, h = window.innerHeight) => {
+      const isWide = w > h || w >= 900;
+      const s = isWide ? 1.5 : 1.0;
+      const x = isWide ? 3.65 : 2.6;
+      stellaCore.scale.setScalar(s);
+      stellaCore.position.x = x;
+      ringsGroup.scale.setScalar(s);
+      ringsGroup.position.x = x;
+    };
+    syncHeroScale();
+    scene.add(points, stellaCore, ringsGroup);
+
+    const hemi = new THREE.HemisphereLight(0xd4d4dc, 0x16161a, 1.05);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xa899fa, 2.5);
-    key.position.set(4, 5, 3);
+    const key = new THREE.DirectionalLight(0xf2f0ff, 2.4);
+    key.position.set(4, 5, 4);
     scene.add(key);
+    const rim = new THREE.DirectionalLight(0xa899fa, 1.2);
+    rim.position.set(-4, -2, -3);
+    scene.add(rim);
 
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
@@ -165,17 +266,24 @@ export default {
       scene.fog.color.setHex(hex);
       colorAttr.array.set(dark ? darkCol : lightCol);
       colorAttr.needsUpdate = true;
-      coreMat.color.setHex(dark ? 0x1e1c28 : 0xf0f0f2);
-      coreMat.metalness = dark ? 0.85 : 0.12;
-      coreMat.roughness = dark ? 0.25 : 0.55;
-      wireMat.color.setHex(dark ? 0x826df6 : 0x222226);
-      wireMat.opacity = dark ? 0.35 : 0.22;
-      pointsMat.opacity = dark ? 0.85 : 0.55;
-      hemi.color.setHex(dark ? 0x826df6 : 0xffffff);
-      hemi.groundColor.setHex(dark ? 0x141416 : 0xd4d4d8);
-      hemi.intensity = dark ? 0.8 : 1.5;
-      key.color.setHex(dark ? 0xa899fa : 0xffffff);
-      key.intensity = dark ? 2.5 : 1.8;
+      coreMat.color.setHex(dark ? 0x26262c : 0xf0f0f2);
+      coreMat.emissive.setHex(0x000000);
+      coreMat.emissiveIntensity = 0;
+      coreMat.metalness = dark ? 0.35 : 0.14;
+      coreMat.roughness = dark ? 0.38 : 0.52;
+      wireMat.color.setHex(dark ? 0x9c88ff : 0x222226);
+      wireMat.opacity = dark ? 0.48 : 0.26;
+      ringMat.color.setHex(dark ? 0xa899fa : 0x6346e8);
+      ringMat.opacity = dark ? 0.26 : 0.18;
+      pointsUniforms.uOpacity.value = dark ? 0.85 : 0.68;
+      pointsUniforms.uAccent.value.setHex(dark ? 0x6fd3ff : 0x6346e8);
+      hemi.color.setHex(dark ? 0xd4d4dc : 0xffffff);
+      hemi.groundColor.setHex(dark ? 0x16161a : 0xd4d4d8);
+      hemi.intensity = dark ? 1.05 : 1.5;
+      key.color.setHex(dark ? 0xf2f0ff : 0xffffff);
+      key.intensity = dark ? 2.4 : 1.8;
+      rim.color.setHex(dark ? 0xa899fa : 0xffffff);
+      rim.intensity = dark ? 1.2 : 0.45;
     };
     syncSceneTheme(getTheme());
     offTheme = onThemeChange(syncSceneTheme);
@@ -184,7 +292,7 @@ export default {
     gsap.set('.card', { transition: 'none' });
     tl = gsap.timeline();
     tl.from(camera.position, { z: 15, duration: 2.0, ease: 'power3.out' })
-      .from(group.rotation, { y: -1.5, duration: 2.0, ease: 'power3.out' }, 0)
+      .from(stellaCore.rotation, { y: -1.5, duration: 2.0, ease: 'power3.out' }, 0)
       .from('.card', {
         y: 28,
         autoAlpha: 0,
@@ -195,21 +303,52 @@ export default {
       }, 0.25);
 
     const mouse = { x: 0, y: 0 };
+    const ndc = new THREE.Vector2();
+    const raycaster = new THREE.Raycaster();
+    const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
+    const cursorTarget = new THREE.Vector3(2.6, 0.45, 0);
+    let hoverTarget = 0;
+
     onMove = (e) => {
+      if (e.pointerType === 'touch') return;
       mouse.x = e.clientX / window.innerWidth - 0.5;
       mouse.y = e.clientY / window.innerHeight - 0.5;
+      ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      hoverTarget = 1;
+    };
+    onLeave = () => {
+      hoverTarget = 0;
     };
     window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerleave', onLeave);
 
     sm.setView({
       scene,
       camera,
-      update(dt) {
-        group.rotation.y += dt * 0.12;
-        points.rotation.y -= dt * 0.05;
+      resize: (w, h) => syncHeroScale(w, h),
+      update(dt, t) {
+        pointsUniforms.uTime.value += dt;
+        pointsUniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
+        stellaCore.rotation.x += dt * 0.07;
+        stellaCore.rotation.y += dt * 0.11;
+        stellaCore.rotation.z = Math.sin(t * 0.25) * 0.22;
+        points.rotation.y += dt * 0.05;
+        tetGroupA.rotation.y += dt * 0.06;
+        tetGroupB.rotation.y -= dt * 0.06;
+        ring1.rotation.x += dt * 0.11;
+        ring1.rotation.y += dt * 0.08;
+        ring2.rotation.x -= dt * 0.09;
+        ring2.rotation.z += dt * 0.10;
         camera.position.x += (mouse.x * 1.2 - camera.position.x) * 0.04;
         camera.position.y += (-mouse.y * 0.8 - camera.position.y) * 0.04;
         camera.lookAt(1.2, 0, 0);
+
+        if (hoverTarget > 0) {
+          raycaster.setFromCamera(ndc, camera);
+          raycaster.ray.intersectPlane(hitPlane, cursorTarget);
+        }
+        pointsUniforms.uCursor.value.lerp(cursorTarget, 0.09);
+        pointsUniforms.uHover.value += (hoverTarget - pointsUniforms.uHover.value) * 0.06;
       },
     });
   },
@@ -218,6 +357,7 @@ export default {
     offTheme?.();
     offTheme = null;
     window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerleave', onLeave);
     if (scene) {
       disposeObject(scene);
       scene = camera = null;
