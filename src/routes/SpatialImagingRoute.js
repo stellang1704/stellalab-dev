@@ -4,9 +4,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
+import { loadGlbWithRetry, showAssetRetryBanner } from '../core/assets.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
-import { caseStudy, fmt } from '../core/ui.js';
+import { applyHudViewOffset, caseStudy, fmt } from '../core/ui.js';
 import {
   DEG2RAD,
   SCAN_SECTORS,
@@ -185,7 +186,7 @@ function createSensorFrustum(fovDeg, aspect) {
 export default {
   id: 'spatial-imaging',
   title: 'Spatial Imaging',
-  mount({ root, sm }) {
+  async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
       kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
@@ -301,20 +302,6 @@ export default {
     calPlane.position.set(0, 1.5, 0);
     scene.add(calPlane);
 
-    // Procedural fallback city (shown only if sector .glb has not finished loading)
-    const city = new THREE.Group();
-    const cityMat = new THREE.MeshStandardMaterial({ color: 0x6c7685, roughness: 0.8 });
-    const rng = (() => { let s = 7; return () => ((s = (s * 16807) % 2147483647) / 2147483647); })();
-    for (let gx = -2; gx <= 2; gx++) for (let gz = -2; gz <= 2; gz++) {
-      if (rng() < 0.25) continue;
-      const h = 3 + rng() * 12;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rng() * 1.5, h, 3.8 + rng() * 1.5), cityMat);
-      b.position.set(gx * 7, h / 2, gz * 7);
-      city.add(b);
-    }
-    city.visible = false;
-    scene.add(city);
-
     // Dual-pass X-ray holographic materials & Blender .glb diorama containers
     const dioramaRoot = new THREE.Group();
     dioramaRoot.visible = false;
@@ -343,15 +330,6 @@ export default {
 
     // Drone → gimbal (yaw, pitch) → sensor camera + volumetric frustum cone
     const drone = new THREE.Group();
-    const procDrone = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), new THREE.MeshStandardMaterial({ color: 0x222831, metalness: 0.3 }));
-    procDrone.add(body);
-    for (const [x, z] of [[-0.35, -0.35], [0.35, -0.35], [-0.35, 0.35], [0.35, 0.35]]) {
-      const r = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.02, 20), new THREE.MeshStandardMaterial({ color: 0x38d6ff }));
-      r.position.set(x, 0.07, z);
-      procDrone.add(r);
-    }
-    drone.add(procDrone);
     const yawNode = new THREE.Object3D();
     const pitchNode = new THREE.Object3D();
     drone.add(yawNode);
@@ -608,15 +586,13 @@ export default {
     const syncSectorVisibility = () => {
       const inScan = state.mode === 'scan';
       calPlane.visible = !inScan;
-      const hasActiveGlb = sectorGroups.has(state.sector);
-      dioramaRoot.visible = inScan && hasActiveGlb;
-      city.visible = inScan && !hasActiveGlb;
+      dioramaRoot.visible = inScan && sectorGroups.has(state.sector);
       for (const [id, grp] of sectorGroups) grp.visible = id === state.sector;
       syncGroundTruthVisibility();
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
       root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', !inScan && +x.dataset.t === state.tilt));
       root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', inScan && x.dataset.s === state.sector));
-      const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fr;
+      const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fi;
       root.querySelector('#si-sector-title').textContent = inScan ? `${meta.code} · ${meta.gps}` : 'CAL // 4.0×3.0 m target at 5.0 m';
       root.querySelector('#si-sector-sub').textContent = inScan ? meta.regime : 'Select a sector to scan';
     };
@@ -679,43 +655,43 @@ export default {
     let alive = true;
     const draco = new DRACOLoader();
     draco.setDecoderPath('/draco/');
-    const gltfLoader = new GLTFLoader();
+    const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(draco);
 
-    gltfLoader.load(
-      '/models/spatial/drone.glb',
-      (gltf) => {
-        if (!alive) { disposeObject(gltf.scene); return; }
-        const bodyMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.45, metalness: 0.35 });
-        const rotorMat = new THREE.MeshStandardMaterial({ color: 0x38d6ff, roughness: 0.3, metalness: 0.2 });
-        const gimbalMat = new THREE.MeshStandardMaterial({ color: 0x826df6, roughness: 0.35, metalness: 0.3 });
-        gltf.scene.traverse((c) => {
-          if (!c.isMesh) return;
-          if (c.name.startsWith('Rotor_')) {
-            c.material = rotorMat;
-            glbRotors.push(c);
-          } else if (c.name.startsWith('Gimbal_')) {
-            c.material = gimbalMat;
-          } else {
-            c.material = bodyMat;
+    const loadDrone = () =>
+      loadGlbWithRetry(gltfLoader, '/models/spatial/drone.glb', { isAlive: () => alive })
+        .then((gltf) => {
+          if (!alive) { disposeObject(gltf.scene); return; }
+          const bodyMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.45, metalness: 0.35 });
+          const rotorMat = new THREE.MeshStandardMaterial({ color: 0x38d6ff, roughness: 0.3, metalness: 0.2 });
+          const gimbalMat = new THREE.MeshStandardMaterial({ color: 0x826df6, roughness: 0.35, metalness: 0.3 });
+          gltf.scene.traverse((c) => {
+            if (!c.isMesh) return;
+            if (c.name.startsWith('Rotor_')) {
+              c.material = rotorMat;
+              glbRotors.push(c);
+            } else if (c.name.startsWith('Gimbal_')) {
+              c.material = gimbalMat;
+            } else {
+              c.material = bodyMat;
+            }
+          });
+          glbGimbalYaw = gltf.scene.getObjectByName('Gimbal_Yaw') || null;
+          glbGimbalPitch = gltf.scene.getObjectByName('Gimbal_Pitch') || null;
+          if (state.mode === 'scan') {
+            if (glbGimbalYaw) yawNode.position.copy(glbGimbalYaw.position);
+            if (glbGimbalPitch) pitchNode.position.copy(glbGimbalPitch.position);
           }
+          applyGimbal();
+          drone.add(gltf.scene);
+        })
+        .catch(() => {
+          if (alive) showAssetRetryBanner(root, 'drone.glb', loadDrone);
         });
-        glbGimbalYaw = gltf.scene.getObjectByName('Gimbal_Yaw') || null;
-        glbGimbalPitch = gltf.scene.getObjectByName('Gimbal_Pitch') || null;
-        if (glbGimbalYaw) yawNode.position.copy(glbGimbalYaw.position);
-        if (glbGimbalPitch) pitchNode.position.copy(glbGimbalPitch.position);
-        applyGimbal();
-        procDrone.visible = false;
-        drone.add(gltf.scene);
-      },
-      undefined,
-      () => {},
-    );
 
-    for (const meta of SECTOR_LIST) {
-      gltfLoader.load(
-        meta.url,
-        (gltf) => {
+    const loadSector = (meta) =>
+      loadGlbWithRetry(gltfLoader, meta.url, { isAlive: () => alive })
+        .then((gltf) => {
           if (!alive) { disposeObject(gltf.scene); return; }
           applyHologramGroundTruth(gltf.scene);
           if (gltf.animations?.length) {
@@ -727,11 +703,13 @@ export default {
           dioramaRoot.add(gltf.scene);
           syncSectorVisibility();
           if (state.mode === 'scan' && state.sector === meta.id) scan();
-        },
-        undefined,
-        () => {},
-      );
-    }
+        })
+        .catch(() => {
+          if (alive) showAssetRetryBanner(root, `${meta.shortLabel} model`, () => loadSector(meta));
+        });
+
+    const droneReady = loadDrone();
+    for (const meta of SECTOR_LIST) loadSector(meta);
 
     const activateScanSector = (sectorId, animateCam = true, runScan = true) => {
       const meta = SCAN_SECTORS[sectorId] || SCAN_SECTORS.fr;
@@ -854,7 +832,6 @@ export default {
       scene.fog.color.setHex(bg);
       gridDark.visible = dark;
       gridLight.visible = !dark;
-      cityMat.color.setHex(dark ? 0x6c7685 : 0xc6ccd6);
       sectorMats.plinth.uniforms.uBase.value.setHex(dark ? 0x0a101b : 0xd5dbe5);
       sectorMats.plinth.uniforms.uRim.value.setHex(dark ? 0x264873 : 0x64748b);
       sectorMats.terrain.uniforms.uBase.value.setHex(dark ? 0x0c1626 : 0xe3e7ef);
@@ -893,12 +870,16 @@ export default {
       draco, sectorMixers, disposeAlive: () => { alive = false; },
     };
 
+    await droneReady;
+    if (!alive) return;
+
     const fwd = new THREE.Vector3();
     const right = new THREE.Vector3();
     let animScanTimer = 0;
     sm.setView({
       scene,
       camera,
+      resize: (w, h) => applyHudViewOffset(camera, root, w, h),
       update(dt) {
         controls.update();
         for (const r of glbRotors) r.rotation.y += dt * 22;
