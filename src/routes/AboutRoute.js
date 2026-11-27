@@ -13,7 +13,7 @@ export default {
   title: 'About',
   mount({ root, sm }) {
     root.innerHTML = `
-      <div class="about-grid-bg" aria-hidden="true"></div>
+      <div class="cgi-dot-bg" aria-hidden="true"></div>
       <section class="about">
         <div class="panel">
           <p class="kicker">About &amp; Background</p>

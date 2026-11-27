@@ -27,7 +27,7 @@ export function renderNotFoundMarkup({ kicker, title, description, actionsHtml }
           <a href="/lightspace" data-link><span>01</span> Lightspace</a>
           <a href="/spatial-imaging" data-link><span>02</span> Spatial Imaging</a>
           <a href="/robotic-arm" data-link><span>03</span> Robotic Arm</a>
-          <a href="/cgi" data-link><span>04</span> CGI &amp; Comp</a>
+          <a href="/cgi" data-link><span>04</span> CGI</a>
           <a href="/about" data-link><span>05</span> About</a>
         </div>
       </div>

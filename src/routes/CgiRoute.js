@@ -92,8 +92,36 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
     ray.addColorStop(1, 'transparent');
     ctx.fillStyle = ray;
     ctx.fillRect(-w / 2, -h / 2, w, h);
-  } else if (project.slug === 'aura-kinetic') {
-    // Chronograph concentric gear circles & balance wheel
+  } else if (project.slug === 'echoes-of-nature') {
+    // Rolling terrain contour ribbons + modern cantilever silhouette over water plane
+    for (let i = 0; i < 4; i++) {
+      ctx.strokeStyle = i === 1 ? accent : ink;
+      ctx.lineWidth = i === 1 ? 2 : 1.3;
+      ctx.beginPath();
+      const baseY = -10 + i * 24;
+      for (let x = -w / 2; x <= w / 2; x += 12) {
+        const y = baseY - Math.sin(x * 0.012 + i * 0.9) * 18 - Math.cos(x * 0.006) * 10;
+        x === -w / 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+    // Architectural pavilion cantilever
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-72, -32, 144, 34);
+    ctx.strokeRect(-28, -56, 86, 24);
+    // Water reflection ticks
+    ctx.strokeStyle = dark ? 'rgba(110, 231, 183, 0.35)' : 'rgba(99, 70, 232, 0.32)';
+    ctx.lineWidth = 1.25;
+    for (let ry = 22; ry <= 70; ry += 14) {
+      const halfSpan = 96 - (ry - 22) * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(-halfSpan, ry);
+      ctx.lineTo(halfSpan, ry);
+      ctx.stroke();
+    }
+  } else if (project.slug === 'synthetic-visions') {
+    // Commercial studio packshot concentric lenses & radial ticks
     ctx.strokeStyle = ink;
     ctx.lineWidth = 1.5;
     [40, 75, 105, 125].forEach((rad) => {
@@ -101,7 +129,6 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
       ctx.arc(0, 0, rad, 0, Math.PI * 2);
       ctx.stroke();
     });
-    // Radial tick spokes
     ctx.strokeStyle = accent;
     for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
       ctx.beginPath();
@@ -109,52 +136,27 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
       ctx.lineTo(Math.cos(a) * 115, Math.sin(a) * 115);
       ctx.stroke();
     }
-  } else if (project.slug === 'neo-metropol-fooh') {
-    // Dynamic fluid sphere contour lines
-    for (let r = 20; r <= 100; r += 16) {
-      ctx.strokeStyle = r % 32 === 0 ? inkStrong : (dark ? 'rgba(130, 109, 246, 0.35)' : 'rgba(99, 70, 232, 0.4)');
-      ctx.lineWidth = 2;
+    // Studio specular sweep arc
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, -Math.PI * 0.75, -Math.PI * 0.15);
+    ctx.stroke();
+  } else if (project.slug === 'between-worlds') {
+    // Mixed-reality perspective ground plane + matchmove CG sphere contours
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.2;
+    for (let i = -3; i <= 3; i++) {
       ctx.beginPath();
-      ctx.ellipse(0, 0, r * 1.3, r * 0.8, Math.PI / 4, 0, Math.PI * 2);
+      ctx.moveTo(i * 22, -20);
+      ctx.lineTo(i * 95, h / 2);
       ctx.stroke();
     }
-  } else if (project.slug === 'obsidian-strata') {
-    // Procedural basalt cliff strata & stepped hexagonal column silhouettes
-    const cols = 9;
-    const colW = 34;
-    const startX = -((cols - 1) * colW) / 2;
-    for (let i = 0; i < cols; i++) {
-      const dist = Math.abs(i - (cols - 1) / 2);
-      const colH = 128 - dist * 18 + (i % 2 === 0 ? 14 : -8);
-      const x = startX + i * colW;
-      const topY = 92 - colH;
-      ctx.fillStyle = dark
-        ? `rgba(130, 109, 246, ${0.08 + (4 - dist) * 0.03})`
-        : `rgba(17, 17, 17, ${0.05 + (4 - dist) * 0.025})`;
-      ctx.strokeStyle = i === 4 ? accent : (dark ? 'rgba(255, 255, 255, 0.24)' : 'rgba(17, 17, 17, 0.32)');
-      ctx.lineWidth = i === 4 ? 2 : 1.25;
+    for (let r = 20; r <= 96; r += 18) {
+      ctx.strokeStyle = r % 36 === 0 ? inkStrong : (dark ? 'rgba(130, 109, 246, 0.4)' : 'rgba(99, 70, 232, 0.42)');
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.rect(x - 13, topY, 26, colH);
-      ctx.fill();
-      ctx.stroke();
-      // Horizontal geological strata ticks
-      for (let sy = topY + 18; sy < 86; sy += 22) {
-        ctx.beginPath();
-        ctx.moveTo(x - 10, sy);
-        ctx.lineTo(x + 10, sy);
-        ctx.stroke();
-      }
-    }
-    // Layered volumetric fog horizon ribbons
-    for (let f = 0; f < 3; f++) {
-      ctx.strokeStyle = f === 1 ? accent : ink;
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      const baseY = 48 + f * 22;
-      for (let x = -w / 2; x <= w / 2; x += 12) {
-        const y = baseY + Math.sin(x * 0.018 + f * 1.4) * 7;
-        x === -w / 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
+      ctx.ellipse(0, -14, r * 1.25, r * 0.72, Math.PI / 5, 0, Math.PI * 2);
       ctx.stroke();
     }
   } else {
@@ -202,7 +204,7 @@ function animateCgiEntrance(targets, yOffset, duration) {
 
 export default {
   id: 'cgi',
-  title: 'CGI & Comp',
+  title: 'CGI Portfolio',
   mount({ root, sm }) {
     let currentCategory = 'All';
 
@@ -238,12 +240,12 @@ export default {
     };
 
     root.innerHTML = `
-      <div class="about-grid-bg" aria-hidden="true"></div>
+      <div class="cgi-dot-bg" aria-hidden="true"></div>
       <div class="cgi-container">
         <header class="cgi-header">
-          <p class="kicker">Pillar 04 // Commercial 3D · Archviz · Compositing</p>
-          <h1>Commercial 3D &amp; LookDev R&amp;D</h1>
-          <p class="subtitle">High-fidelity look development, spectral light transport, camera matchmoving, and multi-pass linear compositing across commercial, architectural, and speculative visual projects.</p>
+          <p class="kicker">Pillar 04 // CGI Portfolio · Archviz · Mixed-Reality</p>
+          <h1>CGI &amp; LookDev Portfolio</h1>
+          <p class="subtitle">A curated archive of production CGI, real-time environments, architectural visualization, commercial TVCs, mixed-reality integration, and experimental look development.</p>
         </header>
 
         <div class="filter-bar" id="cgi-filters">

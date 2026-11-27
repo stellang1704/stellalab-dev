@@ -35,14 +35,14 @@
           '/lightspace': 'Lightspace | stellalab.dev',
           '/spatial-imaging': 'Spatial Imaging | stellalab.dev',
           '/robotic-arm': 'Robotic Arm | stellalab.dev',
-          '/cgi': 'CGI & Comp | stellalab.dev',
+          '/cgi': 'CGI Portfolio | stellalab.dev',
           '/about': 'About | stellalab.dev'
         };
         if (titles[p]) {
           document.title = titles[p];
         } else {
           var m = p.match(/^\/cgi\/([^/]+)$/);
-          var slugs = ['core-axis', 'glass-horizon', 'aura-kinetic', 'neo-metropol-fooh', 'prism-synesthesia', 'obsidian-strata'];
+          var slugs = ['core-axis', 'glass-horizon', 'echoes-of-nature', 'synthetic-visions', 'between-worlds', 'prism-synesthesia'];
           if (!m || slugs.indexOf(m[1]) === -1) {
             document.title = '404 | stellalab.dev';
             document.documentElement.classList.add('is-404-boot');
@@ -314,7 +314,7 @@
         <a href="/lightspace" data-link><span class="idx">01</span> Lightspace</a>
         <a href="/spatial-imaging" data-link><span class="idx">02</span> Spatial Imaging</a>
         <a href="/robotic-arm" data-link><span class="idx">03</span> Robotic Arm</a>
-        <a href="/cgi" data-link><span class="idx">04</span> CGI &amp; Comp</a>
+        <a href="/cgi" data-link><span class="idx">04</span> CGI</a>
         <a href="/about" data-link><span class="idx">05</span> About</a>
         <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch to dark theme" aria-pressed="false">
           <span class="theme-toggle-thumb" aria-hidden="true"></span>

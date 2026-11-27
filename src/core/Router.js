@@ -8,7 +8,7 @@ const ROUTE_LABELS = {
   '/lightspace': 'LIGHTSPACE',
   '/spatial-imaging': 'SPATIAL IMAGING',
   '/robotic-arm': 'ROBOTIC ARM',
-  '/cgi': 'CGI & COMP',
+  '/cgi': 'CGI PORTFOLIO',
   '/about': 'ABOUT & BACKGROUND',
 };
 
@@ -17,7 +17,7 @@ const ROUTE_TITLES = {
   '/lightspace': 'Lightspace',
   '/spatial-imaging': 'Spatial Imaging',
   '/robotic-arm': 'Robotic Arm',
-  '/cgi': 'CGI & Comp',
+  '/cgi': 'CGI Portfolio',
   '/about': 'About',
 };
 

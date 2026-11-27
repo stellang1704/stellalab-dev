@@ -14,10 +14,10 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 
 | No. | Project | Domain | Core Technical Highlights |
 | :--- | :--- | :--- | :--- |
-| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | 6-zone $\times$ 4-keyframe `uv1` lightmap interpolation (2-texture GLSL linear blend), dynamic direct solar irradiance (`PCFShadowMap` with on-demand updates), 3-mode interactive tour (`Dollhouse` cutaway, `Click-to-Move` floor reticle, `WASD Walk` with `Collider_*` proxies), relative illuminance false-color heatmap (clay override), and linear-space $1/d^2 \cdot \cos\theta$ validation |
-| **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | 60 FPS `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector holographic X-ray dioramas, live 2D Z-depth sensor feed, OpenGL back-projection ($-Z$ fwd, $+Y$ up) with zero-allocation buffer reuse, and stride-aware calibration ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
+| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | `uv1` lightmap switching across 3 lighting scenarios (`Natural Daylight`, `Golden Hour`, `Night Gathering`), runtime direct solar irradiance (`PCFShadowMap`) + cove LED delta-fill, 3-mode interactive tour (`Dollhouse` cutaway, `Click-to-Move` floor reticle, `WASD Walk`), relative illuminance false-color heatmap (clay override, `aoMap = null`), and linear-space $1/d^2 \cdot \cos\theta$ validation |
+| **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | Real-time `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector holographic X-ray dioramas, live 2D Z-depth sensor feed, OpenGL back-projection ($-Z$ fwd, $+Y$ up) with zero-allocation buffer reuse, and stride-aware calibration ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
 | **03** | **Articulated Robotic Arm** | Forward Kinematics & Interactive Inspection | Studio-lit 4-DOF optical breadboard digital twin, Float64 $4 \times 4$ FK chain ($T_0^n$) cross-checked against `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), toggleable X-ray kinematic skeleton & trajectory trail overlays, interactive X-axis shell cutaway clipping plane, and click-to-inspect lever-arm HUD |
-| **04** | **CGI & LookDev R&D** | Commercial 3D & LookDev | Speculative hard-surface mech lookdev, spectral interior archviz, micro-horology product CGI, spatial FOOH tracking, and multi-pass ACEScg compositing |
+| **04** | **CGI & LookDev Portfolio** | CGI Portfolio · Archviz · Mixed-Reality | Curated 6-project production archive (`Core Axis` game environments, `The Glass Horizon` interior archviz, `Echoes of Nature` exterior archviz, `Synthetic Visions` commercial TVCs, `Between Worlds` mixed-reality VFX, and `Prism Synesthesia` spectral LookDev) with YouTube reels & horizontal lightbox gallery |
 
 ---
 
@@ -43,25 +43,34 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 ├── package.json                 # Project dependencies & verification scripts
 ├── public/
 │   ├── draco/                   # Self-hosted Three.js Draco decoders & WASM
+│   ├── images/cgi/              # Curated CGI gallery drop-zone per project slug
+│   ├── models/                  # Draco-compressed .glb 3D assets (spatial, robotic)
+│   ├── Stella-Nguyen-CV.pdf     # Downloadable CV linked from hero CTA
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
-│   └── copy-draco.mjs           # Automated script copying Draco assets on install
+│   ├── copy-draco.mjs           # Automated script copying Draco assets on install
+│   └── run-blender.mjs          # Headless Blender runner for asset build/export
+├── tools/
+│   └── blender/                 # Parametric bpy builders & GLB exporters (02 & 03)
 └── src/
     ├── main.js                  # Application entry point
     ├── styles.css               # Global theme & typography styles
     ├── core/
     │   ├── backToTop.js         # Responsive floating & bottom-safe back-to-top helper
-    │   ├── loader.js            # Pixel-cat SVG squad preloader & HUD formatters
     │   ├── LoaderController.js  # Boot choreography & debounced route task tracking
+    │   ├── loaderFormatters.js  # Preloader status & HUD progress formatters
     │   ├── notFoundView.js      # Shared 404 markup renderer
+    │   ├── PixelCatRenderer.js  # Animated pixel-cat squad renderer
+    │   ├── pixelCatSprites.js   # Pixel-cat sprite frames & palettes
     │   ├── Router.js            # History API SPA router with GSAP transitions
     │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle, DPR sync & loop
+    │   ├── svgCatTemplate.js    # SVG markup template for pixel-cat preloader
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
     │   ├── theme.js             # Light/dark theme state, persistence & view transitions
     │   ├── ui.js                # Reusable case-study layout & collapsible HUD helpers
     │   └── viewport.js          # Capped DPR & rect-relative NDC pointer helpers
     ├── data/                    # Structured portfolio catalogs
-    │   └── cgiProjects.js       # CGI case studies (Game, Archviz, Commercial, FOOH)
+    │   └── cgiProjects.js       # 6 CGI & LookDev case studies (Game, Archviz, Commercial, Mixed-Reality, LookDev)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
     │   ├── lightspaceMath.js    # Irradiance models, power-law fitting, trend curves
     │   ├── mat4.js              # 4x4 column-major matrix transforms (Float64Array)
@@ -72,8 +81,8 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
         ├── LightspaceRoute.js   # /lightspace (01 · Real-Time Lighting)
         ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
         ├── RoboticArmRoute.js   # /robotic-arm (03 · Robotic Kinematics)
-        ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Gallery)
-        ├── CgiDetailRoute.js    # /cgi/:slug (04 · Case Study Deep-Dive)
+        ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Portfolio)
+        ├── CgiDetailRoute.js    # /cgi/:slug (04 · Case Study, YouTube Reel & Lightbox Gallery)
         ├── AboutRoute.js        # /about (Background & engineering focus)
         └── NotFoundRoute.js     # 404 fallback route
 ```

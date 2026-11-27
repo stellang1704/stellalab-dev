@@ -7,7 +7,7 @@ import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 import { cappedDpr } from '../core/viewport.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backdropGroup, backToTop, offTheme, onResize;
+let scene, camera, backdropGroup, backToTop, offTheme, onResize, cleanupGallery;
 
 function renderDetailedViewport(canvas, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
@@ -174,6 +174,153 @@ function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
   ctx.fillText(`${item.tag.toUpperCase()} // ${item.id}`, 20, h - 16);
 }
 
+function toYouTubeEmbedUrl(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const match =
+    trimmed.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/) ||
+    trimmed.match(/^([a-zA-Z0-9_-]{11})$/);
+  return match ? `https://www.youtube.com/embed/${match[1]}?rel=0` : null;
+}
+
+function toWebflowThumbUrl(url) {
+  if (!url || !url.includes('website-files.com') || !url.endsWith('.webp') || /-p-\d+\.webp$/.test(url)) {
+    return url;
+  }
+  return url.replace(/\.webp$/, '-p-800.webp');
+}
+
+function setupGalleryInteractions(root, project) {
+  const track = root.querySelector('.cgi-gallery-track');
+  const prevBtn = root.querySelector('.cgi-gallery-arrow[data-dir="-1"]');
+  const nextBtn = root.querySelector('.cgi-gallery-arrow[data-dir="1"]');
+  if (!track) return () => {};
+
+  const syncArrows = () => {
+    const maxScroll = Math.max(0, track.scrollWidth - track.clientWidth);
+    if (prevBtn) prevBtn.disabled = track.scrollLeft <= 2;
+    if (nextBtn) nextBtn.disabled = track.scrollLeft >= maxScroll - 2;
+  };
+  syncArrows();
+  track.addEventListener('scroll', syncArrows, { passive: true });
+  window.addEventListener('resize', syncArrows);
+
+  const onArrowClick = (e) => {
+    const btn = e.currentTarget;
+    const dir = Number(btn.dataset.dir) || 1;
+    const step = Math.max(300, track.clientWidth * 0.72);
+    track.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+  prevBtn?.addEventListener('click', onArrowClick);
+  nextBtn?.addEventListener('click', onArrowClick);
+
+  let isDown = false;
+  let startX = 0;
+  let startScroll = 0;
+  let dragged = false;
+
+  const onPointerDown = (e) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    isDown = true;
+    dragged = false;
+    startX = e.clientX;
+    startScroll = track.scrollLeft;
+    track.classList.add('is-dragging');
+  };
+  const onPointerMove = (e) => {
+    if (!isDown) return;
+    const dx = e.clientX - startX;
+    if (Math.abs(dx) > 6) dragged = true;
+    if (dragged) track.scrollLeft = startScroll - dx;
+  };
+  const endDrag = () => {
+    if (!isDown) return;
+    isDown = false;
+    track.classList.remove('is-dragging');
+  };
+
+  track.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+
+  let activeLightbox = null;
+  const closeLightbox = () => {
+    if (!activeLightbox) return;
+    activeLightbox.remove();
+    activeLightbox = null;
+  };
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') closeLightbox();
+  };
+  window.addEventListener('keydown', onKeyDown);
+
+  const openLightbox = (itemEl) => {
+    const idx = Number(itemEl.dataset.index);
+    const entry = project.gallery[idx];
+    if (!entry) return;
+    const canvas = itemEl.querySelector('canvas');
+    const src = entry.imageUrl || (canvas ? canvas.toDataURL('image/png') : '');
+    if (!src) return;
+
+    closeLightbox();
+    const box = document.createElement('div');
+    box.className = 'cgi-lightbox';
+    box.setAttribute('role', 'dialog');
+    box.setAttribute('aria-modal', 'true');
+    box.setAttribute('aria-label', entry.title);
+    box.innerHTML = `
+      <button type="button" class="cgi-lightbox-close" aria-label="Close preview">&times;</button>
+      <div class="cgi-lightbox-stage">
+        <img class="cgi-lightbox-img" src="${src}" alt="${escapeHtml(entry.title)}" />
+        <p class="cgi-lightbox-caption">${escapeHtml(entry.title)} — ${escapeHtml(entry.caption)}</p>
+      </div>
+    `;
+    box.addEventListener('click', (ev) => {
+      if (ev.target === box || ev.target.closest('.cgi-lightbox-close') || ev.target.classList.contains('cgi-lightbox-stage')) {
+        closeLightbox();
+      }
+    });
+    document.body.appendChild(box);
+    activeLightbox = box;
+  };
+
+  const onTrackClick = (e) => {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    const itemEl = e.target.closest('.cgi-gallery-item');
+    if (itemEl) openLightbox(itemEl);
+  };
+  const onTrackKeyDown = (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const itemEl = e.target.closest('.cgi-gallery-item');
+    if (itemEl) {
+      e.preventDefault();
+      openLightbox(itemEl);
+    }
+  };
+  track.addEventListener('click', onTrackClick);
+  track.addEventListener('keydown', onTrackKeyDown);
+
+  return () => {
+    closeLightbox();
+    track.removeEventListener('scroll', syncArrows);
+    window.removeEventListener('resize', syncArrows);
+    prevBtn?.removeEventListener('click', onArrowClick);
+    nextBtn?.removeEventListener('click', onArrowClick);
+    track.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('pointermove', onPointerMove);
+    window.removeEventListener('pointerup', endDrag);
+    window.removeEventListener('pointercancel', endDrag);
+    window.removeEventListener('keydown', onKeyDown);
+    track.removeEventListener('click', onTrackClick);
+    track.removeEventListener('keydown', onTrackKeyDown);
+  };
+}
+
 export default {
   id: 'cgi-detail',
   title(params) {
@@ -209,7 +356,10 @@ export default {
       return;
     }
 
+    const embedUrl = toYouTubeEmbedUrl(project.videoUrl);
+
     root.innerHTML = `
+      <div class="cgi-dot-bg" aria-hidden="true"></div>
       <div class="cgi-detail">
         <nav class="cgi-detail-nav">
           <a class="cgi-back-btn" href="/cgi" data-link>← All CGI Projects</a>
@@ -242,7 +392,11 @@ export default {
 
         <!-- Main Media Viewport -->
         <div class="cgi-viewport">
-          <canvas id="cgi-main-canvas" class="cgi-viewport-canvas"></canvas>
+          ${
+            embedUrl
+              ? `<iframe class="cgi-viewport-video" src="${embedUrl}" title="${project.title} — YouTube Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>`
+              : `<canvas id="cgi-main-canvas" class="cgi-viewport-canvas"></canvas>`
+          }
         </div>
 
         <!-- Technical Deep-Dive Grid -->
@@ -296,25 +450,36 @@ export default {
           </aside>
         </div>
 
-        <!-- Gallery / Render Breakdown -->
+        <!-- Project Gallery -->
         <section class="cgi-gallery">
-          <h2>Lighting &amp; LookDev Breakdowns</h2>
-          <div class="cgi-gallery-grid">
-            ${project.gallery
-              .map(
-                (g) => `
-              <div class="cgi-gallery-item">
-                <div class="cgi-gallery-media">
-                  <canvas class="cgi-gallery-canvas" data-id="${g.id}"></canvas>
-                  <span class="cgi-gallery-badge">${g.tag}</span>
-                </div>
-                <div class="cgi-gallery-info">
-                  <h4>${g.title}</h4>
-                  <p>${g.caption}</p>
-                </div>
-              </div>`
-              )
-              .join('')}
+          <div class="cgi-gallery-head">
+            <h2>Project Gallery</h2>
+            <div class="cgi-gallery-controls">
+              <button type="button" class="cgi-gallery-arrow" data-dir="-1" aria-label="Scroll gallery left">&#8592;</button>
+              <button type="button" class="cgi-gallery-arrow" data-dir="1" aria-label="Scroll gallery right">&#8594;</button>
+            </div>
+          </div>
+          <div class="cgi-gallery-track-wrap">
+            <div class="cgi-gallery-track" tabindex="0" aria-label="Project gallery">
+              ${project.gallery
+                .map(
+                  (g, idx) => `
+                <figure class="cgi-gallery-item" data-index="${idx}" role="button" tabindex="0" aria-label="Zoom ${g.title}">
+                  <div class="cgi-gallery-media">
+                    ${
+                      g.imageUrl
+                        ? `<img class="cgi-gallery-img" src="${toWebflowThumbUrl(g.imageUrl)}" data-fb="${g.imageUrl}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}" alt="${g.title}" loading="lazy" decoding="async" draggable="false" />`
+                        : `<canvas class="cgi-gallery-canvas" data-id="${g.id}"></canvas>`
+                    }
+                  </div>
+                  <figcaption class="cgi-gallery-info">
+                    <h4><span class="cgi-gallery-num">${String(idx + 1).padStart(2, '0')}</span> ${g.title}</h4>
+                    <p>${g.caption}</p>
+                  </figcaption>
+                </figure>`
+                )
+                .join('')}
+            </div>
           </div>
         </section>
       </div>
@@ -341,49 +506,28 @@ export default {
     };
     window.addEventListener('resize', onResize);
 
-    // 3D Background: Clean atmospheric ambient
+    // Clean Studio Minimal backdrop (ambient radial glow rendered via .cgi-studio-bg)
     const bgHex = getBackdropHex();
     scene = new THREE.Scene();
     scene.background = new THREE.Color(bgHex);
-    scene.fog = new THREE.FogExp2(bgHex, 0.02);
 
     camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 0, 15);
 
-    backdropGroup = new THREE.Group();
-    const ringGeo = new THREE.TorusGeometry(8, 0.04, 16, 80);
-    const ringMat = new THREE.MeshBasicMaterial({
-      color: bgHex === 0x141416 ? 0x826df6 : 0x111111,
-      transparent: true,
-      opacity: bgHex === 0x141416 ? 0.14 : 0.08,
-    });
     offTheme = onThemeChange((t) => {
-      const dark = t === 'dark';
-      const hex = getBackdropHex(t);
-      scene?.background.setHex(hex);
-      scene?.fog?.color.setHex(hex);
-      ringMat.color.setHex(dark ? 0x826df6 : 0x111111);
-      ringMat.opacity = dark ? 0.14 : 0.08;
+      scene?.background.setHex(getBackdropHex(t));
       renderAllCanvases(t);
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = Math.PI / 3;
-    backdropGroup.add(ring);
-    scene.add(backdropGroup);
 
-    sm.setView({
-      scene,
-      camera,
-      update(dt) {
-        ring.rotation.z += dt * 0.05;
-      },
-    });
+    sm.setView({ scene, camera });
 
     backToTop = attachBackToTop(
       root,
       '#cgi-detail-top-btn',
       () => root.querySelector('.cgi-gallery') || root.querySelector('.cgi-detail'),
     );
+
+    cleanupGallery = setupGalleryInteractions(root, project);
 
     gsap.from('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', {
       y: 20,
@@ -394,6 +538,8 @@ export default {
     });
   },
   unmount() {
+    cleanupGallery?.();
+    cleanupGallery = null;
     if (onResize) {
       window.removeEventListener('resize', onResize);
       onResize = null;
