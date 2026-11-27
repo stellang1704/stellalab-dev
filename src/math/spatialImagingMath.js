@@ -26,7 +26,7 @@ export const SCAN_SECTORS = Object.freeze({
     regime: 'Continuous Lakeland Terrain Relief',
     url: '/models/spatial/sector_fi.glb',
     defaultDronePose: Object.freeze({ x: 2, y: 14, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-23, 21, 25], target: [0, 2.5, 0] }),
+    camPose: Object.freeze({ pos: [-19, 17.5, 20.5], target: [0, 2.5, 0] }),
   }),
   fr: Object.freeze({
     id: 'fr',
@@ -36,7 +36,7 @@ export const SCAN_SECTORS = Object.freeze({
     regime: 'Truss Canopy & Courtyard Occlusion',
     url: '/models/spatial/sector_fr.glb',
     defaultDronePose: Object.freeze({ x: 0, y: 14, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-22, 22, 26], target: [0, 3, 0] }),
+    camPose: Object.freeze({ pos: [-18, 18, 21], target: [0, 3, 0] }),
   }),
   be: Object.freeze({
     id: 'be',
@@ -46,7 +46,7 @@ export const SCAN_SECTORS = Object.freeze({
     regime: 'Oblique Stepped Gables & Belfry Spire',
     url: '/models/spatial/sector_be.glb',
     defaultDronePose: Object.freeze({ x: -2, y: 15, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-23, 22, 25], target: [0, 3.5, 0] }),
+    camPose: Object.freeze({ pos: [-19, 18, 20.5], target: [0, 3.5, 0] }),
   }),
   jp: Object.freeze({
     id: 'jp',
@@ -56,7 +56,7 @@ export const SCAN_SECTORS = Object.freeze({
     regime: 'High-Density Towers & Viaduct Discontinuity',
     url: '/models/spatial/sector_jp.glb',
     defaultDronePose: Object.freeze({ x: 0, y: 16, z: 17, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-24, 24, 26], target: [0, 4, 0] }),
+    camPose: Object.freeze({ pos: [-19.5, 19.5, 21], target: [0, 4, 0] }),
   }),
 });
 

@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
@@ -28,9 +33,28 @@ import {
  */
 const SENSOR = { W: 320, H: 240, FOV: 60, near: 0.1, far: 120 };
 const CAL_DIST = 5.0;
+const CAL_CENTER_Y = 1.85; // Lifts 4x3 m target bottom edge to y=0.35 m above world grid (prevents Z-fighting)
 const LAYER_CAL = 1;
 const SECTOR_LIST = Object.values(SCAN_SECTORS);
-const STRIDE_LABELS = { 1: '320×240', 2: '160×120', 3: '107×80', 4: '80×60' };
+const RES_PRESETS = [
+  { w: 160, h: 120, stride: 2, label: '160×120' },
+  { w: 320, h: 240, stride: 1, label: '320×240' },
+  { w: 640, h: 480, stride: 1, label: '640×480' },
+  { w: 960, h: 720, stride: 1, label: '960×720' },
+  { w: 1280, h: 960, stride: 1, label: '1280×960' },
+];
+
+function assessResolutionRisk(preset, { lastScanMs, hasFloatRT, renderer }) {
+  if (preset.w < 640) return null;
+  const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
+  const mem = typeof navigator !== 'undefined' ? (navigator.deviceMemory || 8) : 8;
+  const isCompact = typeof window !== 'undefined' && (window.innerWidth <= 900 || window.innerHeight > window.innerWidth);
+  const maxTex = renderer?.capabilities?.maxTextureSize || 4096;
+  const lowSpec = isCompact || !hasFloatRT || cores <= 4 || mem <= 4 || maxTex < 4096 || lastScanMs > 28;
+  if (preset.w < 960 && !lowSpec) return null;
+  const ptsK = Math.round((preset.w * preset.h) / 1000);
+  return `${preset.label} reconstructs ~${ptsK.toLocaleString()}k points per scan via FloatType GPU readback and may cause frame drops or lag on this device.`;
+}
 
 const DIORAMA_CLIP_PLANES = [
   new THREE.Plane(new THREE.Vector3(1, 0, 0), 17.85),
@@ -64,20 +88,162 @@ const depthMaterial = () =>
     side: THREE.DoubleSide,
   });
 
-function makePointDiscTexture() {
+/** Custom hot-core + soft-halo point cloud shader (glows in Dark Diorama mode, crisp dots in Cal/Light). */
+function makePointCloudMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    uniforms: {
+      uSize: { value: 0.085 },
+      uScale: { value: 450.0 },
+      uOpacity: { value: 0.95 },
+      uGlow: { value: 0.0 },
+      uInk: { value: 0.0 },
+      uTint: { value: new THREE.Color(0xffffff) },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      uniform float uSize;
+      uniform float uScale;
+      varying vec3 vColor;
+      void main() {
+        vColor = color;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(uSize * (uScale / max(-mvPosition.z, 0.2)), 1.5, 54.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform float uGlow;
+      uniform float uInk;
+      uniform vec3 uTint;
+      varying vec3 vColor;
+      void main() {
+        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(uv, uv);
+        if (r2 > 1.0) discard;
+        if (uGlow > 0.5) {
+          float core = exp(-r2 * 18.0);
+          float halo = exp(-r2 * 3.8);
+          vec3 col = mix(vColor * 1.15, vColor * 1.55 + vec3(0.22), core * 0.68);
+          float alpha = (halo * 0.42 + core * 0.52) * uOpacity;
+          gl_FragColor = vec4(col, alpha);
+        } else if (uInk > 0.5) {
+          float disc = 1.0 - smoothstep(0.62, 1.0, r2);
+          vec3 inkCol = pow(clamp(vColor, 0.0, 1.0), vec3(1.85)) * 0.78;
+          vec3 col = mix(inkCol, inkCol * 0.42, smoothstep(0.42, 0.92, r2));
+          gl_FragColor = vec4(col, disc * uOpacity);
+        } else {
+          float disc = 1.0 - smoothstep(0.55, 1.0, r2);
+          gl_FragColor = vec4(vColor * uTint, disc * uOpacity);
+        }
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
+
+/** External CAD-style callout sprite placed above the calibration board so point clouds never obscure it. */
+function makeCalibrationCalloutSprite() {
+  const w = 512;
+  const h = 72;
   const c = document.createElement('canvas');
-  c.width = 64;
-  c.height = 64;
+  c.width = w;
+  c.height = h;
   const g = c.getContext('2d');
-  const grad = g.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.55, 'rgba(255,255,255,0.85)');
-  grad.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 64, 64);
+  g.fillStyle = 'rgba(12, 18, 30, 0.9)';
+  g.beginPath();
+  if (typeof g.roundRect === 'function') {
+    g.roundRect(4, 4, w - 8, h - 8, 12);
+  } else {
+    g.rect(4, 4, w - 8, h - 8);
+  }
+  g.fill();
+  g.strokeStyle = 'rgba(56, 214, 255, 0.72)';
+  g.lineWidth = 2;
+  g.stroke();
+
+  g.fillStyle = '#e2e8f0';
+  g.font = '600 20px monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('CAL TARGET  4.0 × 3.0 m  ·  5.0 m', w / 2, h / 2);
+
   const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(2.55, 0.36, 1);
+  sprite.renderOrder = 6;
+  return { sprite, tex };
+}
+
+function makeRotorBlurTexture() {
+  const s = 128;
+  const c = document.createElement('canvas');
+  c.width = s;
+  c.height = s;
+  const g = c.getContext('2d');
+  const cx = s / 2;
+  const grad = g.createRadialGradient(cx, cx, 8, cx, cx, cx - 2);
+  grad.addColorStop(0.0, 'rgba(56, 214, 255, 0.0)');
+  grad.addColorStop(0.18, 'rgba(180, 225, 255, 0.14)');
+  grad.addColorStop(0.68, 'rgba(160, 200, 235, 0.10)');
+  grad.addColorStop(0.92, 'rgba(56, 214, 255, 0.12)');
+  grad.addColorStop(1.0, 'rgba(56, 214, 255, 0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, s, s);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** Radial-faded anti-aliased world floor grid (matches Pillar 03 style). */
+function createFloorGrid() {
+  const geo = new THREE.PlaneGeometry(80, 80);
+  geo.rotateX(-Math.PI / 2);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      uColorMinor: { value: new THREE.Color(0x263147) },
+      uColorMajor: { value: new THREE.Color(0x41537a) },
+      uOpacity: { value: 0.65 },
+    },
+    vertexShader: `
+      varying vec2 vXZ;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vXZ = wp.xz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: `
+      varying vec2 vXZ;
+      uniform vec3 uColorMinor;
+      uniform vec3 uColorMajor;
+      uniform float uOpacity;
+      float gridFactor(vec2 coord, float stepSize) {
+        vec2 p = coord / stepSize;
+        vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p);
+        return 1.0 - min(min(g.x, g.y), 1.0);
+      }
+      void main() {
+        float minor = gridFactor(vXZ, 2.0);
+        float major = gridFactor(vXZ, 10.0);
+        float radial = smoothstep(38.0, 12.0, length(vXZ));
+        float line = max(minor * 0.55, major);
+        float alpha = line * radial * uOpacity;
+        if (alpha < 0.004) discard;
+        vec3 col = mix(uColorMinor, uColorMajor, major);
+        gl_FragColor = vec4(col, alpha);
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+  return new THREE.Mesh(geo, mat);
 }
 
 /** Architectural maquette ShaderMaterial: solid depth-occluded core + Fresnel edge glow + optional box clipping. */
@@ -162,17 +328,23 @@ function createSensorFrustum(fovDeg, aspect) {
     },
     vertexShader: /* glsl */ `
       varying float vT;
+      varying vec2 vDir;
       void main() {
         vT = clamp(-position.z, 0.0, 1.0);
+        vDir = position.xy;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
       uniform float uOpacity;
       varying float vT;
+      varying vec2 vDir;
       void main() {
-        float fade = pow(1.0 - vT, 1.8);
-        gl_FragColor = vec4(uColor, uOpacity * fade);
+        float fade = pow(1.0 - vT, 1.65);
+        float angle = atan(vDir.y, vDir.x);
+        float rays = 0.72 + 0.28 * sin(angle * 14.0);
+        float core = mix(1.45, 0.85, vT);
+        gl_FragColor = vec4(uColor * core, uOpacity * fade * rays);
       }`,
     transparent: true,
     side: THREE.DoubleSide,
@@ -219,19 +391,19 @@ export default {
         <label>Drone altitude <input id="si-alt" type="range" min="1.5" max="28" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
-        <label>Scan resolution <input id="si-stride" type="range" min="1" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
+        <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
         <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
         Problem: '<p>How does a camera sensor turn pixels into metric 3D geometry across diverse topologies (courtyards, rolling terrain, viaducts, oblique roofs), and how can we quantify reconstruction accuracy and occlusion shadows?</p>',
-        Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and measure stride-aware calibration accuracy.</p>',
+        Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and measure resolution- and stride-aware calibration accuracy.</p>',
         'Technical Approach': `<ul>
           <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback), rows flipped bottom-to-top.</li>
           <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>.</li>
-          <li><code>P_world = camera.matrixWorld &middot; P_cam</code> with zero-allocation buffer reuse &amp; stride-aware ray sampling (1&times;&ndash;4&times;).</li>
-          <li>Dual-pass ground truth: solid depth occluders for ray blocking + X-ray <code>EdgesGeometry</code> wireframe &amp; volumetric frustum cone.</li></ul>`,
-        Implementation: '<p class="muted">Zero-allocation CPU readback reconstruction, 4.0 &times; 3.0 m calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas, rigged drone with animated rotors &amp; gimbal, volumetric frustum, and live 2D Z-Depth monitor.</p>',
+          <li><code>P_world = camera.matrixWorld &middot; P_cam</code> across 5 resolution tiers (<code>160&times;120</code> to <code>1280&times;960</code>) with hardware-risk guard &amp; buffer reuse.</li>
+          <li>Dual-pass ground truth: solid depth occluders + X-ray <code>EdgesGeometry</code> wireframe, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
+        Implementation: '<p class="muted">Zero-allocation CPU readback reconstruction, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
         Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) and reconstructed &Delta;X/&Delta;Y vs. ground truth, bounded by stride-aware pixel footprint.</p>',
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
@@ -243,7 +415,6 @@ export default {
     pip.innerHTML = `
       <div class="si-pip-head">
         <span class="si-pip-title">SENSOR // 2D Z-DEPTH</span>
-        <span id="si-pip-gps" class="muted">${SCAN_SECTORS.fr.gps}</span>
         <button id="si-pip-close" class="si-pip-close" type="button" aria-label="Hide Z-Depth Feed">&times;</button>
       </div>
       <div class="si-pip-canvas-wrap">
@@ -255,7 +426,10 @@ export default {
       </div>
       <div class="si-pip-meta">
         <span id="si-pip-rays">0 rays</span>
-        <span id="si-pip-sector">FR // ST-ÉTIENNE</span>
+        <span id="si-pip-sector">CAL // 4×3M</span>
+      </div>
+      <div class="si-pip-meta">
+        <span id="si-pip-gps" class="muted">DIST 5.0 m · 0°</span>
       </div>
       <div class="si-pip-bar" aria-hidden="true"></div>`;
     root.appendChild(pip);
@@ -270,21 +444,23 @@ export default {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0b0d12);
     scene.fog = new THREE.FogExp2(0x0b0d12, 0.012);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    pmrem.dispose();
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 1.0;
     const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x20180f, 1.2);
     scene.add(hemi);
     const key = new THREE.DirectionalLight(0xffffff, 2);
     key.position.set(10, 20, 10);
     scene.add(key);
-    const gridDark = new THREE.GridHelper(120, 60, 0x2a2f3a, 0x161a22);
-    const gridLight = new THREE.GridHelper(120, 60, 0xc7ccd6, 0xe2e5ec);
-    const grid = new THREE.Group();
-    grid.add(gridDark, gridLight);
-    scene.add(grid);
+    const floorGrid = createFloorGrid();
+    scene.add(floorGrid);
 
     const calPlane = new THREE.Mesh(
       new THREE.PlaneGeometry(4, 3),
       new THREE.MeshStandardMaterial({
-        color: 0x162238,
+        color: 0x111a2e,
         roughness: 0.85,
         side: THREE.DoubleSide,
         polygonOffset: true,
@@ -296,10 +472,35 @@ export default {
       new THREE.EdgesGeometry(calPlane.geometry),
       new THREE.LineBasicMaterial({ color: 0x826df6, transparent: true, opacity: 0.85 }),
     );
-    calPlane.add(calBorder);
+    const calStand = new THREE.Group();
+    const standMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5, metalness: 0.6 });
+    const legGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.35, 10);
+    const footGeo = new THREE.CylinderGeometry(0.11, 0.12, 0.02, 16);
+    for (const sx of [-1.55, 1.55]) {
+      const leg = new THREE.Mesh(legGeo, standMat);
+      leg.position.set(sx, -1.675, 0);
+      const foot = new THREE.Mesh(footGeo, standMat);
+      foot.position.set(sx, -1.84, 0);
+      calStand.add(leg, foot);
+    }
+    // External CAD dimension bar + pill callout above the board
+    const dimPts = [
+      new THREE.Vector3(-2, 1.62, 0), new THREE.Vector3(2, 1.62, 0),
+      new THREE.Vector3(-2, 1.54, 0), new THREE.Vector3(-2, 1.7, 0),
+      new THREE.Vector3(2, 1.54, 0), new THREE.Vector3(2, 1.7, 0),
+      new THREE.Vector3(0, 1.62, 0), new THREE.Vector3(0, 1.82, 0),
+    ];
+    const dimLine = new THREE.LineSegments(
+      new THREE.BufferGeometry().setFromPoints(dimPts),
+      new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.78 }),
+    );
+    const { sprite: calCallout, tex: calloutTex } = makeCalibrationCalloutSprite();
+    calCallout.position.set(0, 2.02, 0);
+    calStand.add(dimLine, calCallout);
+    calPlane.add(calBorder, calStand);
     calPlane.layers.set(LAYER_CAL);
     calPlane.layers.enable(0);
-    calPlane.position.set(0, 1.5, 0);
+    calPlane.position.set(0, CAL_CENTER_Y, 0);
     scene.add(calPlane);
 
     // Dual-pass X-ray holographic materials & Blender .glb diorama containers
@@ -319,7 +520,7 @@ export default {
       edgeTerrain: new THREE.LineBasicMaterial({ color: 0x2b6cb0, transparent: true, opacity: 0.45 }),
       edgePlinth: new THREE.LineBasicMaterial({ color: 0x284e78, transparent: true, opacity: 0.55 }),
     };
-    const scanExcluded = [calBorder];
+    const scanExcluded = [calBorder, calStand];
     const gtDepthOccluders = [];
     const gtVisuals = [];
     const sectorGroups = new Map();
@@ -335,44 +536,38 @@ export default {
     drone.add(yawNode);
     yawNode.add(pitchNode);
     const sensor = new THREE.PerspectiveCamera(SENSOR.FOV, SENSOR.W / SENSOR.H, SENSOR.near, SENSOR.far);
+    sensor.position.set(0, 0, -0.059);
     pitchNode.add(sensor);
     const frustum = createSensorFrustum(SENSOR.FOV, SENSOR.W / SENSOR.H);
     frustum.group.scale.setScalar(5.0);
     sensor.add(frustum.group);
     scene.add(drone);
 
-    // Pre-allocated point cloud & depth buffers (zero per-frame allocations)
-    const K = intrinsicsFromFov(SENSOR.FOV, SENSOR.W, SENSOR.H);
-    const maxPts = SENSOR.W * SENSOR.H;
-    const depthBuf = new Float32Array(maxPts);
-    const ptBuf = new Float32Array(maxPts * 3);
-    const colBuf = new Float32Array(maxPts * 3);
+    // Pre-allocated point cloud & depth buffers (resized only when resolution tier changes)
+    let sensorW = SENSOR.W;
+    let sensorH = SENSOR.H;
+    let K = intrinsicsFromFov(SENSOR.FOV, sensorW, sensorH);
+    let depthBuf = new Float32Array(sensorW * sensorH);
+    let ptBuf = new Float32Array(sensorW * sensorH * 3);
+    let colBuf = new Float32Array(sensorW * sensorH * 3);
     const cloudGeo = new THREE.BufferGeometry();
     cloudGeo.setAttribute('position', new THREE.BufferAttribute(ptBuf, 3).setUsage(THREE.DynamicDrawUsage));
     cloudGeo.setAttribute('color', new THREE.BufferAttribute(colBuf, 3).setUsage(THREE.DynamicDrawUsage));
     cloudGeo.setDrawRange(0, 0);
-    const discTex = makePointDiscTexture();
-    const cloudMat = new THREE.PointsMaterial({
-      size: 0.11,
-      map: discTex,
-      alphaTest: 0.05,
-      transparent: true,
-      vertexColors: true,
-      sizeAttenuation: true,
-    });
+    const cloudMat = makePointCloudMaterial();
     const cloud = new THREE.Points(cloudGeo, cloudMat);
     cloud.renderOrder = 3;
     cloud.frustumCulled = false;
     scene.add(cloud);
 
     const hasFloatRT = renderer.capabilities.isWebGL2 || renderer.extensions.has('EXT_color_buffer_float');
-    const rt = new THREE.WebGLRenderTarget(SENSOR.W, SENSOR.H, {
+    const rt = new THREE.WebGLRenderTarget(sensorW, sensorH, {
       type: hasFloatRT ? THREE.FloatType : THREE.HalfFloatType,
       format: THREE.RGBAFormat,
       depthBuffer: true,
     });
     const dMat = depthMaterial();
-    const rgba = new Float32Array(maxPts * 4);
+    let rgba = new Float32Array(sensorW * sensorH * 4);
 
     const state = {
       mode: 'cal',
@@ -381,12 +576,56 @@ export default {
       alt: 1.5,
       pitch: 0,
       yaw: 0,
+      resIndex: 1,
       stride: 1,
       showGroundTruth: true,
       showPip: true,
       calib: {},
       keys: new Set(),
       lastCount: 0,
+    };
+    let isModeTransitioning = false;
+    let lastScanMs = 0;
+    let confirmedHighRes = false;
+
+    const syncCloudAppearance = (theme = getTheme()) => {
+      const dark = theme === 'dark';
+      const glowScan = dark && state.mode === 'scan';
+      const nextBlend = glowScan ? THREE.AdditiveBlending : THREE.NormalBlending;
+      if (cloudMat.blending !== nextBlend) {
+        cloudMat.blending = nextBlend;
+        cloudMat.needsUpdate = true;
+      }
+      const base = state.mode === 'cal' ? 0.055 : glowScan ? 0.145 : 0.14;
+      cloudMat.uniforms.uSize.value = Math.max(0.028, base * Math.pow(320 / sensorW, 0.65) * Math.pow(state.stride, 0.75));
+      cloudMat.uniforms.uScale.value = renderer.domElement.height * 0.5 || 450;
+      cloudMat.uniforms.uGlow.value = glowScan ? 1.0 : 0.0;
+      cloudMat.uniforms.uInk.value = !dark && state.mode === 'scan' ? 1.0 : 0.0;
+      cloudMat.uniforms.uOpacity.value = glowScan ? 0.48 : 0.96;
+      cloudMat.uniforms.uTint.value.setHex(0xffffff);
+    };
+
+    const setSensorResolution = (resIdx) => {
+      const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
+      state.resIndex = resIdx;
+      state.stride = preset.stride;
+      const targetW = Math.max(320, preset.w);
+      const targetH = Math.max(240, preset.h);
+      if (targetW !== sensorW || targetH !== sensorH) {
+        sensorW = targetW;
+        sensorH = targetH;
+        const maxPts = sensorW * sensorH;
+        K = intrinsicsFromFov(SENSOR.FOV, sensorW, sensorH);
+        depthBuf = new Float32Array(maxPts);
+        ptBuf = new Float32Array(maxPts * 3);
+        colBuf = new Float32Array(maxPts * 3);
+        rgba = new Float32Array(maxPts * 4);
+        cloudGeo.setAttribute('position', new THREE.BufferAttribute(ptBuf, 3).setUsage(THREE.DynamicDrawUsage));
+        cloudGeo.setAttribute('color', new THREE.BufferAttribute(colBuf, 3).setUsage(THREE.DynamicDrawUsage));
+        cloudGeo.setDrawRange(0, 0);
+        rt.setSize(sensorW, sensorH);
+      }
+      syncCloudAppearance();
     };
 
     const altSlider = root.querySelector('#si-alt');
@@ -413,17 +652,23 @@ export default {
       yawSlider.value = Math.round(state.yaw);
       pitchOut.textContent = `${Math.round(state.pitch)}°`;
       yawOut.textContent = `${Math.round(state.yaw)}°`;
-      strideSlider.value = state.stride;
-      strideOut.textContent = STRIDE_LABELS[state.stride];
+      strideSlider.value = state.resIndex;
+      strideOut.textContent = (RES_PRESETS[state.resIndex] || RES_PRESETS[1]).label;
       applyGimbal();
     };
 
+    const syncGimbalNodes = () => {
+      if (glbGimbalYaw) yawNode.position.copy(glbGimbalYaw.position);
+      if (glbGimbalPitch) pitchNode.position.copy(glbGimbalPitch.position);
+    };
+
     const setCalibrationPose = () => {
-      drone.position.set(0, 1.5, CAL_DIST);
+      syncGimbalNodes();
+      const gy = yawNode.position.y + pitchNode.position.y;
+      const gz = yawNode.position.z + pitchNode.position.z + sensor.position.z;
+      drone.position.set(0, CAL_CENTER_Y - gy, CAL_DIST - gz);
       drone.rotation.set(0, 0, 0);
-      yawNode.position.set(0, 0, 0);
-      pitchNode.position.set(0, 0, 0);
-      state.alt = 1.5;
+      state.alt = CAL_CENTER_Y - gy;
       state.pitch = 0;
       state.yaw = 0;
       syncControlsUI();
@@ -435,9 +680,10 @@ export default {
       const data = pipImg.data;
       const rgbTmp = [0, 0, 0];
       for (let py = 0; py < pipH; py++) {
-        const sy = py * 2;
+        const sy = Math.floor((py * sensorH) / pipH);
         for (let px = 0; px < pipW; px++) {
-          const d = depthBuf[sy * SENSOR.W + px * 2];
+          const sx = Math.floor((px * sensorW) / pipW);
+          const d = depthBuf[sy * sensorW + sx];
           const off = (py * pipW + px) * 4;
           if (!(d > 0) || d > SENSOR.far * 0.99) {
             data[off] = 8;
@@ -466,24 +712,26 @@ export default {
       pipCtx.stroke();
 
       const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fr;
-      pip.querySelector('#si-pip-gps').textContent = meta.gps;
-      pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'CAL // 4×3M PLANE' : meta.code;
+      pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'CAL // 4×3M' : meta.code;
+      pip.querySelector('#si-pip-gps').textContent = state.mode === 'cal' ? `DIST ${CAL_DIST.toFixed(1)} m · ${state.tilt}°` : meta.gps;
       pip.querySelector('#si-pip-range').textContent = `D: ${stats.minDepth.toFixed(1)}–${stats.maxDepth.toFixed(1)} m`;
-      pip.querySelector('#si-pip-res').textContent = `${STRIDE_LABELS[state.stride]} @ ${state.stride}x`;
+      const resLabel = (RES_PRESETS[state.resIndex] || RES_PRESETS[1]).label;
+      pip.querySelector('#si-pip-res').textContent = `${resLabel} @ ${state.stride}x`;
       pip.querySelector('#si-pip-rays').textContent = `${stats.validCount.toLocaleString()} rays`;
     };
 
     /** Depth pass → readback → back-projection. Zero per-frame allocations. */
     const scan = () => {
+      const t0 = performance.now();
       drone.updateMatrixWorld(true);
       sensor.layers.set(state.mode === 'cal' ? LAYER_CAL : 0);
       frustum.group.scale.setScalar(state.mode === 'cal' ? 5.0 : 18.0);
-      cloudMat.size = (state.mode === 'cal' ? 0.06 : 0.12) * Math.pow(state.stride, 0.75);
+      syncCloudAppearance();
 
       const prevOverride = scene.overrideMaterial;
       const prevBg = scene.background;
       const prevFog = scene.fog;
-      const hidden = [cloud, frustum.group, drone, grid, ...scanExcluded];
+      const hidden = [cloud, frustum.group, drone, floorGrid, ...scanExcluded];
       const prevVis = hidden.map((o) => o.visible);
       hidden.forEach((o) => (o.visible = false));
       const prevGt = gtDepthOccluders.map((o) => o.visible);
@@ -498,7 +746,7 @@ export default {
       renderer.setRenderTarget(rt);
       renderer.clear();
       renderer.render(scene, sensor);
-      renderer.readRenderTargetPixels(rt, 0, 0, SENSOR.W, SENSOR.H, rgba);
+      renderer.readRenderTargetPixels(rt, 0, 0, sensorW, sensorH, rgba);
       renderer.setRenderTarget(null);
       renderer.setClearColor(prevClear, prevAlpha);
       scene.overrideMaterial = prevOverride;
@@ -507,13 +755,13 @@ export default {
       hidden.forEach((o, i) => (o.visible = prevVis[i]));
       gtDepthOccluders.forEach((o, i) => (o.visible = prevGt[i]));
 
-      rgbaReadbackToDepth(rgba, SENSOR.W, SENSOR.H, 0, depthBuf);
+      rgbaReadbackToDepth(rgba, sensorW, sensorH, 0, depthBuf);
       const { count } = backProjectDepthBuffer(depthBuf, K, sensor.matrixWorld.elements, {
         stride: state.stride,
         maxDepth: SENSOR.far * 0.99,
         out: ptBuf,
       });
-      const maxH = state.mode === 'cal' ? 3.5 : 16.5;
+      const maxH = state.mode === 'cal' ? 3.8 : 16.5;
       for (let i = 0; i < count; i++) {
         sampleSpectralColormap(ptBuf[i * 3 + 1] / maxH, colBuf, i * 3);
       }
@@ -524,17 +772,18 @@ export default {
 
       const stats = computeDepthStats(depthBuf, SENSOR.far * 0.99);
       drawPipMonitor(stats);
+      lastScanMs = performance.now() - t0;
       return { count };
     };
 
     const calibrate = (tiltDeg) => {
       state.tilt = tiltDeg;
       calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
-      calPlane.position.set(0, 1.5, 0);
+      calPlane.position.set(0, CAL_CENTER_Y, 0);
       calPlane.updateMatrixWorld(true);
       setCalibrationPose();
       const { count } = scan();
-      const plane = makeCalibrationPlane({ width: 4, height: 3, center: [0, 1.5, 0], tiltDeg });
+      const plane = makeCalibrationPlane({ width: 4, height: 3, center: [0, CAL_CENTER_Y, 0], tiltDeg });
       const ev = evaluateCalibration(ptBuf, count, plane, K, CAL_DIST, state.stride);
       state.calib[tiltDeg] = ev;
       return ev;
@@ -570,10 +819,21 @@ export default {
 
     // ── camera & controls ──
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-    camera.position.set(-9, 6, 11);
+    camera.position.set(-6.6, 4.2, 8.0);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.5, 2);
+    controls.target.set(0, CAL_CENTER_Y, 2.3);
     controls.enableDamping = true;
+
+    const composerRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
+      type: hasFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
+      samples: 0,
+    });
+    const composer = new EffectComposer(renderer, composerRT);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.45, 0.88);
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
 
     const killTransitionTweens = () => {
       gsap.killTweensOf([drone.position, camera.position, controls.target, state]);
@@ -586,6 +846,7 @@ export default {
     const syncSectorVisibility = () => {
       const inScan = state.mode === 'scan';
       calPlane.visible = !inScan;
+      floorGrid.position.y = inScan ? -2.02 : 0;
       dioramaRoot.visible = inScan && sectorGroups.has(state.sector);
       for (const [id, grp] of sectorGroups) grp.visible = id === state.sector;
       syncGroundTruthVisibility();
@@ -600,12 +861,18 @@ export default {
     const transitionToCal = (tiltDeg) => {
       state.tilt = tiltDeg;
       state.mode = 'cal';
+      isModeTransitioning = true;
+      cloudGeo.setDrawRange(0, 0);
+      state.lastCount = 0;
+      frustum.group.visible = false;
       syncSectorVisibility();
       killTransitionTweens();
       calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
-      gsap.to(drone.position, { x: 0, y: 1.5, z: CAL_DIST, duration: 0.75, ease: 'power2.inOut' });
-      gsap.to(camera.position, { x: -9, y: 6, z: 11, duration: 0.85, ease: 'power2.inOut' });
-      gsap.to(controls.target, { x: 0, y: 1.5, z: 2, duration: 0.85, ease: 'power2.inOut' });
+      const gy = yawNode.position.y + pitchNode.position.y;
+      const gz = yawNode.position.z + pitchNode.position.z + sensor.position.z;
+      gsap.to(drone.position, { x: 0, y: CAL_CENTER_Y - gy, z: CAL_DIST - gz, duration: 0.75, ease: 'power2.inOut' });
+      gsap.to(camera.position, { x: -6.6, y: 4.2, z: 8.0, duration: 0.85, ease: 'power2.inOut' });
+      gsap.to(controls.target, { x: 0, y: CAL_CENTER_Y, z: 2.3, duration: 0.85, ease: 'power2.inOut' });
       gsap.to(state, {
         pitch: 0,
         yaw: 0,
@@ -613,6 +880,8 @@ export default {
         ease: 'power2.inOut',
         onUpdate: syncControlsUI,
         onComplete: () => {
+          isModeTransitioning = false;
+          frustum.group.visible = true;
           calibrate(tiltDeg);
           renderMetrics();
         },
@@ -658,30 +927,59 @@ export default {
     const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(draco);
 
+    const rotorBlurTex = makeRotorBlurTexture();
+    const rotorBlurMat = new THREE.MeshBasicMaterial({
+      map: rotorBlurTex,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const rotorBlurGeo = new THREE.CircleGeometry(0.165, 28);
+    rotorBlurGeo.rotateX(-Math.PI / 2);
+
+    const droneMats = {
+      body: new THREE.MeshPhysicalMaterial({ color: 0x7b8aa1, roughness: 0.40, metalness: 0.25, clearcoat: 0.28, clearcoatRoughness: 0.28, envMapIntensity: 0.85 }),
+      frame: new THREE.MeshStandardMaterial({ color: 0x1a1f28, roughness: 0.52, metalness: 0.38, envMapIntensity: 1.1 }),
+      rotor: new THREE.MeshStandardMaterial({ color: 0x262e3d, roughness: 0.35, metalness: 0.25, transparent: true, opacity: 0.65 }),
+      gimbal: new THREE.MeshStandardMaterial({ color: 0x826df6, roughness: 0.32, metalness: 0.35 }),
+      led: new THREE.MeshStandardMaterial({ color: 0x9cf4ff, emissive: 0x38d6ff, emissiveIntensity: 2.2, roughness: 0.15 }),
+    };
+
     const loadDrone = () =>
       loadGlbWithRetry(gltfLoader, '/models/spatial/drone.glb', { isAlive: () => alive })
         .then((gltf) => {
           if (!alive) { disposeObject(gltf.scene); return; }
-          const bodyMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.45, metalness: 0.35 });
-          const rotorMat = new THREE.MeshStandardMaterial({ color: 0x38d6ff, roughness: 0.3, metalness: 0.2 });
-          const gimbalMat = new THREE.MeshStandardMaterial({ color: 0x826df6, roughness: 0.35, metalness: 0.3 });
+          const rotorNodes = [];
           gltf.scene.traverse((c) => {
             if (!c.isMesh) return;
             if (c.name.startsWith('Rotor_')) {
-              c.material = rotorMat;
-              glbRotors.push(c);
+              c.material = droneMats.rotor;
+              rotorNodes.push(c);
+            } else if (c.name.startsWith('LED_')) {
+              c.material = droneMats.led;
+            } else if (c.name.startsWith('Frame_')) {
+              c.material = droneMats.frame;
             } else if (c.name.startsWith('Gimbal_')) {
-              c.material = gimbalMat;
+              c.material = c.name === 'Gimbal_Yaw' ? droneMats.frame : droneMats.gimbal;
             } else {
-              c.material = bodyMat;
+              c.material = droneMats.body;
             }
           });
+          // Attach blur discs after traverse so traverse never overwrites rotorBlurMat
+          for (const c of rotorNodes) {
+            const disc = new THREE.Mesh(rotorBlurGeo, rotorBlurMat);
+            disc.position.y = 0.002;
+            disc.renderOrder = 4;
+            c.add(disc);
+            const dir = /FL|RR/.test(c.name) ? 1 : -1;
+            const idx = glbRotors.length;
+            c.rotation.y = idx * 0.78;
+            glbRotors.push({ mesh: c, speed: dir * (54 + idx * 4.5) });
+          }
           glbGimbalYaw = gltf.scene.getObjectByName('Gimbal_Yaw') || null;
           glbGimbalPitch = gltf.scene.getObjectByName('Gimbal_Pitch') || null;
-          if (state.mode === 'scan') {
-            if (glbGimbalYaw) yawNode.position.copy(glbGimbalYaw.position);
-            if (glbGimbalPitch) pitchNode.position.copy(glbGimbalPitch.position);
-          }
+          syncGimbalNodes();
+          if (state.mode === 'cal') setCalibrationPose();
           applyGimbal();
           drone.add(gltf.scene);
         })
@@ -702,7 +1000,7 @@ export default {
           sectorGroups.set(meta.id, gltf.scene);
           dioramaRoot.add(gltf.scene);
           syncSectorVisibility();
-          if (state.mode === 'scan' && state.sector === meta.id) scan();
+          if (!isModeTransitioning && state.mode === 'scan' && state.sector === meta.id) scan();
         })
         .catch(() => {
           if (alive) showAssetRetryBanner(root, `${meta.shortLabel} model`, () => loadSector(meta));
@@ -713,8 +1011,11 @@ export default {
 
     const activateScanSector = (sectorId, animateCam = true, runScan = true) => {
       const meta = SCAN_SECTORS[sectorId] || SCAN_SECTORS.fr;
+      const wasCal = state.mode === 'cal';
       state.sector = meta.id;
       state.mode = 'scan';
+      cloudGeo.setDrawRange(0, 0);
+      state.lastCount = 0;
       if (glbGimbalYaw) yawNode.position.copy(glbGimbalYaw.position);
       if (glbGimbalPitch) pitchNode.position.copy(glbGimbalPitch.position);
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === 'scan'));
@@ -723,16 +1024,30 @@ export default {
       if (animateCam) {
         const dp = meta.defaultDronePose;
         killTransitionTweens();
+        isModeTransitioning = wasCal;
+        frustum.group.visible = !wasCal;
+        // Climb clear of diorama rooftops before horizontal flight when entering from calibration
+        gsap.to(drone.position, { y: dp.y, duration: wasCal ? 0.65 : 1.0, ease: 'power2.out' });
         gsap.to(drone.position, {
-          x: dp.x, y: dp.y, z: dp.z, duration: 1.15, ease: 'power2.inOut',
-          onUpdate: () => { syncControlsUI(); scan(); },
-          onComplete: scan,
+          x: dp.x, z: dp.z, duration: 1.15, ease: 'power2.inOut',
+          onUpdate: () => {
+            syncControlsUI();
+            if (!wasCal && runScan) scan();
+          },
+          onComplete: () => {
+            isModeTransitioning = false;
+            frustum.group.visible = true;
+            if (alive && runScan) scan();
+          },
         });
         gsap.to(state, { pitch: dp.pitch, yaw: dp.yaw, duration: 1.0, ease: 'power2.inOut', onUpdate: syncControlsUI });
         gsap.to(camera.position, { x: meta.camPose.pos[0], y: meta.camPose.pos[1], z: meta.camPose.pos[2], duration: 1.15, ease: 'power2.inOut' });
         gsap.to(controls.target, { x: meta.camPose.target[0], y: meta.camPose.target[1], z: meta.camPose.target[2], duration: 1.15, ease: 'power2.inOut' });
+      } else {
+        isModeTransitioning = false;
+        frustum.group.visible = true;
+        if (runScan) scan();
       }
-      if (runScan) scan();
     };
 
     root.querySelector('#si-tilt').addEventListener('click', (e) => {
@@ -807,8 +1122,8 @@ export default {
       });
     }
 
-    strideSlider.addEventListener('input', (e) => {
-      state.stride = +e.target.value;
+    const applyResolution = (resIdx) => {
+      setSensorResolution(resIdx);
       syncControlsUI();
       if (state.mode === 'cal') {
         calibrate(state.tilt);
@@ -816,6 +1131,56 @@ export default {
       } else {
         scan();
       }
+    };
+
+    const showResolutionWarning = (nextIdx, message) => {
+      root.querySelector('.si-res-modal')?.remove();
+      const prevIdx = state.resIndex;
+      const nextPreset = RES_PRESETS[nextIdx] || RES_PRESETS[1];
+      const prevPreset = RES_PRESETS[prevIdx] || RES_PRESETS[1];
+      const modal = document.createElement('div');
+      modal.className = 'si-res-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      const ptsK = Math.round((nextPreset.w * nextPreset.h) / 1000);
+      modal.innerHTML = `
+        <div class="si-res-card">
+          <div class="si-res-head">
+            <span class="si-res-kicker"><i aria-hidden="true"></i>PERFORMANCE // HIGH-RES SCAN</span>
+            <span class="si-res-badge">${nextPreset.label} · ~${ptsK.toLocaleString()}k pts</span>
+          </div>
+          <p class="si-res-msg">${message}</p>
+          <div class="si-res-actions">
+            <button type="button" data-act="keep">Keep ${prevPreset.label}</button>
+            <button type="button" data-act="go" class="on">Continue</button>
+          </div>
+        </div>`;
+      modal.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button');
+        if (!btn && ev.target !== modal) return;
+        const act = btn?.dataset.act || 'keep';
+        modal.remove();
+        if (act === 'go') {
+          confirmedHighRes = true;
+          applyResolution(nextIdx);
+        } else {
+          strideSlider.value = prevIdx;
+          strideOut.textContent = prevPreset.label;
+        }
+      });
+      root.appendChild(modal);
+    };
+
+    strideSlider.addEventListener('input', (e) => {
+      const nextIdx = +e.target.value;
+      const preset = RES_PRESETS[nextIdx] || RES_PRESETS[1];
+      const risk = !confirmedHighRes ? assessResolutionRisk(preset, { lastScanMs, hasFloatRT, renderer }) : null;
+      if (risk) {
+        strideOut.textContent = preset.label;
+        showResolutionWarning(nextIdx, risk);
+        return;
+      }
+      applyResolution(nextIdx);
     });
 
     const onKey = (e) => {
@@ -830,8 +1195,9 @@ export default {
       const bg = dark ? 0x060912 : 0xf2f3f6;
       scene.background.setHex(bg);
       scene.fog.color.setHex(bg);
-      gridDark.visible = dark;
-      gridLight.visible = !dark;
+      floorGrid.material.uniforms.uColorMinor.value.setHex(dark ? 0x263147 : 0xcbd2de);
+      floorGrid.material.uniforms.uColorMajor.value.setHex(dark ? 0x41537a : 0x9aa5b8);
+      floorGrid.material.uniforms.uOpacity.value = dark ? 0.65 : 0.6;
       sectorMats.plinth.uniforms.uBase.value.setHex(dark ? 0x0a101b : 0xd5dbe5);
       sectorMats.plinth.uniforms.uRim.value.setHex(dark ? 0x264873 : 0x64748b);
       sectorMats.terrain.uniforms.uBase.value.setHex(dark ? 0x0c1626 : 0xe3e7ef);
@@ -849,14 +1215,18 @@ export default {
       sectorMats.edgeAnim.color.setHex(dark ? 0xffb84d : 0xb45309);
       sectorMats.edgeTerrain.color.setHex(dark ? 0x2b6cb0 : 0x94a3b8);
       sectorMats.edgePlinth.color.setHex(dark ? 0x284e78 : 0x94a3b8);
-      cloudMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-      cloudMat.depthWrite = !dark;
-      cloudMat.needsUpdate = true;
+      syncCloudAppearance(theme);
+      droneMats.body.color.setHex(dark ? 0x7b8aa1 : 0x323b4a);
+      droneMats.frame.color.setHex(dark ? 0x1a1f28 : 0x1e2430);
+      droneMats.rotor.color.setHex(dark ? 0x262e3d : 0x1e293b);
+      droneMats.gimbal.color.setHex(dark ? 0x826df6 : 0x6346e8);
+      droneMats.led.emissiveIntensity = dark ? 2.0 : 1.5;
+      scene.environmentIntensity = dark ? 0.85 : 1.15;
       frustum.lineMat.color.setHex(dark ? 0x38d6ff : 0x6346e8);
       frustum.pyrMat.uniforms.uColor.value.setHex(dark ? 0x38d6ff : 0x6346e8);
       frustum.pyrMat.uniforms.uOpacity.value = dark ? 0.26 : 0.22;
       frustum.pyrMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
-      calPlane.material.color.setHex(dark ? 0x162238 : 0xe4e8f0);
+      calPlane.material.color.setHex(dark ? 0x111a2e : 0xe8ecf4);
       calBorder.material.color.setHex(dark ? 0x826df6 : 0x6346e8);
       hemi.color.setHex(dark ? 0xbfd6ff : 0xffffff);
       hemi.groundColor.setHex(dark ? 0x20180f : 0xcbd0db);
@@ -866,7 +1236,7 @@ export default {
     const offTheme = onThemeChange(syncSceneTheme);
 
     ctx = {
-      scene, controls, rt, dMat, discTex, onKey, offTheme, drone, camera, calPlane, state,
+      scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, onKey, offTheme, drone, camera, calPlane, state,
       draco, sectorMixers, disposeAlive: () => { alive = false; },
     };
 
@@ -879,10 +1249,23 @@ export default {
     sm.setView({
       scene,
       camera,
-      resize: (w, h) => applyHudViewOffset(camera, root, w, h),
+      resize: (w, h) => {
+        applyHudViewOffset(camera, root, w, h);
+        composer.setPixelRatio(renderer.getPixelRatio());
+        composer.setSize(w, h);
+        bloomPass.setSize(w, h);
+        syncCloudAppearance();
+      },
+      render: () => {
+        if (getTheme() === 'dark' && state.mode === 'scan') {
+          composer.render();
+        } else {
+          renderer.render(scene, camera);
+        }
+      },
       update(dt) {
         controls.update();
-        for (const r of glbRotors) r.rotation.y += dt * 22;
+        for (const r of glbRotors) r.mesh.rotation.y += dt * r.speed;
         if (state.mode !== 'scan') return;
         const activeMixer = sectorMixers.get(state.sector);
         if (activeMixer) {
@@ -904,7 +1287,7 @@ export default {
           syncControlsUI();
           animScanTimer = 0;
           scan();
-        } else if (activeMixer && animScanTimer >= 0.08) {
+        } else if (!isModeTransitioning && activeMixer && animScanTimer >= 0.08) {
           animScanTimer = 0;
           scan();
         }
@@ -922,9 +1305,14 @@ export default {
     removeEventListener('keydown', ctx.onKey);
     removeEventListener('keyup', ctx.onKey);
     ctx.controls.dispose();
+    ctx.composer?.dispose();
+    ctx.composerRT?.dispose();
     ctx.rt.dispose();
     ctx.dMat.dispose();
-    ctx.discTex?.dispose();
+    ctx.rotorBlurTex?.dispose();
+    ctx.calloutTex?.dispose();
+    ctx.scene.environment = null;
+    ctx.envRT?.dispose();
     disposeObject(ctx.scene);
     ctx = null;
   },
