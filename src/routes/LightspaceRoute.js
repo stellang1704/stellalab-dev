@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { disposeObject } from '../core/SceneManager.js';
+import { loadGlbWithRetry, showAssetRetryBanner } from '../core/assets.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { clientToNdc } from '../core/viewport.js';
-import { caseStudy, fmt } from '../core/ui.js';
+import { applyHudViewOffset, caseStudy, fmt } from '../core/ui.js';
 import {
   LIGHTING_SCENARIOS, DEG2RAD, lambertRadiance, compareTrend, fitPowerLawExponent,
 } from '../math/lightspaceMath.js';
@@ -16,6 +19,7 @@ import {
  * aoMap is ALWAYS null (AGENTS.md §2). Heatmap = per-material clay override that keeps lightMap.
  */
 
+const DEFAULT_PENTHOUSE_GLB = null; // Set to '/models/lightspace/penthouse.glb' when exported
 const HEATMAP_REF = 1.2; // fixed reference scale (linear radiance) shared by all scenarios
 const EYE_HEIGHT = 1.65;
 const WAYPOINTS = {
@@ -185,7 +189,7 @@ function sunDirection(azDeg, elDeg) {
 export default {
   id: 'lightspace',
   title: 'Lightspace',
-  mount({ root, sm }) {
+  async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
     const controlsHTML = `
       <div class="hud-cta-row">
@@ -257,6 +261,25 @@ export default {
 
     const { group, meshes, ceiling } = buildPenthouse(lightmaps);
     scene.add(group);
+    let alive = true;
+    const draco = new DRACOLoader();
+    draco.setDecoderPath('/draco/');
+    const gltfLoader = new GLTFLoader(loadingManager);
+    gltfLoader.setDRACOLoader(draco);
+    if (DEFAULT_PENTHOUSE_GLB) {
+      group.visible = false;
+      const loadPenthouse = () =>
+        loadGlbWithRetry(gltfLoader, DEFAULT_PENTHOUSE_GLB, { isAlive: () => alive })
+          .then((gltf) => {
+            if (!alive) { disposeObject(gltf.scene); return; }
+            scene.add(gltf.scene);
+          })
+          .catch(() => {
+            if (alive) showAssetRetryBanner(root, 'penthouse.glb', loadPenthouse);
+          });
+      await loadPenthouse();
+      if (!alive) return;
+    }
     // Exterior massing (skyline)
     const city = new THREE.Group();
     const cityMat = new THREE.MeshStandardMaterial({ color: 0x5d6673, roughness: 0.9 });
@@ -483,6 +506,7 @@ export default {
     sm.setView({
       scene,
       camera,
+      resize: (w, h) => applyHudViewOffset(camera, root, w, h),
       update: (dt) => {
         if (state.navMode === 'wasd' && state.keys.size) {
           camera.getWorldDirection(fwd);

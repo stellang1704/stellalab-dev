@@ -51,5 +51,6 @@ Single-context layout (`GLOSSARY.md` + `docs/adr/`). See `docs/agents/domain.md`
 - **Preserve User UI Layout:** Always initialize generated `.blend` files with `bpy.ops.wm.read_homefile()` (clearing only default objects/collections while keeping the user's `startup.blend` window layouts and workspaces intact).
 - **In-File Outliner Notes:** Every generated `.blend` file must include a top-level **`00_NOTES (Not Exported)`** collection holding viewport-hidden Empty objects (`NOTE_01 // ...`) documenting polycount budgets, required naming prefixes/pivots, scale/datum rules, and the export command — never parented to exported roots.
 - **Resilient Headless Export:** Export scripts must temporarily unhide/include all View Layer collections in memory before selecting hierarchies (so hidden/excluded collections during artist editing never break export), validate contract names/unit scales/pivots, and log exported `.glb` size + triangle count with budget warnings.
+- **Zero Pop-In Runtime Asset Loading:** Every 3D route loading `.glb` assets must hide procedural fallbacks initially (revealing them only in `.catch` if loading fails) and `await` hero `.glb` promises inside `async mount({ root, sm, loadingManager })` using `GLTFLoader(loadingManager)` so `Router` reveals the final asset cleanly without flashing placeholder geometry.
 
 

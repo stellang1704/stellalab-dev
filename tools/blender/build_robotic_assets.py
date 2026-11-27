@@ -41,8 +41,12 @@ STATIONS = {
 # ---------------------------------------------------------------------------
 
 def reset_scene():
-    # Load the user's local startup.blend so custom window layouts/workspaces are preserved
-    bpy.ops.wm.read_homefile()
+    # Open user's startup.blend explicitly with load_ui=True because read_homefile() falls back to factory UI in --background mode
+    startup = os.path.join(bpy.utils.user_resource("CONFIG"), "startup.blend")
+    if os.path.exists(startup):
+        bpy.ops.wm.open_mainfile(filepath=startup, load_ui=True)
+    else:
+        bpy.ops.wm.read_homefile()
     scene = bpy.context.scene
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
