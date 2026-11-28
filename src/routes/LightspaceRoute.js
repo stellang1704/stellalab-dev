@@ -196,7 +196,7 @@ export default {
       <div class="hud-cta-row">
         <span class="hud-cta-label">Scenario</span>
         <div class="hud-cta-grid-2" id="ls-scen">
-          ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}" data-tip="${s.el}° elevation · ${s.az}° azimuth">${s.label}</button>`).join('')}
+          ${Object.values(LIGHTING_SCENARIOS).map((s) => `<button data-s="${s.id}" class="${s.id === 'daylight' ? 'on' : ''}" data-tip="${s.sunElevationDeg}° elevation · ${s.sunAzimuthDeg}° azimuth">${s.label}</button>`).join('')}
         </div>
       </div>
       <label>Sun azimuth <input id="ls-az" type="range" min="0" max="360" step="1" /><output id="ls-az-o"></output></label>
@@ -249,7 +249,7 @@ export default {
           <li>Validation: <code>E_rel &prop; I&middot;cos&theta;/d&sup2;</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,
         Implementation: '<p class="muted">Draco <code>penthouse.glb</code> and <code>city_env.glb</code> load in parallel via the shared <code>LoadingManager</code> with hidden procedural fallbacks, paired with a WebXR <code>local-floor</code> <code>cameraRig</code> for <code>Collider_Floor</code> teleportation; currently using 4 procedural <code>uv1</code> placeholder lightmaps while awaiting the 24 Cycles <code>.ktx2</code> bakes and continuous 2-texture GLSL elevation bracketing (&minus;10&deg; to 90&deg;).</p>',
         Evaluation: '<p>Live GPU readback results are shown in the metrics table above (also exported to <code>window.__STELLALAB_TELEMETRY__</code>).</p>',
-        Limitations: '<ul><li>Placeholder <code>uv1</code> lightmaps currently swap per scenario until the 6-zone Cycles <code>.ktx2</code> bakes and 2-texture GLSL mix land.</li><li>Static GI does not recompute bounces when rotating sun azimuth (azimuth drives direct shadows; indirect lightmaps are parameterized by sun elevation).</li><li>WebXR <code>immersive-vr</code> requires a WebXR-capable headset or browser emulator (unavailable on Safari iOS or standard desktop browsers without XR).</li><li>No real-time planar or screen-space reflections (SSR); relative, uncalibrated illumination visualization proxy &mdash; no photometric lux metering claims.</li></ul>',
+        Limitations: '<ul><li>Placeholder <code>uv1</code> lightmaps currently swap per scenario until the 6-zone Cycles <code>.ktx2</code> bakes and 2-texture GLSL mix land.</li><li>Static GI captures sky indirect bounce only (no dynamic direct-sun bounce recomputation when rotating sun azimuth).</li><li>WebXR <code>immersive-vr</code> requires a WebXR-capable headset or browser emulator (unavailable on Safari iOS or standard desktop browsers without XR).</li><li>No real-time planar or screen-space reflections (SSR); relative, uncalibrated illumination visualization proxy &mdash; no photometric lux metering claims.</li></ul>',
       },
     });
 
@@ -608,8 +608,17 @@ export default {
       goTo(b.dataset.v);
     });
     root.querySelector('#ls-heat').addEventListener('click', () => setHeat(!state.heat));
-    azSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.az = +e.target.value; applySun(); });
-    elSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.el = +e.target.value; applySun(); });
+    const syncScenarioButtons = (activeId = null) => {
+      root.querySelectorAll('#ls-scen button').forEach((b) => b.classList.toggle('on', b.dataset.s === activeId));
+    };
+    const clearScenarioIfCustom = () => {
+      const match = Object.values(LIGHTING_SCENARIOS).find(
+        (s) => s.sunAzimuthDeg === state.az && s.sunElevationDeg === state.el,
+      );
+      syncScenarioButtons(match?.id ?? null);
+    };
+    azSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.az = +e.target.value; clearScenarioIfCustom(); applySun(); });
+    elSlider.addEventListener('input', (e) => { ctx?.scenTween?.kill(); state.el = +e.target.value; clearScenarioIfCustom(); applySun(); });
 
     // Click-to-Move raycaster & WASD Walk keyboard handlers
     const raycaster = new THREE.Raycaster();

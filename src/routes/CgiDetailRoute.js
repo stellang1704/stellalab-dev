@@ -533,12 +533,16 @@ export default {
 
     cleanupGallery = setupGalleryInteractions(root, project);
 
-    gsap.from('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', {
-      y: 20,
-      autoAlpha: 0,
-      stagger: 0.07,
-      duration: 0.45,
+    gsap.set('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', { y: 20, autoAlpha: 0 });
+  },
+  onReveal(reducedMotion = false) {
+    gsap.to('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', {
+      y: 0,
+      autoAlpha: 1,
+      stagger: reducedMotion ? 0 : 0.07,
+      duration: reducedMotion ? 0 : 0.45,
       ease: 'power2.out',
+      clearProps: 'transform,opacity,visibility',
     });
   },
   unmount() {

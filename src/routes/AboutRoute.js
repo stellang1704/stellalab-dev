@@ -191,11 +191,21 @@ export default {
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
     camera.position.set(0, 0, 10);
 
-    gsap.from('.about .panel', { y: 24, autoAlpha: 0, stagger: 0.1, duration: 0.55, ease: 'power2.out' });
+    gsap.set('.about .panel', { y: 24, autoAlpha: 0 });
 
     backToTop = attachBackToTop(root, '#about-top-btn', () => root.querySelector('.about .panel:last-child'));
 
     sm.setView({ scene, camera });
+  },
+  onReveal(reducedMotion = false) {
+    gsap.to('.about .panel', {
+      y: 0,
+      autoAlpha: 1,
+      stagger: reducedMotion ? 0 : 0.1,
+      duration: reducedMotion ? 0 : 0.55,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity,visibility',
+    });
   },
   unmount() {
     offTheme?.();

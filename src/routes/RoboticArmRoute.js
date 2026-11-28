@@ -868,6 +868,7 @@ export default {
           </div>
         </div>
         <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
+        <p class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag pedestals</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag pedestals</span></p>
         <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
         <table class="metrics" id="ra-metrics"></table>
         <table class="metrics" id="ra-hud"><tr><td class="muted">Click a shell or internal gear to inspect</td><td></td></tr></table>`,
@@ -875,8 +876,8 @@ export default {
         Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while opaque housings hide internal harmonic drives and static presets fail to show how workspace limits and reach reshape joint lever-arm loads.</p>',
         Objective: '<p>Build a studio-lit 4-DOF digital twin combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, X-ray kinematic overlays, a rotatable selective shell cutaway, and through-shell part telemetry.</p>',
         'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS; <code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code>.</li>
-          <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup6; m</code>) solves draggable stations with <code>0.15 m</code> M6 breadboard grid snap, base keep-out (<code>r &ge; 0.55 m</code>), and <code>1.87 m</code> reach guardrails.</li>
-          <li>Rotatable/flippable <code>Shell_*</code> cutaway with stencil cross-section caps exposes meshing <code>Gear_*</code> / <code>Core_*</code> internals; through-shell Raycaster reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
+          <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup6; m</code>) evaluates yaw, wrist-pitch, and elbow-up/down branches over draggable stations with <code>0.15 m</code> M6 breadboard grid snap, base keep-out (<code>r &ge; 0.55 m</code>), and <code>1.87 m</code> reach guardrails.</li>
+          <li>Rotatable/flippable <code>Shell_*</code> cutaway with stencil cross-section caps exposes meshing <code>Gear_*</code> / <code>Core_*</code> internals; through-shell Raycaster reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
         Implementation: '<p class="muted">UV-mapped Draco <code>.glb</code> CAD assemblies (arm + optical breadboard workcell) with procedural brushed-metal normal/roughness maps, wrap-around studio PMREM lighting, violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
         Evaluation: '<p>Live FK-vs-<code>matrixWorld</code> consistency residual, IK reachability status, and joint reach &amp; static-moment telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>, verified by <code>verify-3d-math</code> and <code>node --test</code>.</p>',
         Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation); no rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Selective shell cutaway renders stencil cross-section caps on manifold <code>Shell_*</code> walls while keeping internal 3D gears and shafts exposed.</li></ul>',
@@ -1495,7 +1496,6 @@ export default {
       controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((MIN_CAMERA_Y - controls.target.y) / dist, -1, 1));
     };
     clampOrbitToTable();
-    gsap.from(camera.position, { x: 5.5, y: 4.5, z: 6.2, duration: 1.5, ease: 'power3.out' });
 
     const applyViewOffset = (w, h) => {
       if (selectedOutline?.material?.resolution) selectedOutline.material.resolution.set(w, h);

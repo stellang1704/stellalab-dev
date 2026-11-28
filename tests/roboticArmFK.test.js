@@ -22,6 +22,13 @@ test('ARM_POSES_DEG and analytic poses match exact expected coordinates', () => 
   const shoulder90 = endEffectorPosition([0, 90 * D2R, 0, 0]);
   assert.ok(fkError(shoulder90, [-1.87, 0.55, 0]) <= 1e-12);
 
+  // Independent yawed analytic poses (θ0 = +90° about +Y maps −X into +Z)
+  const yawShoulder90 = endEffectorPosition([90 * D2R, 90 * D2R, 0, 0]);
+  assert.ok(fkError(yawShoulder90, [0, 0.55, 1.87]) <= 1e-12);
+
+  const yawElbow90 = endEffectorPosition([90 * D2R, 0, 90 * D2R, 0]);
+  assert.ok(fkError(yawElbow90, [0, 1.45, 0.97]) <= 1e-12);
+
   for (const key of ['Home', 'Reach', 'Pick', 'Inspect']) {
     assert.equal(ARM_POSES_DEG[key].length, ARM_SPEC.joints.length);
   }

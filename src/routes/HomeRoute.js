@@ -90,7 +90,7 @@ export default {
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // CG Technical Artist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
-        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic forward kinematics, and production CGI.</p>
+        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic FK/IK kinematics, and production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
@@ -219,19 +219,20 @@ export default {
     const wireB = new THREE.LineSegments(edgeGeo, wireMat);
     wireB.scale.setScalar(1.045);
     tetGroupB.add(new THREE.Mesh(tetGeo, coreMat), wireB);
-    tetGroupB.rotation.set(Math.PI, Math.PI / 2, 0);
+    tetGroupB.rotation.set(0, Math.PI / 2, 0);
 
     const ringMat = new THREE.LineBasicMaterial({ color: 0x6fd3ff, transparent: true, opacity: 0.28 });
     const ringGeo1 = new THREE.EdgesGeometry(new THREE.TorusGeometry(2.1, 0.008, 6, 96));
     const ring1 = new THREE.LineSegments(ringGeo1, ringMat);
-    ring1.rotation.set(Math.PI * 0.36, 0.25, 0);
+    ring1.rotation.set(1.22, 0.12, 0.24);
     const ring2 = new THREE.LineSegments(ringGeo1, ringMat);
-    ring2.scale.setScalar(1.12);
-    ring2.rotation.set(-Math.PI * 0.28, -0.4, 0.3);
+    ring2.scale.setScalar(1.10);
+    ring2.rotation.set(1.26, -0.12, -0.24);
 
     const stellaCore = new THREE.Group();
     stellaCore.add(tetGroupA, tetGroupB);
-    stellaCore.position.set(3.65, 0.45, 0);
+    stellaCore.rotation.set(0.46, -0.68, 0.24);
+    stellaCore.position.set(3.65, 0.78, 0);
 
     const ringsGroup = new THREE.Group();
     ringsGroup.add(ring1, ring2);
@@ -242,10 +243,11 @@ export default {
       const isWide = w > h || w >= 900;
       const s = isWide ? 1.5 : 1.0;
       const x = isWide ? 3.65 : 2.6;
+      const y = isWide ? 0.78 : 0.6;
       stellaCore.scale.setScalar(s);
-      stellaCore.position.x = x;
+      stellaCore.position.set(x, y, 0);
       ringsGroup.scale.setScalar(s);
-      ringsGroup.position.x = x;
+      ringsGroup.position.set(x, y, 0);
     };
     syncHeroScale();
     scene.add(points, stellaCore, ringsGroup);
@@ -266,41 +268,31 @@ export default {
       scene.fog.color.setHex(hex);
       colorAttr.array.set(dark ? darkCol : lightCol);
       colorAttr.needsUpdate = true;
-      coreMat.color.setHex(dark ? 0x26262c : 0xf0f0f2);
+      coreMat.color.setHex(dark ? 0x45454d : 0xf0f0f2);
       coreMat.emissive.setHex(0x000000);
       coreMat.emissiveIntensity = 0;
-      coreMat.metalness = dark ? 0.35 : 0.14;
-      coreMat.roughness = dark ? 0.38 : 0.52;
+      coreMat.metalness = dark ? 0.24 : 0.14;
+      coreMat.roughness = dark ? 0.44 : 0.52;
       wireMat.color.setHex(dark ? 0x9c88ff : 0x222226);
-      wireMat.opacity = dark ? 0.48 : 0.26;
+      wireMat.opacity = dark ? 0.56 : 0.26;
       ringMat.color.setHex(dark ? 0xa899fa : 0x6346e8);
       ringMat.opacity = dark ? 0.26 : 0.18;
       pointsUniforms.uOpacity.value = dark ? 0.85 : 0.68;
       pointsUniforms.uAccent.value.setHex(dark ? 0x6fd3ff : 0x6346e8);
-      hemi.color.setHex(dark ? 0xd4d4dc : 0xffffff);
-      hemi.groundColor.setHex(dark ? 0x16161a : 0xd4d4d8);
-      hemi.intensity = dark ? 1.05 : 1.5;
-      key.color.setHex(dark ? 0xf2f0ff : 0xffffff);
-      key.intensity = dark ? 2.4 : 1.8;
-      rim.color.setHex(dark ? 0xa899fa : 0xffffff);
-      rim.intensity = dark ? 1.2 : 0.45;
+      hemi.color.setHex(dark ? 0xe4e4ea : 0xffffff);
+      hemi.groundColor.setHex(dark ? 0x36363e : 0xd4d4d8);
+      hemi.intensity = dark ? 1.35 : 1.5;
+      key.color.setHex(dark ? 0xf6f6fa : 0xffffff);
+      key.intensity = dark ? 2.6 : 1.8;
+      rim.color.setHex(dark ? 0xdcdce6 : 0xffffff);
+      rim.intensity = dark ? 1.45 : 0.45;
     };
     syncSceneTheme(getTheme());
     offTheme = onThemeChange(syncSceneTheme);
 
-    // Disable CSS transform transition during entrance tween so GSAP owns y-interpolation cleanly
+    // Keep 3D StellaCore running as background; defer UI stagger reveal until loader finishes
     gsap.set('.card', { transition: 'none' });
-    tl = gsap.timeline();
-    tl.from(camera.position, { z: 15, duration: 2.0, ease: 'power3.out' })
-      .from(stellaCore.rotation, { y: -1.5, duration: 2.0, ease: 'power3.out' }, 0)
-      .from('.card', {
-        y: 28,
-        autoAlpha: 0,
-        stagger: 0.08,
-        duration: 0.6,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity,visibility,transition',
-      }, 0.25);
+    gsap.set('.hero > *, .card', { y: 24, autoAlpha: 0 });
 
     const mouse = { x: 0, y: 0 };
     const ndc = new THREE.Vector2();
@@ -331,14 +323,12 @@ export default {
         pointsUniforms.uPixelRatio.value = Math.min(window.devicePixelRatio || 1, 2);
         stellaCore.rotation.x += dt * 0.07;
         stellaCore.rotation.y += dt * 0.11;
-        stellaCore.rotation.z = Math.sin(t * 0.25) * 0.22;
+        stellaCore.rotation.z = 0.24 + Math.sin(t * 0.25) * 0.16;
         points.rotation.y += dt * 0.05;
-        tetGroupA.rotation.y += dt * 0.06;
-        tetGroupB.rotation.y -= dt * 0.06;
-        ring1.rotation.x += dt * 0.11;
-        ring1.rotation.y += dt * 0.08;
-        ring2.rotation.x -= dt * 0.09;
-        ring2.rotation.z += dt * 0.10;
+        ring1.rotation.x = 1.22 + Math.sin(t * 0.35) * 0.14;
+        ring1.rotation.y += dt * 0.12;
+        ring2.rotation.x = 1.26 + Math.cos(t * 0.30) * 0.14;
+        ring2.rotation.y -= dt * 0.10;
         camera.position.x += (mouse.x * 1.2 - camera.position.x) * 0.04;
         camera.position.y += (-mouse.y * 0.8 - camera.position.y) * 0.04;
         camera.lookAt(1.2, 0, 0);
@@ -350,6 +340,17 @@ export default {
         pointsUniforms.uCursor.value.lerp(cursorTarget, 0.09);
         pointsUniforms.uHover.value += (hoverTarget - pointsUniforms.uHover.value) * 0.06;
       },
+    });
+  },
+  onReveal(reducedMotion = false) {
+    tl?.kill();
+    tl = gsap.to('.hero > *, .card', {
+      y: 0,
+      autoAlpha: 1,
+      stagger: reducedMotion ? 0 : 0.06,
+      duration: reducedMotion ? 0 : 0.5,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity,visibility,transition',
     });
   },
   unmount() {

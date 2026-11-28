@@ -210,13 +210,20 @@ export class LoaderController {
     let showStartTime = 0;
     let showPromise = null;
 
-    const timer = setTimeout(() => {
-      if (!taskSettled) {
-        overlayShown = true;
-        showStartTime = Date.now();
-        showPromise = this.show(label, 0);
-      }
-    }, debounceMs);
+    let timer = null;
+    if (debounceMs <= 0) {
+      overlayShown = true;
+      showStartTime = Date.now();
+      showPromise = this.show(label, 0);
+    } else {
+      timer = setTimeout(() => {
+        if (!taskSettled) {
+          overlayShown = true;
+          showStartTime = Date.now();
+          showPromise = this.show(label, 0);
+        }
+      }, debounceMs);
+    }
 
     try {
       const result = await taskPromise;
@@ -262,7 +269,7 @@ export class LoaderController {
    * @param {Promise<void>} bootPromise
    * @param {number} [minDurationMs=1500]
    */
-  async runInitialBoot(bootPromise, minDurationMs = 1500) {
+  async runInitialBoot(bootPromise, minDurationMs = 1500, onBeforeHide = null) {
     this.isBooting = true;
     try {
       if (this.renderer && typeof this.renderer.start === 'function') {
@@ -285,6 +292,7 @@ export class LoaderController {
 
       // Brief dwell on complete state before transition
       await waitMs(60);
+      if (typeof onBeforeHide === 'function') onBeforeHide();
       await this.hide();
     } finally {
       this.isBooting = false;

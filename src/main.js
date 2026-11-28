@@ -62,7 +62,10 @@ if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathna
     }
   })();
 } else {
-  loader.runInitialBoot(router.start());
+  loader.runInitialBoot(router.start(), undefined, () => {
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    router.current?.onReveal?.(reducedMotion);
+  });
 }
 
 if (typeof document !== 'undefined') {

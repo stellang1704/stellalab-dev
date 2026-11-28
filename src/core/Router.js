@@ -43,6 +43,7 @@ export class Router {
     this.loadingManager = loadingManager ?? loader?.loadingManager ?? null;
     this.current = null;
     this.currentParams = {};
+    this.visitedPaths = new Set();
     this.busy = Promise.resolve();
 
     if (typeof document !== 'undefined') {
@@ -57,10 +58,18 @@ export class Router {
     }
 
     if (typeof window !== 'undefined') {
+      let wasCompact = isCompactOrPortrait();
       window.addEventListener('popstate', () => {
         const p = Router.normalize(location.pathname);
         this._syncTitleForPath(p);
         this._render(p);
+      });
+      window.addEventListener('resize', () => {
+        const nextCompact = isCompactOrPortrait();
+        if (nextCompact && !wasCompact && HUD_ROUTE_IDS.has(this.current?.id)) {
+          setHudCollapsed(this.root?.querySelector('.hud-shell'), true);
+        }
+        wasCompact = nextCompact;
       });
     }
   }
@@ -166,23 +175,34 @@ export class Router {
     const reducedMotion =
       typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+    if (typeof document !== 'undefined') {
+      const isNotFound = !isKnown;
+      document.querySelectorAll('a[data-link]').forEach((a) => {
+        const linkPath = Router.normalize(new URL(a.href).pathname);
+        const isActive =
+          !isNotFound &&
+          (linkPath === path || (linkPath !== '/' && path.startsWith(`${linkPath}/`)));
+        a.classList.toggle('active', isActive);
+      });
+    }
+
+    if (this.current) {
+      if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined' && !reducedMotion) {
+        const glCanvas = document.getElementById('gl');
+        const exitTargets = getRevealTargets();
+        await gsap.to(glCanvas ? [...exitTargets, glCanvas] : exitTargets, {
+          autoAlpha: 0,
+          duration: 0.2,
+          ease: 'power2.in',
+        });
+      }
+      this.current.unmount?.();
+      this.sm?.clearView?.();
+    }
+
     const swapExecution = async () => {
       const { loader, params } = this._matchRoute(path);
       const mod = (await loader()).default;
-
-      if (this.current) {
-        if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined' && !reducedMotion) {
-          const glCanvas = document.getElementById('gl');
-          const exitTargets = getRevealTargets();
-          await gsap.to(glCanvas ? [...exitTargets, glCanvas] : exitTargets, {
-            autoAlpha: 0,
-            duration: 0.2,
-            ease: 'power2.in',
-          });
-        }
-        this.current.unmount?.();
-        this.sm?.clearView?.();
-      }
 
       if (this.root) {
         this.root.innerHTML = '';
@@ -196,16 +216,6 @@ export class Router {
       const pageTitle = typeof mod.title === 'function' ? mod.title(params) : mod.title;
       if (typeof document !== 'undefined') {
         document.title = formatDocumentTitle(pageTitle);
-
-        // Active state highlighting for navigation links
-        const isNotFound = !isKnown;
-        document.querySelectorAll('a[data-link]').forEach((a) => {
-          const linkPath = Router.normalize(new URL(a.href).pathname);
-          const isActive =
-            !isNotFound &&
-            (linkPath === path || (linkPath !== '/' && path.startsWith(`${linkPath}/`)));
-          a.classList.toggle('active', isActive);
-        });
 
         if (document.body) {
           document.body.dataset.route = mod.id;
@@ -245,10 +255,13 @@ export class Router {
       }
     };
 
+    const isFirstNavigationVisit = Boolean(this.current) && isKnown && !this.visitedPaths.has(path);
+    if (isKnown) this.visitedPaths.add(path);
+
     const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
       const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? 'CGI & COMP' : path);
-      await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`);
+      await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
     } else {
       await swapExecution();
     }
@@ -271,6 +284,9 @@ export class Router {
       if (this.root) {
         const targets = getRevealTargets();
         gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
+        if (!this.loader?.isBooting) {
+          this.current?.onReveal?.(reducedMotion);
+        }
         if (isInitialBoot404 || reducedMotion) {
           gsap.set(targets, { opacity: 1, clearProps: 'opacity,transform' });
         } else {

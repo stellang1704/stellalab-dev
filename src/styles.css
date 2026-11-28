@@ -358,6 +358,8 @@ a {
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
   border-bottom: var(--border-hairline);
+  transform: translateZ(0);
+  contain: layout style;
 }
 
 .brand {
@@ -690,6 +692,8 @@ code {
 }
 
 .hud-shell {
+  position: relative;
+  z-index: 40;
   display: flex;
   align-items: flex-start;
   justify-content: flex-end;
@@ -3489,8 +3493,69 @@ html.is-theme-switching *::after {
   box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
 }
 
-.si-depth-pip.is-hidden {
+.si-depth-pip.is-hidden,
+.si-anim-pill.is-hidden {
   display: none;
+}
+
+.si-anim-pill {
+  position: fixed;
+  bottom: 58px;
+  left: 304px;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: var(--border-hairline);
+  background: var(--bg-glass-strong);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.si-depth-pip.is-hidden + .si-anim-pill {
+  left: 28px;
+}
+
+:root:not([data-theme="dark"]) .si-anim-pill {
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.12);
+}
+
+.si-anim-pill:hover,
+.si-anim-pill:focus-visible {
+  border-color: rgba(130, 109, 246, 0.65);
+  color: var(--accent-secondary);
+  outline: none;
+}
+
+.si-anim-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.75);
+}
+
+.si-anim-pill.is-paused {
+  border-color: rgba(130, 109, 246, 0.65);
+  color: var(--accent-secondary);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 16px var(--accent-glow);
+}
+
+.si-anim-pill.is-paused .si-anim-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.75);
 }
 
 .si-pip-head {
@@ -3568,9 +3633,22 @@ html.is-theme-switching *::after {
   .si-depth-pip {
     left: max(14px, env(safe-area-inset-left));
     bottom: max(14px, env(safe-area-inset-bottom));
-    width: min(224px, calc(100vw - 28px));
+    width: min(210px, calc(100vw - 152px));
     padding: 8px 10px;
     font-size: 9.5px;
+  }
+
+  .si-anim-pill {
+    left: auto;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    min-height: 44px;
+    padding: 8px 13px;
+    font-size: 10px;
+  }
+
+  .si-depth-pip.is-hidden + .si-anim-pill {
+    left: auto;
   }
 
   .si-res-head {

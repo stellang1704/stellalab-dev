@@ -17,176 +17,251 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
   const h = (canvas.height = 360);
   const dark = theme === 'dark';
 
-  // Background gradient
   const bg = ctx.createLinearGradient(0, 0, w, h);
   if (dark) {
-    bg.addColorStop(0, '#0D0D11');
-    bg.addColorStop(1, '#1A1824');
+    bg.addColorStop(0, '#0D0E14');
+    bg.addColorStop(1, '#191826');
   } else {
-    bg.addColorStop(0, '#F5F5F7');
-    bg.addColorStop(1, '#E8E9EE');
+    bg.addColorStop(0, '#F6F7FA');
+    bg.addColorStop(1, '#E6E8F0');
   }
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle grid lines
-  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(17, 17, 17, 0.06)';
+  // Subtle backdrop grid
+  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(17, 17, 17, 0.05)';
   ctx.lineWidth = 1;
-  const step = 40;
-  for (let x = 0; x < w; x += step) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
+  for (let x = 0; x < w; x += 40) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
   }
-  for (let y = 0; y < h; y += step) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
+  for (let y = 0; y < h; y += 40) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
 
-  // Project-specific procedural visual
   const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
-  const ink = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 17, 17, 0.24)';
-  const inkStrong = dark ? '#6FD3FF' : '#111111';
+  const ink = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 17, 17, 0.22)';
+  const inkStrong = dark ? '#E6ECFF' : '#161822';
+  const fillSoft = dark ? 'rgba(130, 109, 246, 0.14)' : 'rgba(99, 70, 232, 0.10)';
   ctx.save();
   ctx.translate(w / 2, h / 2);
 
   if (project.slug === 'core-axis') {
-    // Sci-fi hard surface facet wireframe & core
-    ctx.strokeStyle = dark ? accent : '#111111';
-    ctx.lineWidth = 2;
-    for (let r = 30; r <= 110; r += 26) {
+    // Stylized floating game sanctuary: stepped isometric island, citadel keep & orbiting mana crystals
+    const iso = (x, y, z) => [x - y, (x + y) * 0.5 - z];
+    const drawPrism = (cx, cy, cz, rx, ry, rz, fill, stroke) => {
+      const p0 = iso(cx, cy, cz + rz);
+      const p1 = iso(cx + rx, cy, cz + rz);
+      const p2 = iso(cx + rx, cy + ry, cz + rz);
+      const p3 = iso(cx, cy + ry, cz + rz);
+      const b1 = iso(cx + rx, cy, cz);
+      const b2 = iso(cx + rx, cy + ry, cz);
+      const b3 = iso(cx, cy + ry, cz);
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      for (let a = 0; a < Math.PI * 2; a += Math.PI / 3) {
-        const px = Math.cos(a) * r;
-        const py = Math.sin(a) * r;
-        a === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-      }
+      ctx.moveTo(...p0); ctx.lineTo(...p1); ctx.lineTo(...p2); ctx.lineTo(...p3); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(...p1); ctx.lineTo(...b1); ctx.lineTo(...b2); ctx.lineTo(...p2); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(...p3); ctx.lineTo(...p2); ctx.lineTo(...b2); ctx.lineTo(...b3); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+    };
+    drawPrism(-90, -70, -24, 180, 140, 26, fillSoft, accent);
+    drawPrism(-55, -35, 2, 110, 85, 36, dark ? 'rgba(111, 211, 255, 0.14)' : 'rgba(17, 17, 17, 0.08)', inkStrong);
+    drawPrism(-24, -14, 38, 46, 46, 54, fillSoft, accent);
+    // Floating low-poly crystal shards
+    [[-125, -45, 28], [118, -32, 34], [95, 58, 22]].forEach(([sx, sy, sr]) => {
+      ctx.fillStyle = accent;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - sr * 0.7);
+      ctx.lineTo(sx + sr * 0.42, sy);
+      ctx.lineTo(sx, sy + sr * 0.7);
+      ctx.lineTo(sx - sr * 0.42, sy);
       ctx.closePath();
-      ctx.stroke();
-    }
-    // Central core
-    const glow = ctx.createRadialGradient(0, 0, 5, 0, 0, 60);
-    glow.addColorStop(0, dark ? '#FFFFFF' : '#6346E8');
-    glow.addColorStop(0.35, dark ? accent : 'rgba(99, 70, 232, 0.35)');
-    glow.addColorStop(1, 'transparent');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, 60, 0, Math.PI * 2);
-    ctx.fill();
+      ctx.globalAlpha = 0.75;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    });
   } else if (project.slug === 'glass-horizon') {
-    // Architectural perspective vanishing lines & sunlight ray bands
-    ctx.lineWidth = 1.5;
-    ctx.strokeStyle = dark ? 'rgba(168, 153, 250, 0.4)' : 'rgba(17, 17, 17, 0.22)';
-    for (let i = -140; i <= 140; i += 28) {
-      ctx.beginPath();
-      ctx.moveTo(-w / 2, i * 1.2);
-      ctx.lineTo(w / 2, -i * 0.8);
-      ctx.stroke();
+    // Double-height sunlit penthouse: curtain wall mullions, daylight beam, mezzanine & reflection
+    const beam = ctx.createLinearGradient(-180, -140, 160, 140);
+    beam.addColorStop(0, dark ? 'rgba(168, 153, 250, 0.28)' : 'rgba(99, 70, 232, 0.16)');
+    beam.addColorStop(0.55, dark ? 'rgba(111, 211, 255, 0.12)' : 'rgba(99, 70, 232, 0.06)');
+    beam.addColorStop(1, 'transparent');
+    ctx.fillStyle = beam;
+    ctx.beginPath();
+    ctx.moveTo(-220, -140); ctx.lineTo(-40, -140); ctx.lineTo(200, 130); ctx.lineTo(-120, 130);
+    ctx.closePath();
+    ctx.fill();
+
+    // Floor-to-ceiling window frame & vertical mullions
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-190, -110, 380, 220);
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    for (let x = -114; x <= 114; x += 76) {
+      ctx.beginPath(); ctx.moveTo(x, -110); ctx.lineTo(x, 110); ctx.stroke();
     }
-    const ray = ctx.createLinearGradient(-100, -100, 150, 150);
-    ray.addColorStop(0, dark ? 'rgba(255, 230, 180, 0.35)' : 'rgba(99, 70, 232, 0.14)');
-    ray.addColorStop(0.5, dark ? 'rgba(130, 109, 246, 0.2)' : 'rgba(17, 17, 17, 0.06)');
-    ray.addColorStop(1, 'transparent');
-    ctx.fillStyle = ray;
-    ctx.fillRect(-w / 2, -h / 2, w, h);
+    // Mezzanine overhang & interior perspective floor lines
+    ctx.fillStyle = fillSoft;
+    ctx.fillRect(-190, -110, 210, 42);
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-190, -110, 210, 42);
+    ctx.beginPath();
+    ctx.moveTo(-190, 62); ctx.lineTo(190, 62);
+    ctx.moveTo(-114, 62); ctx.lineTo(-220, 140);
+    ctx.moveTo(114, 62); ctx.lineTo(220, 140);
+    ctx.stroke();
   } else if (project.slug === 'echoes-of-nature') {
-    // Rolling terrain contour ribbons + modern cantilever silhouette over water plane
+    // Hillside cantilevered villa + rolling contour hills + reflecting pool + trees
     for (let i = 0; i < 4; i++) {
       ctx.strokeStyle = i === 1 ? accent : ink;
-      ctx.lineWidth = i === 1 ? 2 : 1.3;
+      ctx.lineWidth = i === 1 ? 1.8 : 1.2;
       ctx.beginPath();
-      const baseY = -10 + i * 24;
+      const baseY = -36 + i * 22;
       for (let x = -w / 2; x <= w / 2; x += 12) {
-        const y = baseY - Math.sin(x * 0.012 + i * 0.9) * 18 - Math.cos(x * 0.006) * 10;
+        const y = baseY - Math.sin(x * 0.011 + i * 0.8) * 20 - Math.cos(x * 0.005) * 10;
         x === -w / 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       ctx.stroke();
     }
-    // Architectural pavilion cantilever
+    // Modern cantilevered pavilion
+    ctx.fillStyle = fillSoft;
     ctx.strokeStyle = inkStrong;
     ctx.lineWidth = 2;
-    ctx.strokeRect(-72, -32, 144, 34);
-    ctx.strokeRect(-28, -56, 86, 24);
-    // Water reflection ticks
-    ctx.strokeStyle = dark ? 'rgba(110, 231, 183, 0.35)' : 'rgba(99, 70, 232, 0.32)';
-    ctx.lineWidth = 1.25;
-    for (let ry = 22; ry <= 70; ry += 14) {
-      const halfSpan = 96 - (ry - 22) * 1.1;
-      ctx.beginPath();
-      ctx.moveTo(-halfSpan, ry);
-      ctx.lineTo(halfSpan, ry);
-      ctx.stroke();
+    ctx.fillRect(-105, -24, 175, 42);
+    ctx.strokeRect(-105, -24, 175, 42);
+    ctx.fillRect(-45, -62, 145, 38);
+    ctx.strokeRect(-45, -62, 145, 38);
+    // Stylized botanical trees
+    [[-150, 8, 22], [142, 4, 26], [176, 16, 17]].forEach(([tx, ty, tr]) => {
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(tx, ty - tr * 0.5, tr, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(tx, ty + tr * 0.4); ctx.lineTo(tx, ty + tr * 1.1); ctx.stroke();
+    });
+    // Calm pool reflection lines
+    ctx.strokeStyle = dark ? 'rgba(110, 231, 183, 0.45)' : 'rgba(99, 70, 232, 0.35)';
+    ctx.lineWidth = 1.4;
+    for (let ry = 42; ry <= 94; ry += 16) {
+      const span = 128 - (ry - 42) * 1.2;
+      ctx.beginPath(); ctx.moveTo(-span, ry); ctx.lineTo(span, ry); ctx.stroke();
     }
   } else if (project.slug === 'synthetic-visions') {
-    // Commercial studio packshot concentric lenses & radial ticks
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.5;
-    [40, 75, 105, 125].forEach((rad) => {
-      ctx.beginPath();
-      ctx.arc(0, 0, rad, 0, Math.PI * 2);
-      ctx.stroke();
-    });
+    // Commercial product packshot: overhead studio softbox, hero hardware chassis & specular rim
+    ctx.fillStyle = dark ? 'rgba(196, 181, 253, 0.14)' : 'rgba(99, 70, 232, 0.10)';
+    ctx.fillRect(-95, -124, 190, 14);
     ctx.strokeStyle = accent;
-    for (let a = 0; a < Math.PI * 2; a += Math.PI / 12) {
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * 95, Math.sin(a) * 95);
-      ctx.lineTo(Math.cos(a) * 115, Math.sin(a) * 115);
-      ctx.stroke();
-    }
-    // Studio specular sweep arc
+    ctx.lineWidth = 2;
+    ctx.strokeRect(-95, -124, 190, 14);
+    // Studio light cone
+    const cone = ctx.createLinearGradient(0, -110, 0, 100);
+    cone.addColorStop(0, dark ? 'rgba(196, 181, 253, 0.24)' : 'rgba(99, 70, 232, 0.16)');
+    cone.addColorStop(1, 'transparent');
+    ctx.fillStyle = cone;
+    ctx.beginPath();
+    ctx.moveTo(-95, -110); ctx.lineTo(95, -110); ctx.lineTo(175, 105); ctx.lineTo(-175, 105);
+    ctx.closePath();
+    ctx.fill();
+    // Precision product enclosure + glass lens bay
+    ctx.fillStyle = fillSoft;
     ctx.strokeStyle = inkStrong;
     ctx.lineWidth = 2.2;
     ctx.beginPath();
-    ctx.arc(0, 0, 58, -Math.PI * 0.75, -Math.PI * 0.15);
-    ctx.stroke();
-  } else if (project.slug === 'between-worlds') {
-    // Mixed-reality perspective ground plane + matchmove CG sphere contours
+    ctx.roundRect(-72, -52, 144, 126, 12);
+    ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.beginPath(); ctx.arc(0, 10, 34, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, 10, 18, -Math.PI * 0.8, -Math.PI * 0.15); ctx.stroke();
+    // Turntable pedestal ellipse
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.2;
-    for (let i = -3; i <= 3; i++) {
-      ctx.beginPath();
-      ctx.moveTo(i * 22, -20);
-      ctx.lineTo(i * 95, h / 2);
-      ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.ellipse(0, 88, 126, 22, 0, 0, Math.PI * 2); ctx.stroke();
+  } else if (project.slug === 'between-worlds') {
+    // Mixed-Reality / FOOH: live-action perspective street + giant levitating CG torus + shadow catcher
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.3;
+    for (let i = -4; i <= 4; i++) {
+      ctx.beginPath(); ctx.moveTo(i * 22, -26); ctx.lineTo(i * 105, h / 2); ctx.stroke();
     }
-    for (let r = 20; r <= 96; r += 18) {
-      ctx.strokeStyle = r % 36 === 0 ? inkStrong : (dark ? 'rgba(130, 109, 246, 0.4)' : 'rgba(99, 70, 232, 0.42)');
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(0, -14, r * 1.25, r * 0.72, Math.PI / 5, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    ctx.beginPath(); ctx.moveTo(-w / 2, -26); ctx.lineTo(w / 2, -26); ctx.stroke();
+    // Matched ground shadow catcher ellipse
+    ctx.fillStyle = dark ? 'rgba(0, 0, 0, 0.45)' : 'rgba(17, 17, 17, 0.16)';
+    ctx.beginPath(); ctx.ellipse(0, 74, 88, 22, 0, 0, Math.PI * 2); ctx.fill();
+    // Levitating CG hero ring / portal
+    const grad = ctx.createRadialGradient(0, -28, 12, 0, -28, 84);
+    grad.addColorStop(0, dark ? 'rgba(111, 211, 255, 0.35)' : 'rgba(99, 70, 232, 0.22)');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(0, -28, 84, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.ellipse(0, -28, 66, 66, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.ellipse(0, -28, 92, 34, -Math.PI / 8, 0, Math.PI * 2); ctx.stroke();
   } else {
-    // Prism dispersion wave ribbons
-    for (let i = -3; i <= 3; i++) {
-      ctx.strokeStyle = i % 2 === 0 ? accent : inkStrong;
-      ctx.lineWidth = 2;
+    // LookDev & Experimental: optical dispersion prism + spectral ray fan + connected shader-node blocks (distinct angular silhouette)
+    const pTop = [0, -78];
+    const pLeft = [-76, 54];
+    const pRight = [76, 54];
+
+    // Incoming collimated light beam
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    ctx.moveTo(-220, 18);
+    ctx.lineTo(-34, -14);
+    ctx.stroke();
+
+    // Refracted spectral fan exiting right face
+    const fanCols = [dark ? '#6FD3FF' : '#6346E8', accent, dark ? '#6EE7B7' : '#161822'];
+    fanCols.forEach((col, idx) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2.1;
       ctx.beginPath();
-      for (let x = -w / 2; x <= w / 2; x += 10) {
-        const y = Math.sin((x + i * 40) * 0.02) * 45 + i * 18;
-        x === -w / 2 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
+      ctx.moveTo(30, -18 + idx * 14);
+      ctx.lineTo(220, -48 + idx * 46);
       ctx.stroke();
-    }
+    });
+
+    // Crisp triangular optical prism
+    ctx.fillStyle = fillSoft;
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(...pTop);
+    ctx.lineTo(...pRight);
+    ctx.lineTo(...pLeft);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Connected shader-node graph blocks & bezier links along bottom
+    const nodes = [[-155, 76, 48, 24], [-24, 82, 52, 24], [110, 76, 48, 24]];
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-107, 88);
+    ctx.bezierCurveTo(-70, 88, -60, 94, -24, 94);
+    ctx.moveTo(28, 94);
+    ctx.bezierCurveTo(64, 94, 74, 88, 110, 88);
+    ctx.stroke();
+    nodes.forEach(([nx, ny, nw, nh], i) => {
+      ctx.fillStyle = i === 1 ? fillSoft : (dark ? 'rgba(255,255,255,0.04)' : 'rgba(17,17,17,0.04)');
+      ctx.strokeStyle = i === 1 ? accent : ink;
+      ctx.lineWidth = 1.5;
+      ctx.fillRect(nx, ny, nw, nh);
+      ctx.strokeRect(nx, ny, nw, nh);
+    });
   }
 
-  // Crosshair coordinate overlay
-  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(17, 17, 17, 0.18)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.moveTo(-15, 0); ctx.lineTo(15, 0);
-  ctx.moveTo(0, -15); ctx.lineTo(0, 15);
-  ctx.stroke();
-
   ctx.restore();
-
-  // Technical footer tag in canvas
-  ctx.font = '10px "JetBrains Mono", monospace';
-  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.48)';
-  ctx.fillText(`CGI_ASSET // ${project.slug.toUpperCase()} [ACEScg]`, 18, h - 16);
 }
 
 function animateCgiEntrance(targets, yOffset, duration) {
@@ -217,9 +292,6 @@ export default {
           <div class="cgi-thumb">
             <canvas class="cgi-thumb-canvas" data-slug="${p.slug}"></canvas>
             <span class="cgi-thumb-badge">${p.category}</span>
-            <div class="cgi-thumb-overlay">
-              <span class="cgi-thumb-view">View Case Study →</span>
-            </div>
           </div>
           <div class="cgi-card-body">
             <div class="cgi-card-meta">
@@ -305,7 +377,17 @@ export default {
 
     sm.setView({ scene, camera });
 
-    animateCgiEntrance('.cgi-header, .filter-bar, .cgi-card', 24, 0.5);
+    gsap.set('.cgi-header, .filter-bar, .cgi-card', { y: 24, autoAlpha: 0, transition: 'none' });
+  },
+  onReveal(reducedMotion = false) {
+    gsap.to('.cgi-header, .filter-bar, .cgi-card', {
+      y: 0,
+      autoAlpha: 1,
+      stagger: reducedMotion ? 0 : 0.06,
+      duration: reducedMotion ? 0 : 0.5,
+      ease: 'power2.out',
+      clearProps: 'transform,opacity,visibility,transition',
+    });
   },
   unmount() {
     offTheme?.();

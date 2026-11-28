@@ -202,7 +202,7 @@ function makeRotorBlurTexture() {
 
 /** Radial-faded anti-aliased world floor grid (matches Pillar 03 style). */
 function createFloorGrid() {
-  const geo = new THREE.PlaneGeometry(80, 80);
+  const geo = new THREE.PlaneGeometry(104, 104);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -231,9 +231,10 @@ function createFloorGrid() {
         return 1.0 - min(min(g.x, g.y), 1.0);
       }
       void main() {
-        float minor = gridFactor(vXZ, 2.0);
-        float major = gridFactor(vXZ, 10.0);
-        float radial = smoothstep(38.0, 12.0, length(vXZ));
+        float minor = gridFactor(vXZ, 1.0);
+        float major = gridFactor(vXZ, 4.0);
+        // Keep full opacity past the ±17.85 m diorama corners (~25.2 m radius).
+        float radial = smoothstep(50.0, 26.0, length(vXZ));
         float line = max(minor * 0.55, major);
         float alpha = line * radial * uOpacity;
         if (alpha < 0.004) discard;
@@ -392,7 +393,7 @@ export default {
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
         <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
-        <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Flight: <span class="hint-fine">WASD fly · Q/E altitude</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
+        <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · WASD/QE: fly</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
@@ -400,11 +401,11 @@ export default {
         Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and measure resolution- and stride-aware calibration accuracy.</p>',
         'Technical Approach': `<ul>
           <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback), rows flipped bottom-to-top.</li>
-          <li><code>x = (u&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>, <code>(cx, cy) = (W/2, H/2)</code> on the centered virtual sensor.</li>
+          <li><code>x = (u+0.5&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v+0.5&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>, <code>(cx, cy) = (W/2, H/2)</code> on the centered virtual sensor.</li>
           <li><code>P_world = camera.matrixWorld &middot; P_cam</code> across 5 resolution tiers (<code>160&times;120</code> to <code>1280&times;960</code>) with hardware-risk guard &amp; buffer reuse.</li>
           <li>Dual-pass ground truth: solid depth occluders + X-ray <code>EdgesGeometry</code> wireframe, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
         Implementation: '<p class="muted">Preallocated CPU readback buffers, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
-        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) under idealized noise-free synthetic depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint.</p>',
+        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) checks projection invertibility under idealized noise-free <code>FloatType</code> depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint.</p>',
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
     });
@@ -433,6 +434,16 @@ export default {
       </div>
       <div class="si-pip-bar" aria-hidden="true"></div>`;
     root.appendChild(pip);
+
+    // Floating viewport toggle for Diorama traffic animation & live re-scan
+    const animBtn = document.createElement('button');
+    animBtn.id = 'si-anim-toggle';
+    animBtn.type = 'button';
+    animBtn.className = 'si-anim-pill is-hidden';
+    animBtn.setAttribute('aria-pressed', 'false');
+    animBtn.dataset.tip = 'Pause or resume diorama traffic animation and live re-scan';
+    animBtn.innerHTML = `<span class="si-anim-dot" aria-hidden="true"></span><span class="si-anim-label">Pause Anim</span>`;
+    root.appendChild(animBtn);
 
     const pipCanvas = pip.querySelector('#si-depth-canvas');
     const pipCtx = pipCanvas.getContext('2d');
@@ -580,6 +591,7 @@ export default {
       stride: 1,
       showGroundTruth: true,
       showPip: true,
+      animPaused: false,
       calib: {},
       keys: new Set(),
       lastCount: 0,
@@ -819,10 +831,13 @@ export default {
 
     // ── camera & controls ──
     const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-    camera.position.set(-6.6, 4.2, 8.0);
+    camera.position.set(-6.9, 4.2, 7.65);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, CAL_CENTER_Y, 2.3);
+    controls.target.set(-0.3, CAL_CENTER_Y, 1.95);
     controls.enableDamping = true;
+    controls.minDistance = 2.2;
+    controls.maxDistance = 9.0;
+    controls.maxPolarAngle = Math.PI * 0.55;
 
     const composerRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
       type: hasFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
@@ -843,13 +858,28 @@ export default {
       for (const o of gtVisuals) o.visible = state.showGroundTruth;
     };
 
+    const syncOrbitLimits = () => {
+      if (isModeTransitioning) {
+        controls.minDistance = 2.2;
+        controls.maxDistance = 68;
+        controls.maxPolarAngle = Math.PI * 0.55;
+        return;
+      }
+      const inScan = state.mode === 'scan';
+      controls.minDistance = inScan ? 8 : 2.2;
+      controls.maxDistance = inScan ? 68 : 9.0;
+      controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
+    };
+
     const syncSectorVisibility = () => {
       const inScan = state.mode === 'scan';
       calPlane.visible = !inScan;
       floorGrid.position.y = inScan ? -2.02 : 0;
       dioramaRoot.visible = inScan && sectorGroups.has(state.sector);
       for (const [id, grp] of sectorGroups) grp.visible = id === state.sector;
+      syncOrbitLimits();
       syncGroundTruthVisibility();
+      animBtn.classList.toggle('is-hidden', !inScan);
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
       root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', !inScan && +x.dataset.t === state.tilt));
       root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', inScan && x.dataset.s === state.sector));
@@ -871,8 +901,8 @@ export default {
       const gy = yawNode.position.y + pitchNode.position.y;
       const gz = yawNode.position.z + pitchNode.position.z + sensor.position.z;
       gsap.to(drone.position, { x: 0, y: CAL_CENTER_Y - gy, z: CAL_DIST - gz, duration: 0.75, ease: 'power2.inOut' });
-      gsap.to(camera.position, { x: -6.6, y: 4.2, z: 8.0, duration: 0.85, ease: 'power2.inOut' });
-      gsap.to(controls.target, { x: 0, y: CAL_CENTER_Y, z: 2.3, duration: 0.85, ease: 'power2.inOut' });
+      gsap.to(camera.position, { x: -6.9, y: 4.2, z: 7.65, duration: 0.85, ease: 'power2.inOut' });
+      gsap.to(controls.target, { x: -0.3, y: CAL_CENTER_Y, z: 1.95, duration: 0.85, ease: 'power2.inOut' });
       gsap.to(state, {
         pitch: 0,
         yaw: 0,
@@ -881,6 +911,7 @@ export default {
         onUpdate: syncControlsUI,
         onComplete: () => {
           isModeTransitioning = false;
+          syncOrbitLimits();
           frustum.group.visible = true;
           calibrate(tiltDeg);
           renderMetrics();
@@ -937,12 +968,147 @@ export default {
     const rotorBlurGeo = new THREE.CircleGeometry(0.165, 28);
     rotorBlurGeo.rotateX(-Math.PI / 2);
 
+    // Procedural organic bead-blast + micro-scratch surface maps for high-tech drone PBR materials
+    const droneSurfaceMaps = (() => {
+      const size = 256;
+      const height = new Float32Array(size * size);
+      let seed = 0x51e11a;
+      const rand = () => {
+        seed = (seed * 1664525 + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+      const addTileableNoise = (gridSize, amp) => {
+        const g = new Float32Array(gridSize * gridSize);
+        for (let i = 0; i < g.length; i++) g[i] = rand() * 2 - 1;
+        for (let y = 0; y < size; y++) {
+          const gy = (y / size) * gridSize;
+          const y0 = Math.floor(gy) % gridSize;
+          const y1 = (y0 + 1) % gridSize;
+          const fy = gy - Math.floor(gy);
+          const sy = fy * fy * (3 - 2 * fy);
+          for (let x = 0; x < size; x++) {
+            const gx = (x / size) * gridSize;
+            const x0 = Math.floor(gx) % gridSize;
+            const x1 = (x0 + 1) % gridSize;
+            const fx = gx - Math.floor(gx);
+            const sx = fx * fx * (3 - 2 * fx);
+            const v0 = g[y0 * gridSize + x0] * (1 - sx) + g[y0 * gridSize + x1] * sx;
+            const v1 = g[y1 * gridSize + x0] * (1 - sx) + g[y1 * gridSize + x1] * sx;
+            height[y * size + x] += (v0 * (1 - sy) + v1 * sy) * amp;
+          }
+        }
+      };
+      addTileableNoise(24, 0.24);
+      addTileableNoise(56, 0.18);
+      for (let i = 0; i < height.length; i++) height[i] += (rand() - 0.5) * 0.16;
+      for (let s = 0; s < 180; s++) {
+        const x = rand() * size;
+        const y = rand() * size;
+        const ang = rand() * Math.PI * 2;
+        const len = 8 + rand() * 24;
+        const depth = (rand() > 0.5 ? 1 : -1) * (0.04 + rand() * 0.08);
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        for (let t = 0; t < len; t++) {
+          const px = ((Math.round(x + dx * t) % size) + size) % size;
+          const py = ((Math.round(y + dy * t) % size) + size) % size;
+          height[py * size + px] += depth * Math.sin((t / len) * Math.PI);
+        }
+      }
+      const roughData = new Uint8Array(size * size * 4);
+      const normData = new Uint8Array(size * size * 4);
+      for (let i = 0; i < height.length; i++) {
+        const rv = Math.max(196, Math.min(248, Math.round(224 + height[i] * 34)));
+        const o = i * 4;
+        roughData[o] = rv;
+        roughData[o + 1] = rv;
+        roughData[o + 2] = rv;
+        roughData[o + 3] = 255;
+      }
+      const strength = 0.55;
+      for (let y = 0; y < size; y++) {
+        const ym = (y - 1 + size) % size;
+        const yp = (y + 1) % size;
+        for (let x = 0; x < size; x++) {
+          const xm = (x - 1 + size) % size;
+          const xp = (x + 1) % size;
+          const dx = (height[y * size + xp] - height[y * size + xm]) * strength;
+          const dy = (height[yp * size + x] - height[ym * size + x]) * strength;
+          const len = Math.hypot(-dx, -dy, 1);
+          const o = (y * size + x) * 4;
+          normData[o] = Math.round(((-dx / len) * 0.5 + 0.5) * 255);
+          normData[o + 1] = Math.round(((-dy / len) * 0.5 + 0.5) * 255);
+          normData[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
+          normData[o + 3] = 255;
+        }
+      }
+      const makeTex = (data) => {
+        const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = 8;
+        tex.repeat.set(4, 4);
+        tex.needsUpdate = true;
+        return tex;
+      };
+      return { normalMap: makeTex(normData), roughnessMap: makeTex(roughData) };
+    })();
+
     const droneMats = {
-      body: new THREE.MeshPhysicalMaterial({ color: 0x7b8aa1, roughness: 0.40, metalness: 0.25, clearcoat: 0.28, clearcoatRoughness: 0.28, envMapIntensity: 0.85 }),
-      frame: new THREE.MeshStandardMaterial({ color: 0x1a1f28, roughness: 0.52, metalness: 0.38, envMapIntensity: 1.1 }),
-      rotor: new THREE.MeshStandardMaterial({ color: 0x262e3d, roughness: 0.35, metalness: 0.25, transparent: true, opacity: 0.65 }),
-      gimbal: new THREE.MeshStandardMaterial({ color: 0x826df6, roughness: 0.32, metalness: 0.35 }),
-      led: new THREE.MeshStandardMaterial({ color: 0x9cf4ff, emissive: 0x38d6ff, emissiveIntensity: 2.2, roughness: 0.15 }),
+      body: new THREE.MeshPhysicalMaterial({
+        color: 0x4b5668,
+        roughness: 0.38,
+        metalness: 0.58,
+        roughnessMap: droneSurfaceMaps.roughnessMap,
+        normalMap: droneSurfaceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.055, 0.055),
+        clearcoat: 0.24,
+        clearcoatRoughness: 0.24,
+        envMapIntensity: 1.15,
+      }),
+      frame: new THREE.MeshPhysicalMaterial({
+        color: 0x181d26,
+        roughness: 0.52,
+        metalness: 0.36,
+        roughnessMap: droneSurfaceMaps.roughnessMap,
+        normalMap: droneSurfaceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.075, 0.075),
+        clearcoat: 0.08,
+        clearcoatRoughness: 0.35,
+        envMapIntensity: 1.1,
+      }),
+      metal: new THREE.MeshPhysicalMaterial({
+        color: 0x8e9bb0,
+        roughness: 0.26,
+        metalness: 0.88,
+        roughnessMap: droneSurfaceMaps.roughnessMap,
+        normalMap: droneSurfaceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.045, 0.045),
+        clearcoat: 0.14,
+        clearcoatRoughness: 0.22,
+        envMapIntensity: 1.35,
+      }),
+      copper: new THREE.MeshStandardMaterial({
+        color: 0xd97d45,
+        roughness: 0.24,
+        metalness: 0.88,
+        normalMap: droneSurfaceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.04, 0.04),
+        envMapIntensity: 1.35,
+      }),
+      rotor: new THREE.MeshStandardMaterial({ color: 0x222936, roughness: 0.34, metalness: 0.30, transparent: true, opacity: 0.72 }),
+      gimbal: new THREE.MeshPhysicalMaterial({
+        color: 0x2c3340,
+        roughness: 0.28,
+        metalness: 0.72,
+        roughnessMap: droneSurfaceMaps.roughnessMap,
+        normalMap: droneSurfaceMaps.normalMap,
+        normalScale: new THREE.Vector2(0.04, 0.04),
+        clearcoat: 0.22,
+        clearcoatRoughness: 0.2,
+        envMapIntensity: 1.25,
+      }),
+      led: new THREE.MeshStandardMaterial({ color: 0x9cf4ff, emissive: 0x38d6ff, emissiveIntensity: 2.3, roughness: 0.15 }),
     };
 
     const loadDrone = () =>
@@ -959,6 +1125,10 @@ export default {
               c.material = droneMats.led;
             } else if (c.name.startsWith('Frame_')) {
               c.material = droneMats.frame;
+            } else if (c.name.startsWith('Metal_')) {
+              c.material = droneMats.metal;
+            } else if (c.name.startsWith('Copper_')) {
+              c.material = droneMats.copper;
             } else if (c.name.startsWith('Gimbal_')) {
               c.material = c.name === 'Gimbal_Yaw' ? droneMats.frame : droneMats.gimbal;
             } else {
@@ -1036,6 +1206,7 @@ export default {
           },
           onComplete: () => {
             isModeTransitioning = false;
+            syncOrbitLimits();
             frustum.group.visible = true;
             if (alive && runScan) scan();
           },
@@ -1045,6 +1216,7 @@ export default {
         gsap.to(controls.target, { x: meta.camPose.target[0], y: meta.camPose.target[1], z: meta.camPose.target[2], duration: 1.15, ease: 'power2.inOut' });
       } else {
         isModeTransitioning = false;
+        syncOrbitLimits();
         frustum.group.visible = true;
         if (runScan) scan();
       }
@@ -1077,6 +1249,14 @@ export default {
         pip.classList.toggle('is-hidden', !state.showPip);
         if (state.showPip) drawPipMonitor(computeDepthStats(depthBuf, SENSOR.far * 0.99));
       }
+    });
+
+    animBtn.addEventListener('click', () => {
+      state.animPaused = !state.animPaused;
+      animBtn.classList.toggle('is-paused', state.animPaused);
+      animBtn.setAttribute('aria-pressed', String(state.animPaused));
+      animBtn.querySelector('.si-anim-label').textContent = state.animPaused ? 'Resume Anim' : 'Pause Anim';
+      if (!state.animPaused && state.mode === 'scan') scan();
     });
 
     pip.querySelector('#si-pip-close').addEventListener('click', () => {
@@ -1219,7 +1399,7 @@ export default {
       droneMats.body.color.setHex(dark ? 0x7b8aa1 : 0x323b4a);
       droneMats.frame.color.setHex(dark ? 0x1a1f28 : 0x1e2430);
       droneMats.rotor.color.setHex(dark ? 0x262e3d : 0x1e293b);
-      droneMats.gimbal.color.setHex(dark ? 0x826df6 : 0x6346e8);
+      droneMats.gimbal.color.setHex(dark ? 0x2c3340 : 0x363f4f);
       droneMats.led.emissiveIntensity = dark ? 2.0 : 1.5;
       scene.environmentIntensity = dark ? 0.85 : 1.15;
       frustum.lineMat.color.setHex(dark ? 0x38d6ff : 0x6346e8);
@@ -1236,7 +1416,7 @@ export default {
     const offTheme = onThemeChange(syncSceneTheme);
 
     ctx = {
-      scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, onKey, offTheme, drone, camera, calPlane, state,
+      scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, droneSurfaceMaps, onKey, offTheme, drone, camera, calPlane, state,
       draco, sectorMixers, disposeAlive: () => { alive = false; },
     };
 
@@ -1268,7 +1448,7 @@ export default {
         for (const r of glbRotors) r.mesh.rotation.y += dt * r.speed;
         if (state.mode !== 'scan') return;
         const activeMixer = sectorMixers.get(state.sector);
-        if (activeMixer) {
+        if (activeMixer && !state.animPaused) {
           activeMixer.update(dt);
           animScanTimer += dt;
         }
@@ -1287,7 +1467,7 @@ export default {
           syncControlsUI();
           animScanTimer = 0;
           scan();
-        } else if (!isModeTransitioning && activeMixer && animScanTimer >= 0.08) {
+        } else if (!isModeTransitioning && activeMixer && !state.animPaused && animScanTimer >= 0.08) {
           animScanTimer = 0;
           scan();
         }
@@ -1311,6 +1491,8 @@ export default {
     ctx.dMat.dispose();
     ctx.rotorBlurTex?.dispose();
     ctx.calloutTex?.dispose();
+    ctx.droneSurfaceMaps?.normalMap?.dispose();
+    ctx.droneSurfaceMaps?.roughnessMap?.dispose();
     ctx.scene.environment = null;
     ctx.envRT?.dispose();
     disposeObject(ctx.scene);
