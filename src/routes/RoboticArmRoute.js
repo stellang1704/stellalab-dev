@@ -25,6 +25,11 @@ import {
   solveArmIK,
   snapToBreadboardGrid,
   validateStationPlacement,
+  isPoseSafe,
+  planSafePath,
+  smoothMotion,
+  computeGripHalfWidth,
+  clampJointSweep,
 } from '../math/roboticArmFK.js';
 
 /**
@@ -35,7 +40,7 @@ import {
  */
 const D2R = Math.PI / 180;
 const CLIP_OFF = 2.4;
-const TRAJ_MAX_PTS = 64;
+const TRAJ_MAX_PTS = 256;
 const POSE_LABELS = { Home: 'Home', Reach: 'Optics', Pick: 'Gauge', Inspect: 'Sensor' };
 const POSE_TIPS = {
   Home: 'Animate to Home pose',
@@ -171,23 +176,21 @@ function createStudioEnvScene() {
   return env;
 }
 
-function createPbrMaterials(clipPlane, { normalMap, roughnessMap }) {
+function createPbrMaterials({ normalMap, roughnessMap }) {
   return {
     shell: new THREE.MeshPhysicalMaterial({
-      color: 0x252b36,
-      metalness: 0.56,
-      roughness: 0.42,
+      color: 0xcbd2dc,
+      metalness: 0.42,
+      roughness: 0.3,
       roughnessMap,
       normalMap,
       normalScale: new THREE.Vector2(0.055, 0.055),
-      clearcoat: 0.16,
-      clearcoatRoughness: 0.28,
+      clearcoat: 0.2,
+      clearcoatRoughness: 0.26,
       envMapIntensity: 1.15,
-      clippingPlanes: [clipPlane],
-      side: THREE.DoubleSide,
     }),
     gear: new THREE.MeshStandardMaterial({
-      color: 0x7c889e,
+      color: 0x242933,
       metalness: 0.88,
       roughness: 0.28,
       roughnessMap,
@@ -225,16 +228,16 @@ function createPbrMaterials(clipPlane, { normalMap, roughnessMap }) {
       clearcoat: 0.1,
       clearcoatRoughness: 0.35,
       envMapIntensity: 1.25,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
     }),
-    hole: new THREE.MeshBasicMaterial({ color: 0x06080b, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    hole: new THREE.MeshBasicMaterial({ color: 0x06080b }),
     ruler: new THREE.MeshStandardMaterial({
       color: 0xa4b0c4,
       metalness: 0.55,
       roughness: 0.3,
       envMapIntensity: 1.2,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
     }),
   };
 }
@@ -252,7 +255,7 @@ function buildOpticalBreadboard(mats) {
   const replaceable = new THREE.Group();
   group.add(replaceable);
 
-  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 3.2), mats.table);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.14, 3.6), mats.table);
   plate.position.y = -0.07;
   plate.receiveShadow = true;
   replaceable.add(plate);
@@ -366,22 +369,37 @@ function buildKinematicOverlays(scene) {
   const overlay = new THREE.Group();
   overlay.renderOrder = 10;
 
-  const lineMat = (color, opacity = 0.9) =>
-    new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
-  const meshMat = (color, opacity = 0.9) =>
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+  // Skeleton, nodes and arcs depth-test against stations/table (the X-ray arm does not write depth);
+  // only the small end-effector triad ignores depth so it stays readable inside the gripper.
+  const lineMat = (color, opacity = 0.9, depthTest = true) =>
+    new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest });
+  const meshMat = (color, opacity = 0.9, depthTest = true) =>
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest });
 
-  // Violet skeleton chain: Base(0,0,0) -> P0 -> P1 -> P2 -> P3 -> P_FK (6 vertices)
+  // Color-coded kinematic skeleton chain: Base(0,0,0) -> P0 -> P1 -> P2 -> P3 -> P_FK (6 vertices)
   const skelPos = new Float32Array(6 * 3);
+  const jointColors = [0xf59e0b, 0xa855f7, 0x34d399, 0xa3e635];
+  const nodeHexes = [0x38bdf8, ...jointColors, 0x7ee787];
+  const skelCol = new Float32Array(6 * 3);
+  nodeHexes.forEach((hex, idx) => {
+    const c = new THREE.Color(hex);
+    skelCol[idx * 3] = c.r;
+    skelCol[idx * 3 + 1] = c.g;
+    skelCol[idx * 3 + 2] = c.b;
+  });
   const skelGeo = new THREE.BufferGeometry();
   skelGeo.setAttribute('position', new THREE.BufferAttribute(skelPos, 3).setUsage(THREE.DynamicDrawUsage));
-  const skelLine = new THREE.Line(skelGeo, lineMat(0x826df6, 0.95));
+  skelGeo.setAttribute('color', new THREE.BufferAttribute(skelCol, 3));
+  const skelLine = new THREE.Line(
+    skelGeo,
+    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: true }),
+  );
   skelLine.renderOrder = 10;
   overlay.add(skelLine);
 
   const nodeGeo = new THREE.SphereGeometry(0.026, 14, 14);
-  const jointMarkers = ARM_SPEC.joints.map(() => {
-    const m = new THREE.Mesh(nodeGeo, meshMat(0xa899fa, 0.95));
+  const jointMarkers = ARM_SPEC.joints.map((_, i) => {
+    const m = new THREE.Mesh(nodeGeo, meshMat(jointColors[i] ?? 0xa899fa, 0.95));
     m.renderOrder = 11;
     overlay.add(m);
     return m;
@@ -389,10 +407,10 @@ function buildKinematicOverlays(scene) {
 
   // Dynamic angular deflection arcs (θ0..θ3)
   const arcSegments = 24;
-  const angleArcs = ARM_SPEC.joints.map(() => {
+  const angleArcs = ARM_SPEC.joints.map((_, i) => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((arcSegments + 1) * 3), 3));
-    const l = new THREE.Line(g, lineMat(0x826df6, 0.65));
+    const l = new THREE.Line(g, lineMat(jointColors[i] ?? 0x826df6, 0.72));
     l.renderOrder = 10;
     overlay.add(l);
     return l;
@@ -403,7 +421,7 @@ function buildKinematicOverlays(scene) {
   triad.matrixAutoUpdate = false;
   const makeAxis = (dir, color) => {
     const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), dir]);
-    const l = new THREE.Line(g, lineMat(color, 0.95));
+    const l = new THREE.Line(g, lineMat(color, 0.95, false));
     l.renderOrder = 12;
     return l;
   };
@@ -413,12 +431,12 @@ function buildKinematicOverlays(scene) {
     makeAxis(new THREE.Vector3(0, 0, 0.22), 0x6fd3ff),
   );
   for (const rot of [[0, 0, 0], [Math.PI / 2, 0, 0], [0, Math.PI / 2, 0]]) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.0035, 8, 36), meshMat(0x7ee787, 0.55));
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.0035, 8, 36), meshMat(0x7ee787, 0.55, false));
     ring.rotation.set(...rot);
     ring.renderOrder = 11;
     triad.add(ring);
   }
-  const eeCore = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), meshMat(0x7ee787, 1.0));
+  const eeCore = new THREE.Mesh(new THREE.SphereGeometry(0.024, 14, 14), meshMat(0x7ee787, 1.0, false));
   eeCore.renderOrder = 12;
   triad.add(eeCore);
   overlay.add(triad);
@@ -528,6 +546,33 @@ function createSectionCapTexture(size = 256) {
   return tex;
 }
 
+/** Fresnel ghost glass (violet rim, no depth write) shared by every X-Ray arm mesh. */
+let ghostMatsCache = null;
+function getGhostMats() {
+  if (ghostMatsCache) return ghostMatsCache;
+  const make = (base, rim) =>
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: { uColor: { value: new THREE.Color(0x826df6) }, uBase: { value: base }, uRim: { value: rim } },
+      vertexShader: `varying vec3 vN; varying vec3 vV;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vN = normalize(normalMatrix * normal);
+          vV = -mv.xyz;
+          gl_Position = projectionMatrix * mv;
+        }`,
+      fragmentShader: `uniform vec3 uColor; uniform float uBase; uniform float uRim;
+        varying vec3 vN; varying vec3 vV;
+        void main() {
+          float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
+          gl_FragColor = vec4(mix(vec3(0.05, 0.06, 0.09), uColor, f), uBase + uRim * f);
+        }`,
+    });
+  ghostMatsCache = { shell: make(0.10, 0.55), inner: make(0.03, 0.22) };
+  return ghostMatsCache;
+}
+
 function createStencilMaterials(clipPlane) {
   const base = {
     depthWrite: false,
@@ -614,10 +659,10 @@ function createFloorGrid() {
 }
 
 function createClipFrame(clipPlane) {
-  const S = 3.0;
+  const S = 4.6;
   const group = new THREE.Group();
   group.rotation.y = Math.PI / 2;
-  group.position.set(clipPlane.constant, 1.25, 0);
+  group.position.set(clipPlane.constant, 1.35, 0);
 
   // Translucent CAD laser-grid glass shader (stronger at perimeter, subtle in center)
   const glassMat = new THREE.ShaderMaterial({
@@ -720,7 +765,7 @@ function resolveGlbMaterial(name, mats) {
  * onto the ARM_SPEC kinematic nodes, classifies Shell/Gear/Core/Gripper parts,
  * and hides the procedural placeholder once loaded.
  */
-function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats) {
+function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables) {
   if (!url) return Promise.resolve();
   proceduralParts.forEach((p) => (p.visible = false));
   const draco = new DRACOLoader();
@@ -744,7 +789,6 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
           if (!part || !target) return;
           part.position.set(0, 0, 0);
           part.rotation.set(0, 0, 0);
-          const shellMeshes = [];
           part.traverse((child) => {
             if (!child.isMesh) return;
             const isShell = child.name.startsWith('Shell_');
@@ -754,7 +798,6 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
             child.receiveShadow = true;
             const category = isShell ? 'Shell' : isGear ? 'Gear' : child.name.startsWith('Gripper_') ? 'End-Effector' : 'Core';
             tagPart(child, child.name, category, Math.max(0, idx - 1), isShell);
-            if (isShell) shellMeshes.push(child);
             newPickables.push(child);
             if (isGear && idx > 0) {
               const jIdx = idx - 1;
@@ -765,7 +808,6 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
             if (child.name === 'Gripper_L') gripperRefs.left = child;
             if (child.name === 'Gripper_R') gripperRefs.right = child;
           });
-          if (stencilMats) shellMeshes.forEach((m) => attachStencilPair(m, stencilMats));
           target.add(part);
           attached++;
         });
@@ -774,6 +816,22 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
           glbGearDrives.push(...newGears);
           pickables.length = 0;
           pickables.push(...newPickables);
+          if (gripperRefs.left && gripperRefs.right) {
+            gripperRefs.baseLeftZ = gripperRefs.left.position.z;
+            gripperRefs.baseRightZ = gripperRefs.right.position.z;
+            gripperRefs.left.geometry.computeBoundingBox();
+            gripperRefs.right.geometry.computeBoundingBox();
+            const bL = gripperRefs.left.geometry.boundingBox;
+            const bR = gripperRefs.right.geometry.boundingBox;
+            const cL = (bL.min.z + bL.max.z) * 0.5 + gripperRefs.baseLeftZ;
+            const cR = (bR.min.z + bR.max.z) * 0.5 + gripperRefs.baseRightZ;
+            const dirL = cL <= cR ? -1 : 1;
+            const innerGap = dirL < 0
+              ? (bR.min.z + gripperRefs.baseRightZ) - (bL.max.z + gripperRefs.baseLeftZ)
+              : (bL.min.z + gripperRefs.baseLeftZ) - (bR.max.z + gripperRefs.baseRightZ);
+            gripperRefs.dirL = dirL;
+            gripperRefs.restInnerHalfGap = Math.max(0.0, innerGap * 0.5);
+          }
         }
       })
       .catch(() => {
@@ -802,10 +860,10 @@ function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive,
           if (!child.isMesh) return;
           if (/Holes/i.test(child.name)) {
             child.material = mats.hole;
-            child.position.y += 0.0015;
+            child.position.y += 0.0002;
           } else if (/Ruler/i.test(child.name)) {
             child.material = mats.ruler;
-            child.position.y += 0.0025;
+            child.position.y += 0.0004;
           } else if (child.name.startsWith('Table_')) {
             child.material = mats.table;
           } else if (/Optics/i.test(child.name)) {
@@ -839,16 +897,6 @@ export default {
       subtitle: 'Studio-lit 4-DOF digital twin on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, selective shell cutaway, and horizontal reach &amp; nominal static-moment telemetry.',
       controls: `
         ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="0" step="1"/><output id="ra-o${i}">0°</output></label>`).join('')}
-        <label>Clip offset <input id="ra-clip" type="range" min="-2.4" max="2.4" step="0.01" value="0.00"/><output id="ra-clip-o">0.00 m</output></label>
-        <label>Clip angle Y <input id="ra-clip-yaw" type="range" min="-180" max="180" step="1" value="0"/><output id="ra-clip-yaw-o">0°</output></label>
-        <div class="hud-cta-row">
-          <span class="hud-cta-label">Cutaway</span>
-          <div class="row" id="ra-cutaway">
-            <button id="ra-clip-align" data-tip="Align section plane longitudinally along current arm yaw">Align to Arm</button>
-            <button id="ra-clip-flip" data-tip="Flip which half of the outer shell is clipped">Flip Side</button>
-            <button id="ra-clip-reset" data-tip="Reset clipping plane to origin (0.00 m, 0°)">Reset Clip</button>
-          </div>
-        </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Target pose</span>
           <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" class="${p === 'Home' ? 'on' : ''}" data-tip="${POSE_TIPS[p]}">${POSE_LABELS[p]}</button>`).join('')}</div>
@@ -856,7 +904,7 @@ export default {
         <div class="hud-cta-row">
           <span class="hud-cta-label">Overlays</span>
           <div class="row" id="ra-toggles">
-            <button id="ra-vec-toggle" class="on" data-tip="Violet joint skeleton &amp; emerald triad">Kinematic Vectors</button>
+            <button id="ra-vec-toggle" data-tip="Translucent ghost shell revealing the kinematic skeleton, joint arcs &amp; emerald triad">X-Ray</button>
             <button id="ra-traj-toggle" class="on" data-tip="Sweeping 3D end-effector path">Trajectory Trail</button>
           </div>
         </div>
@@ -877,10 +925,10 @@ export default {
         Objective: '<p>Build a studio-lit 4-DOF digital twin combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, X-ray kinematic overlays, a rotatable selective shell cutaway, and through-shell part telemetry.</p>',
         'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS; <code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code>.</li>
           <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup6; m</code>) evaluates yaw, wrist-pitch, and elbow-up/down branches over draggable stations with <code>0.15 m</code> M6 breadboard grid snap, base keep-out (<code>r &ge; 0.55 m</code>), and <code>1.87 m</code> reach guardrails.</li>
-          <li>Rotatable/flippable <code>Shell_*</code> cutaway with stencil cross-section caps exposes meshing <code>Gear_*</code> / <code>Core_*</code> internals; through-shell Raycaster reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
+          <li>Toggleable X-Ray mode turns the arm into a translucent Fresnel ghost shell (no depth write) that reveals the <code>frames[0..3]</code> kinematic skeleton and joint arcs, depth-tested against stations; through-shell Raycaster reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
         Implementation: '<p class="muted">UV-mapped Draco <code>.glb</code> CAD assemblies (arm + optical breadboard workcell) with procedural brushed-metal normal/roughness maps, wrap-around studio PMREM lighting, violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
         Evaluation: '<p>Live FK-vs-<code>matrixWorld</code> consistency residual, IK reachability status, and joint reach &amp; static-moment telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>, verified by <code>verify-3d-math</code> and <code>node --test</code>.</p>',
-        Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation); no rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Selective shell cutaway renders stencil cross-section caps on manifold <code>Shell_*</code> walls while keeping internal 3D gears and shafts exposed.</li></ul>',
+        Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation); no rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Internal actuator mechanisms are omitted; X-Ray mode prioritizes rigid-body kinematic frames and joint rotation arcs over internal mechanical assemblies.</li></ul>',
       },
     });
 
@@ -918,9 +966,8 @@ export default {
     const floorGrid = createFloorGrid();
     scene.add(floorGrid);
 
-    const clipPlane = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0.0);
     const metalMaps = createBrushedMetalMaps();
-    const mats = createPbrMaterials(clipPlane, metalMaps);
+    const mats = createPbrMaterials(metalMaps);
 
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
@@ -938,11 +985,11 @@ export default {
       rim.color.setHex(dark ? 0xc4d8ff : 0xeef4ff);
       rim.intensity = dark ? 1.85 : 1.15;
       kicker.intensity = dark ? 0.95 : 0.75;
-      mats.shell.color.setHex(dark ? 0x6f7c94 : 0x1e242e);
-      mats.shell.envMapIntensity = dark ? 1.25 : 1.0;
-      mats.gear.color.setHex(dark ? 0x353d4b : 0x5d677a);
-      mats.chrome.color.setHex(dark ? 0x566278 : 0x9aa6ba);
-      mats.chrome.envMapIntensity = dark ? 1.05 : 0.88;
+      mats.shell.color.setHex(dark ? 0xcbd2dc : 0x242933);
+      mats.shell.envMapIntensity = dark ? 1.15 : 1.0;
+      mats.gear.color.setHex(dark ? 0x242933 : 0x3d4554);
+      mats.chrome.color.setHex(dark ? 0xd8e0eb : 0xe2e8f0);
+      mats.chrome.envMapIntensity = dark ? 1.05 : 0.95;
       mats.copper.color.setHex(dark ? 0xc46d3b : 0xd97d45);
       mats.table.color.setHex(dark ? 0x262e3c : 0x1b202a);
       mats.ruler.color.setHex(dark ? 0x94a2b8 : 0x7c8799);
@@ -950,61 +997,8 @@ export default {
     syncSceneTheme(getTheme());
     const offTheme = onThemeChange(syncSceneTheme);
 
-    const stencilMats = createStencilMaterials(clipPlane);
     const { group: breadboardGroup, replaceable: proceduralWorkcell } = buildOpticalBreadboard(mats);
     scene.add(breadboardGroup);
-    const clipFrame = createClipFrame(clipPlane);
-    const capTex = createSectionCapTexture();
-    const capPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 3.2),
-      new THREE.MeshStandardMaterial({
-        map: capTex,
-        metalness: 0.78,
-        roughness: 0.34,
-        bumpMap: capTex,
-        bumpScale: 0.0022,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -1,
-        stencilWrite: true,
-        stencilRef: 0,
-        stencilFunc: THREE.NotEqualStencilFunc,
-        stencilFail: THREE.ZeroStencilOp,
-        stencilZFail: THREE.ZeroStencilOp,
-        stencilZPass: THREE.ZeroStencilOp,
-      }),
-    );
-    capPlane.rotation.y = -Math.PI / 2;
-    capPlane.position.set(clipPlane.constant, 1.25, 0);
-    capPlane.renderOrder = 2;
-
-    const highlightCapPlane = new THREE.Mesh(
-      capPlane.geometry,
-      new THREE.MeshStandardMaterial({
-        map: capTex,
-        color: 0xc8b8ff,
-        emissive: 0x6c4cf5,
-        emissiveIntensity: 0.72,
-        metalness: 0.65,
-        roughness: 0.34,
-        side: THREE.DoubleSide,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        stencilWrite: true,
-        stencilRef: 0,
-        stencilFunc: THREE.NotEqualStencilFunc,
-        stencilFail: THREE.ZeroStencilOp,
-        stencilZFail: THREE.ZeroStencilOp,
-        stencilZPass: THREE.ZeroStencilOp,
-      }),
-    );
-    highlightCapPlane.rotation.y = -Math.PI / 2;
-    highlightCapPlane.position.set(clipPlane.constant, 1.25, 0);
-    highlightCapPlane.renderOrder = 4;
-    highlightCapPlane.visible = false;
-    const clipGroup = new THREE.Group();
-    clipGroup.add(clipFrame, capPlane, highlightCapPlane);
-    scene.add(clipGroup);
 
     // Build ARM_SPEC kinematic hierarchy + detailed CAD placeholder parts
     const pickables = [];
@@ -1055,7 +1049,7 @@ export default {
     proceduralParts.push(wristActuator, jawL, jawR);
     pickables.push(wristActuator, jawL, jawR);
 
-    const gripperRefs = { left: jawL, right: jawR };
+    const gripperRefs = { left: jawL, right: jawR, baseLeftZ: jawL.position.z, baseRightZ: jawR.position.z, dirL: -1, restInnerHalfGap: 0.034 };
     let alive = true;
     const isAlive = () => alive;
     const bust = import.meta.env?.DEV ? `?t=${Date.now()}` : '';
@@ -1086,15 +1080,31 @@ export default {
         const st = wc.getObjectByName(`Station_${key}`);
         if (!st) continue;
         stations[key].obj = st;
+        const wcPos = [st.position.x, st.position.y, st.position.z];
+        stations[key].defaultPos = [...wcPos];
+        stations[key].pos = [...wcPos];
+        const payloadBox = new THREE.Box3();
+        st.updateWorldMatrix(true, true);
+        const stInv = st.matrixWorld.clone().invert();
         st.traverse((child) => {
           if (!child.isMesh) return;
           child.userData.stationId = key;
           stationPickables.push(child);
+          if (!/_Pedestal$/i.test(child.name)) {
+            child.geometry.computeBoundingBox();
+            const box = child.geometry.boundingBox.clone().applyMatrix4(child.matrixWorld).applyMatrix4(stInv);
+            payloadBox.union(box);
+          }
         });
+        if (!payloadBox.isEmpty()) {
+          const sz = new THREE.Vector3();
+          payloadBox.getSize(sz);
+          stations[key].payloadHalfExtents = [sz.x * 0.5, sz.y * 0.5, sz.z * 0.5];
+        }
       }
     };
 
-    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables, stencilMats);
+    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables);
     const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loadingManager, onWorkcellLoaded }, mats);
 
     const overlays = buildKinematicOverlays(scene);
@@ -1133,13 +1143,7 @@ export default {
     let selectedCloneMat = null;
     let selectedOrigMat = null;
     let selectedOutline = null;
-    let selectedCapPair = null;
     const clearHighlight = () => {
-      highlightCapPlane.visible = false;
-      if (lastPick && selectedCapPair) {
-        lastPick.remove(selectedCapPair.back, selectedCapPair.front);
-        selectedCapPair = null;
-      }
       if (lastPick && selectedOutline) {
         lastPick.remove(selectedOutline);
         selectedOutline.geometry?.dispose();
@@ -1180,46 +1184,91 @@ export default {
       setRouteMetrics('robotic-arm', { anglesDeg: [...angles], pFK: m.pFK, pThree: m.pThree, fkError: m.e, fkErrorValidationMax: validationMax });
     };
 
-    const sliders = [...root.querySelectorAll('input[data-j]')];
-    const syncSliders = () => sliders.forEach((s, i) => (s.value = angles[i]));
-    sliders.forEach((s) => s.addEventListener('input', () => {
-      ctx.poseTween?.kill();
-      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.remove('on'));
-      angles[+s.dataset.j] = +s.value;
-      update(true);
-    }));
-
-    const gripperState = { open: 0 };
-    const syncGripper = () => {
-      const offset = 0.042 + gripperState.open * 0.032;
-      if (gripperRefs.left) gripperRefs.left.position.z = -offset;
-      if (gripperRefs.right) gripperRefs.right.position.z = offset;
-    };
-
     const warnEl = root.querySelector('#ra-station-warn');
     const setStationWarn = (msg) => {
       if (!warnEl) return;
       warnEl.textContent = msg || '';
       warnEl.style.display = msg ? 'block' : 'none';
     };
+    const getStationList = () => Object.entries(stations).map(([id, st]) => ({ id, pos: st.pos }));
+
+    const sliders = [...root.querySelectorAll('input[data-j]')];
+    const syncSliders = () => sliders.forEach((s, i) => (s.value = angles[i]));
+    sliders.forEach((s) => s.addEventListener('input', () => {
+      ctx.poseTween?.kill();
+      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.remove('on'));
+      const jIdx = +s.dataset.j;
+      const res = clampJointSweep(angles, jIdx, +s.value, { stations: getStationList() });
+      if (res.clamped) {
+        s.value = res.angleDeg;
+        setStationWarn(res.message);
+      } else {
+        setStationWarn('');
+      }
+      const movedDeg = Math.abs(res.angleDeg - angles[jIdx]);
+      if (movedDeg > 1e-4) {
+        const nextAngles = [...angles];
+        nextAngles[jIdx] = res.angleDeg;
+        const arcSteps = Math.max(1, Math.min(16, Math.ceil(movedDeg / 2)));
+        const arc = samplePoseTrajectory(angles, nextAngles, arcSteps);
+        for (let k = 1; k <= arcSteps; k++) {
+          overlays.pushTrailPoint([arc[k * 3], arc[k * 3 + 1], arc[k * 3 + 2]]);
+        }
+        angles[jIdx] = res.angleDeg;
+        update(false);
+      }
+    }));
+
+    const gripperState = { halfWidth: gripperRefs.restInnerHalfGap };
+    const syncGripper = () => {
+      const delta = gripperState.halfWidth - gripperRefs.restInnerHalfGap;
+      const d = gripperRefs.dirL ?? -1;
+      if (gripperRefs.left) gripperRefs.left.position.z = gripperRefs.baseLeftZ + d * delta;
+      if (gripperRefs.right) gripperRefs.right.position.z = gripperRefs.baseRightZ - d * delta;
+    };
 
     let activePose = 'Home';
     let snapEnabled = true;
 
-    const animateToAngles = (target) => {
-      overlays.setTrajectory(samplePoseTrajectory(angles, target, 48));
-      const proxy = { ...angles };
+    const animateToAngles = (target, targetStationId = null) => {
+      const startDeg = [...angles];
+      const legs = planSafePath(startDeg, target, { stations: getStationList(), targetStationId });
+      const motion = legs && smoothMotion(legs, { stations: getStationList(), targetStationId });
+      if (!motion) {
+        setStationWarn('No collision-free path to this station: the arm would hit another pedestal.');
+        return false;
+      }
+      const destDeg = motion[motion.length - 1];
+      const stride = Math.max(1, Math.ceil(motion.length / (TRAJ_MAX_PTS - 1)));
+      const trailPts = motion.filter((_, i) => i % stride === 0 || i === motion.length - 1);
+      const trail = new Float32Array(trailPts.length * 3);
+      trailPts.forEach((q, i) => trail.set(endEffectorPosition(q.map((d) => d * D2R)), i * 3));
+      overlays.setTrajectory(trail);
+
+      const targetHalfW = targetStationId && stations[targetStationId]?.payloadHalfExtents
+        ? computeGripHalfWidth(destDeg, stations[targetStationId].payloadHalfExtents) + 0.002
+        : gripperRefs.restInnerHalfGap;
+      const openHalfW = Math.min(0.145, targetHalfW + 0.030);
+
+      const prog = { u: 0 };
       ctx.poseTween?.kill();
       ctx.gripTween?.kill();
+      // Constant joint speed (smoothMotion resamples at 1 deg of largest-joint travel per sample).
+      const totalDur = Math.min(6, Math.max(0.7, (motion.length - 1) / 70));
       ctx.gripTween = gsap.timeline()
-        .to(gripperState, { open: 1, duration: 0.25, ease: 'power2.out', onUpdate: syncGripper })
-        .to(gripperState, { open: 0, duration: 0.3, ease: 'power2.inOut', onUpdate: syncGripper }, 0.9);
-      ctx.poseTween = gsap.to(proxy, {
-        ...Object.fromEntries(target.map((v, i) => [i, v])),
-        duration: 1.2,
-        ease: 'power2.inOut',
+        .to(gripperState, { halfWidth: openHalfW, duration: 0.25, ease: 'power2.out', onUpdate: syncGripper })
+        .to(gripperState, { halfWidth: targetHalfW, duration: 0.3, ease: 'power2.inOut', onUpdate: syncGripper }, totalDur - 0.3);
+
+      ctx.poseTween = gsap.to(prog, {
+        u: motion.length - 1,
+        duration: totalDur,
+        ease: 'sine.inOut',
         onUpdate: () => {
-          target.forEach((_, i) => (angles[i] = proxy[i]));
+          const i = Math.min(motion.length - 2, Math.floor(prog.u));
+          const f = prog.u - i;
+          const a = motion[i];
+          const b = motion[i + 1] ?? a;
+          a.forEach((v, k) => (angles[k] = v + (b[k] - v) * f));
           syncSliders();
           update(false);
         },
@@ -1227,27 +1276,28 @@ export default {
     };
 
     const solvePoseForStation = (poseName) => {
-      if (poseName === 'Home') return ARM_POSES_DEG.Home;
+      if (poseName === 'Home') return { reachable: true, anglesDeg: ARM_POSES_DEG.Home, message: '' };
       const st = stations[poseName];
-      if (!st) return ARM_POSES_DEG[poseName];
-      const moved = Math.hypot(st.pos[0] - st.defaultPos[0], st.pos[2] - st.defaultPos[2]) > 1e-4;
-      if (!moved) return ARM_POSES_DEG[poseName];
-      const ik = solveArmIK(st.pos, { referenceDeg: angles });
-      return ik.reachable ? ik.anglesDeg : null;
+      if (!st) return { reachable: true, anglesDeg: ARM_POSES_DEG[poseName], message: '' };
+      const ik = solveArmIK(st.pos, { referenceDeg: angles, stations: getStationList(), targetStationId: poseName });
+      if (ik.reachable) return { reachable: true, anglesDeg: ik.anglesDeg, message: '' };
+      return { reachable: false, anglesDeg: null, message: ik.message || `Station ${POSE_LABELS[poseName]} is outside 4-DOF arm reach.` };
     };
 
     root.querySelector('#ra-poses').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      activePose = b.dataset.p;
-      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
-      const target = solvePoseForStation(activePose);
-      if (!target) {
-        setStationWarn(`Station ${POSE_LABELS[activePose]} is outside 4-DOF arm reach.`);
+      // A blocked target never latches: the highlight and activePose only change after a verified path exists.
+      const pose = b.dataset.p;
+      const res = solvePoseForStation(pose);
+      if (!res.reachable) {
+        setStationWarn(res.message.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k));
         return;
       }
+      if (animateToAngles(res.anglesDeg, pose === 'Home' ? null : pose) === false) return;
+      activePose = pose;
+      root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
       setStationWarn('');
-      animateToAngles(target);
     });
 
     root.querySelector('#ra-snap-toggle').addEventListener('click', (e) => {
@@ -1264,65 +1314,24 @@ export default {
       if (activePose !== 'Home') animateToAngles(ARM_POSES_DEG[activePose]);
     });
 
-    const clipInput = root.querySelector('#ra-clip');
-    const clipYawInput = root.querySelector('#ra-clip-yaw');
-    const clipOut = root.querySelector('#ra-clip-o');
-    const clipYawOut = root.querySelector('#ra-clip-yaw-o');
-    const syncClipPlane = () => {
-      const d = +clipInput.value;
-      const yawDeg = +clipYawInput.value;
-      const yawRad = yawDeg * D2R;
-      const cosY = Math.cos(yawRad);
-      const sinY = Math.sin(yawRad);
-      // Rotate around (0,0,0) first, then translate along rotated local normal by d
-      clipGroup.position.set(0, 0, 0);
-      clipGroup.rotation.y = yawRad;
-      clipPlane.normal.set(-cosY, 0, sinY);
-      clipPlane.constant = d;
-
-      clipFrame.position.set(d, 1.25, 0);
-      capPlane.position.x = d;
-      highlightCapPlane.position.x = d;
-
-      const active = d < CLIP_OFF;
-      clipFrame.visible = active;
-      capPlane.visible = active;
-      highlightCapPlane.visible = active && Boolean(selectedCapPair);
-      clipOut.textContent = d >= CLIP_OFF ? 'off' : `${d.toFixed(2)} m`;
-      clipYawOut.textContent = `${Math.round(yawDeg)}°`;
-    };
-    clipInput.addEventListener('input', syncClipPlane);
-    clipYawInput.addEventListener('input', () => {
-      // Snap offset back to origin (0,0,0) before rotating yaw
-      clipInput.value = '0.00';
-      syncClipPlane();
-    });
-    syncClipPlane();
-
-    const wrapDeg180 = (deg) => {
-      let a = ((deg + 180) % 360 + 360) % 360 - 180;
-      return a === -180 ? 180 : a;
-    };
-    root.querySelector('#ra-clip-align').addEventListener('click', () => {
-      clipInput.value = '0.00';
-      clipYawInput.value = String(Math.round(wrapDeg180(angles[0] - 90)));
-      syncClipPlane();
-    });
-    root.querySelector('#ra-clip-flip').addEventListener('click', () => {
-      const d = +clipInput.value;
-      if (d < CLIP_OFF) clipInput.value = (-d).toFixed(2);
-      clipYawInput.value = String(Math.round(wrapDeg180(+clipYawInput.value + 180)));
-      syncClipPlane();
-    });
-    root.querySelector('#ra-clip-reset').addEventListener('click', () => {
-      clipInput.value = '0.00';
-      clipYawInput.value = '0';
-      syncClipPlane();
-    });
-
+    // X-Ray: ghost every arm mesh except the gripper (no depth write) and reveal the kinematic overlay.
+    overlays.overlay.visible = false;
     root.querySelector('#ra-vec-toggle').addEventListener('click', (e) => {
       const on = e.currentTarget.classList.toggle('on');
       overlays.overlay.visible = on;
+      const ghost = getGhostMats();
+      rootNode.traverse((m) => {
+        if (!m.isMesh || m.userData.category === 'End-Effector') return;
+        if (on) {
+          m.userData.solidMat ??= m.material;
+          m.material = m.userData.isShell ? ghost.shell : ghost.inner;
+          m.renderOrder = 1;
+        } else if (m.userData.solidMat) {
+          m.material = m.userData.solidMat;
+          m.renderOrder = 0;
+          delete m.userData.solidMat;
+        }
+      });
     });
     root.querySelector('#ra-traj-toggle').addEventListener('click', (e) => {
       const on = e.currentTarget.classList.toggle('on');
@@ -1337,7 +1346,8 @@ export default {
     let downPt = null;
     let draggingStation = null;
     let dragLastValid = null;
-
+    let dragStartPos = null;
+    let dragPathCache = { key: '', ok: false };
     const getOtherStationsMap = (excludeId) => {
       const m = {};
       for (const [k, s] of Object.entries(stations)) {
@@ -1358,6 +1368,8 @@ export default {
       if (stHit?.object?.userData?.stationId) {
         draggingStation = stations[stHit.object.userData.stationId];
         dragLastValid = [...draggingStation.pos];
+        dragStartPos = [...draggingStation.pos];
+        dragPathCache = { key: '', ok: false };
         controls.enabled = false;
         renderer.domElement.style.cursor = 'grabbing';
         stationRing.position.set(draggingStation.pos[0], 0.006, draggingStation.pos[2]);
@@ -1393,7 +1405,26 @@ export default {
       draggingStation.obj.position.set(...candPos);
       stationRing.position.set(nx, 0.006, nz);
 
-      const check = validateStationPlacement(draggingStation.id, candPos, getOtherStationsMap(draggingStation.id));
+      const check = validateStationPlacement(
+        draggingStation.id,
+        candPos,
+        getOtherStationsMap(draggingStation.id),
+        undefined,
+        { armDeg: activePose === draggingStation.id ? null : [...angles] },
+      );
+      // While the arm tracks this station it must also be able to travel there on a verified path,
+      // otherwise the drop would be rejected after release.
+      if (check.valid && activePose === draggingStation.id) {
+        const key = `${nx.toFixed(2)},${nz.toFixed(2)}`;
+        if (dragPathCache.key !== key) {
+          const list = Object.entries(stations).map(([id, s]) => ({ id, pos: id === draggingStation.id ? candPos : s.pos }));
+          dragPathCache = { key, ok: !!planSafePath([...angles], check.ik.anglesDeg, { stations: list, targetStationId: draggingStation.id }) };
+        }
+        if (!dragPathCache.ok) {
+          check.valid = false;
+          check.message = 'No collision-free path to this spot: the arm would hit another pedestal.';
+        }
+      }
       stationRing.material.color.setHex(check.valid ? 0x6ee7b7 : 0xf87171);
       if (check.valid) {
         dragLastValid = candPos;
@@ -1416,7 +1447,14 @@ export default {
         setStationWarn('');
         if (activePose === st.id) {
           const solved = solvePoseForStation(st.id);
-          if (solved) animateToAngles(solved);
+          const moved = solved.reachable && animateToAngles(solved.anglesDeg, st.id) !== false;
+          if (!moved) {
+            // Never leave the tracked station in a spot the arm cannot reach: put it back.
+            const reason = solved.reachable ? 'No collision-free path to this spot' : solved.message;
+            st.pos = [...dragStartPos];
+            st.obj?.position.set(...dragStartPos);
+            setStationWarn(`${reason.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k)} — station moved back.`);
+          }
         }
         return;
       }
@@ -1427,9 +1465,7 @@ export default {
       const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
       ndc.set(p.x, p.y);
       raycaster.setFromCamera(ndc, camera);
-      const hit = raycaster
-        .intersectObjects(pickables, false)
-        .find((h) => !h.object.userData?.isShell || clipPlane.distanceToPoint(h.point) >= 0);
+      const hit = raycaster.intersectObjects(pickables, false)[0];
       if (!hit) {
         clearHighlight();
         lastPick = null;
@@ -1453,26 +1489,12 @@ export default {
         transparent: true,
         opacity: 0.95,
         depthWrite: false,
-        clipping: true,
-        clippingPlanes: lastPick.userData?.isShell ? [clipPlane] : [],
       });
       lineMat.resolution.set(window.innerWidth, window.innerHeight);
       selectedOutline = new LineSegments2(lineGeo, lineMat);
       selectedOutline.renderOrder = 5;
       lastPick.add(selectedOutline);
 
-      if (lastPick.userData?.isShell) {
-        const back = new THREE.Mesh(lastPick.geometry, stencilMats.back);
-        const front = new THREE.Mesh(lastPick.geometry, stencilMats.front);
-        back.renderOrder = 3;
-        front.renderOrder = 3;
-        back.frustumCulled = false;
-        front.frustumCulled = false;
-        lastPick.add(back, front);
-        selectedCapPair = { back, front };
-        highlightCapPlane.position.x = clipPlane.constant;
-        highlightCapPlane.visible = clipPlane.constant < CLIP_OFF;
-      }
       showHud(lastPick);
     };
     renderer.domElement.addEventListener('pointerdown', onDown);
@@ -1499,7 +1521,6 @@ export default {
 
     const applyViewOffset = (w, h) => {
       if (selectedOutline?.material?.resolution) selectedOutline.material.resolution.set(w, h);
-      clipFrame.userData?.lineMats?.forEach((m) => m.resolution.set(w, h));
       applyHudViewOffset(camera, root, w, h);
     };
 

@@ -493,28 +493,30 @@ def build_workcell():
     col_wc = ensure_collection("00_Workcell")
     root = create_empty("Workcell_Root", col_wc, (0.0, 0.0, 0.0), size=0.3)
 
-    # Optical Breadboard Table (top surface at exact Z = 0.00m)
+    # Optical Breadboard Table (top surface at exact Z = 0.00m, square 3.60 x 3.60m)
     bm = bmesh.new()
-    add_box(bm, (0.0, 0.0, -0.07), (3.6, 3.2, 0.14))
+    add_box(bm, (0.0, 0.0, -0.07), (3.6, 3.6, 0.14))
     # Perimeter frame rail
-    add_box(bm, (0.0, -1.62, -0.07), (3.68, 0.04, 0.15))
-    add_box(bm, (0.0, +1.62, -0.07), (3.68, 0.04, 0.15))
-    add_box(bm, (-1.82, 0.0, -0.07), (0.04, 3.20, 0.15))
-    add_box(bm, (+1.82, 0.0, -0.07), (0.04, 3.20, 0.15))
+    add_box(bm, (0.0, -1.82, -0.07), (3.68, 0.04, 0.15))
+    add_box(bm, (0.0, +1.82, -0.07), (3.68, 0.04, 0.15))
+    add_box(bm, (-1.82, 0.0, -0.07), (0.04, 3.60, 0.15))
+    add_box(bm, (+1.82, 0.0, -0.07), (0.04, 3.60, 0.15))
     # 4 isolation legs
     for lx in (-1.55, 1.55):
-        for ly in (-1.35, 1.35):
+        for ly in (-1.55, 1.55):
             add_cylinder(bm, (lx, ly, -0.44), 0.09, 0.10, 0.60, 20)
     bm_to_object("Table_Optical_Breadboard", bm, col_wc, root, mats["shell"], bevel_width=0.004)
 
     # M6 threaded hole matrix placeholder (artist-editable single source of truth)
     bm = bmesh.new()
+    station_xy = [(sx, sy) for (sx, sy, _) in STATIONS.values()]
     x = -1.65
     while x <= 1.66:
-        y = -1.45
-        while y <= 1.46:
-            if math.hypot(x, y) > 0.46:
-                add_cylinder(bm, (x, y, 0.001), 0.012, 0.012, 0.002, segments=8)
+        y = -1.65
+        while y <= 1.66:
+            under_station = any(math.hypot(x - sx, y - sy) < 0.21 for sx, sy in station_xy)
+            if math.hypot(x, y) > 0.46 and not under_station:
+                add_cylinder(bm, (x, y, 0.0001), 0.012, 0.012, 0.0002, segments=8)
             y += 0.15
         x += 0.15
     bm_to_object("Table_Breadboard_Holes", bm, col_wc, root, mats["rubber"])
@@ -526,16 +528,10 @@ def build_workcell():
         major = abs(round(t * 10) % 5) == 0
         length = 0.06 if major else 0.03
         width = 0.006 if major else 0.003
-        add_box(bm, (t, +1.56 - length * 0.5, 0.0015), (width, length, 0.002))
-        add_box(bm, (t, -1.56 + length * 0.5, 0.0015), (width, length, 0.002))
-        t += 0.1
-    t = -1.5
-    while t <= 1.501:
-        major = abs(round(t * 10) % 5) == 0
-        length = 0.06 if major else 0.03
-        width = 0.006 if major else 0.003
-        add_box(bm, (+1.76 - length * 0.5, t, 0.0015), (length, width, 0.002))
-        add_box(bm, (-1.76 + length * 0.5, t, 0.0015), (length, width, 0.002))
+        add_box(bm, (t, +1.76 - length * 0.5, 0.0004), (width, length, 0.0008))
+        add_box(bm, (t, -1.76 + length * 0.5, 0.0004), (width, length, 0.0008))
+        add_box(bm, (+1.76 - length * 0.5, t, 0.0004), (length, width, 0.0008))
+        add_box(bm, (-1.76 + length * 0.5, t, 0.0004), (length, width, 0.0008))
         t += 0.1
     bm_to_object("Table_Breadboard_Ruler", bm, col_wc, root, mats["chrome"])
 
