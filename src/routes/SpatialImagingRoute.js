@@ -12,7 +12,7 @@ import { disposeObject } from '../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../core/assets.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
-import { applyHudViewOffset, caseStudy, fmt } from '../core/ui.js';
+import { applyHudViewOffset, caseStudy, createWasdCompass, fmt } from '../core/ui.js';
 import {
   DEG2RAD,
   SCAN_SECTORS,
@@ -57,10 +57,10 @@ function assessResolutionRisk(preset, { lastScanMs, hasFloatRT, renderer }) {
 }
 
 const DIORAMA_CLIP_PLANES = [
-  new THREE.Plane(new THREE.Vector3(1, 0, 0), 17.85),
-  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 17.85),
-  new THREE.Plane(new THREE.Vector3(0, 0, 1), 17.85),
-  new THREE.Plane(new THREE.Vector3(0, 0, -1), 17.85),
+  new THREE.Plane(new THREE.Vector3(1, 0, 0), 35.7),
+  new THREE.Plane(new THREE.Vector3(-1, 0, 0), 35.7),
+  new THREE.Plane(new THREE.Vector3(0, 0, 1), 35.7),
+  new THREE.Plane(new THREE.Vector3(0, 0, -1), 35.7),
 ];
 
 let ctx = null;
@@ -173,10 +173,9 @@ function makeCalibrationCalloutSprite() {
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(2.55, 0.36, 1);
-  sprite.renderOrder = 6;
   return { sprite, tex };
 }
 
@@ -202,7 +201,7 @@ function makeRotorBlurTexture() {
 
 /** Radial-faded anti-aliased world floor grid (matches Pillar 03 style). */
 function createFloorGrid() {
-  const geo = new THREE.PlaneGeometry(104, 104);
+  const geo = new THREE.PlaneGeometry(180, 180);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.ShaderMaterial({
     transparent: true,
@@ -231,10 +230,10 @@ function createFloorGrid() {
         return 1.0 - min(min(g.x, g.y), 1.0);
       }
       void main() {
-        float minor = gridFactor(vXZ, 1.0);
-        float major = gridFactor(vXZ, 4.0);
-        // Keep full opacity past the ±17.85 m diorama corners (~25.2 m radius).
-        float radial = smoothstep(50.0, 26.0, length(vXZ));
+        float minor = gridFactor(vXZ, 2.0);
+        float major = gridFactor(vXZ, 8.0);
+        // Keep full opacity past the ±35.7 m 1:1 diorama corners (~50.5 m radius).
+        float radial = smoothstep(86.0, 50.0, length(vXZ));
         float line = max(minor * 0.55, major);
         float alpha = line * radial * uOpacity;
         if (alpha < 0.004) discard;
@@ -247,51 +246,18 @@ function createFloorGrid() {
   return new THREE.Mesh(geo, mat);
 }
 
-/** Architectural maquette ShaderMaterial: solid depth-occluded core + Fresnel edge glow + optional box clipping. */
-function makeHologramMaterial(baseHex, rimHex, maxH = 16.0, clippingPlanes = null) {
-  return new THREE.ShaderMaterial({
-    clipping: Boolean(clippingPlanes),
+/** Matte architectural maquette material: real world-space lighting, soft shadows, and optional box clipping. */
+function makeMaquetteMaterial(colorHex, { roughness = 0.88, metalness = 0.04, envMapIntensity = 0.38, clippingPlanes = null } = {}) {
+  return new THREE.MeshStandardMaterial({
+    color: colorHex,
+    roughness,
+    metalness,
+    envMapIntensity,
     clippingPlanes: clippingPlanes || [],
-    uniforms: {
-      uBase: { value: new THREE.Color(baseHex) },
-      uRim: { value: new THREE.Color(rimHex) },
-      uMaxH: { value: maxH },
-    },
-    vertexShader: /* glsl */ `
-      #include <clipping_planes_pars_vertex>
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
-      varying float vHeight;
-      void main() {
-        vec4 worldPos = modelMatrix * vec4(position, 1.0);
-        vHeight = clamp(worldPos.y / ${maxH.toFixed(1)}, 0.0, 1.0);
-        vec4 mvPosition = viewMatrix * worldPos;
-        vViewPos = -mvPosition.xyz;
-        vNormalView = normalize(normalMatrix * normal);
-        #include <clipping_planes_vertex>
-        gl_Position = projectionMatrix * mvPosition;
-      }`,
-    fragmentShader: /* glsl */ `
-      #include <clipping_planes_pars_fragment>
-      uniform vec3 uBase;
-      uniform vec3 uRim;
-      varying vec3 vNormalView;
-      varying vec3 vViewPos;
-      varying float vHeight;
-      void main() {
-        #include <clipping_planes_fragment>
-        vec3 n = normalize(vNormalView);
-        vec3 v = normalize(vViewPos);
-        float fresnel = pow(1.0 - abs(dot(n, v)), 2.6);
-        float key = max(dot(n, normalize(vec3(0.45, 0.8, 0.4))), 0.0);
-        vec3 col = uBase * (0.78 + 0.32 * key);
-        col = mix(col, uRim, clamp(fresnel * 0.65 + vHeight * 0.22, 0.0, 0.85));
-        gl_FragColor = vec4(col, 1.0);
-      }`,
+    clipShadows: Boolean(clippingPlanes),
     polygonOffset: true,
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 2,
-    side: THREE.FrontSide,
   });
 }
 
@@ -389,11 +355,11 @@ export default {
           <span id="si-sector-title" class="mono" style="color:var(--accent-secondary);font-size:11.5px">CAL // 4.0×3.0 m target at 5.0 m</span>
           <span id="si-sector-sub" class="mono" style="font-size:11px;color:var(--text-subtle)">Select a sector to scan</span>
         </div>
-        <label>Drone altitude <input id="si-alt" type="range" min="1.5" max="28" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
+        <label>Drone altitude <input id="si-alt" type="range" min="1.5" max="55" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
         <label>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
         <label>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
         <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
-        <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · WASD/QE: fly</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom</span></p>
+        <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · WASD/QE: fly</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag compass stick to fly</span></p>
         <div class="hud-section-divider">// GEOMETRIC &amp; CALIBRATION VALIDATION</div>
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
@@ -409,6 +375,13 @@ export default {
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
     });
+
+    const bottomLeft = document.createElement('div');
+    bottomLeft.className = 'si-bottom-left';
+    const pipRow = document.createElement('div');
+    pipRow.className = 'si-pip-row';
+    bottomLeft.appendChild(pipRow);
+    root.appendChild(bottomLeft);
 
     // Floating 2D Z-Depth Sensor Feed monitor
     const pip = document.createElement('div');
@@ -433,7 +406,7 @@ export default {
         <span id="si-pip-gps" class="muted">DIST 5.0 m · 0°</span>
       </div>
       <div class="si-pip-bar" aria-hidden="true"></div>`;
-    root.appendChild(pip);
+    pipRow.appendChild(pip);
 
     // Floating viewport toggle for Diorama traffic animation & live re-scan
     const animBtn = document.createElement('button');
@@ -443,7 +416,7 @@ export default {
     animBtn.setAttribute('aria-pressed', 'false');
     animBtn.dataset.tip = 'Pause or resume diorama traffic animation and live re-scan';
     animBtn.innerHTML = `<span class="si-anim-dot" aria-hidden="true"></span><span class="si-anim-label">Pause Anim</span>`;
-    root.appendChild(animBtn);
+    pipRow.appendChild(animBtn);
 
     const pipCanvas = pip.querySelector('#si-depth-canvas');
     const pipCtx = pipCanvas.getContext('2d');
@@ -460,10 +433,25 @@ export default {
     pmrem.dispose();
     scene.environment = envRT.texture;
     scene.environmentIntensity = 1.0;
+    const prevShadowEnabled = renderer.shadowMap.enabled;
+    const prevShadowType = renderer.shadowMap.type;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
     const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x20180f, 1.2);
     scene.add(hemi);
-    const key = new THREE.DirectionalLight(0xffffff, 2);
-    key.position.set(10, 20, 10);
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(34, 44, 28);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -44;
+    key.shadow.camera.right = 44;
+    key.shadow.camera.top = 44;
+    key.shadow.camera.bottom = -44;
+    key.shadow.camera.near = 4;
+    key.shadow.camera.far = 120;
+    key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.03;
     scene.add(key);
     const floorGrid = createFloorGrid();
     scene.add(floorGrid);
@@ -494,7 +482,7 @@ export default {
       foot.position.set(sx, -1.84, 0);
       calStand.add(leg, foot);
     }
-    // External CAD dimension bar + pill callout above the board
+    // External CAD dimension bar + pill callout above the board (billboarded in real 3D depth)
     const dimPts = [
       new THREE.Vector3(-2, 1.62, 0), new THREE.Vector3(2, 1.62, 0),
       new THREE.Vector3(-2, 1.54, 0), new THREE.Vector3(-2, 1.7, 0),
@@ -514,22 +502,17 @@ export default {
     calPlane.position.set(0, CAL_CENTER_Y, 0);
     scene.add(calPlane);
 
-    // Dual-pass X-ray holographic materials & Blender .glb diorama containers
+    // Matte architectural maquette materials (real shadows so live point cloud stands out clearly)
     const dioramaRoot = new THREE.Group();
     dioramaRoot.visible = false;
     scene.add(dioramaRoot);
     const sectorMats = {
-      plinth: makeHologramMaterial(0x0a101b, 0x264873, 2.0),
-      terrain: makeHologramMaterial(0x0c1626, 0x2b6cb0, 8.0),
-      water: makeHologramMaterial(0x071d33, 0x1bd7ff, 2.0),
-      struct: makeHologramMaterial(0x0f1a2e, 0x38d6ff, 16.0),
-      landmark: makeHologramMaterial(0x161436, 0x826df6, 16.0),
-      anim: makeHologramMaterial(0x161436, 0xffb84d, 16.0, DIORAMA_CLIP_PLANES),
-      edgeStruct: new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.72 }),
-      edgeLandmark: new THREE.LineBasicMaterial({ color: 0x9b8afb, transparent: true, opacity: 0.88 }),
-      edgeAnim: new THREE.LineBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.9, clippingPlanes: DIORAMA_CLIP_PLANES }),
-      edgeTerrain: new THREE.LineBasicMaterial({ color: 0x2b6cb0, transparent: true, opacity: 0.45 }),
-      edgePlinth: new THREE.LineBasicMaterial({ color: 0x284e78, transparent: true, opacity: 0.55 }),
+      plinth: makeMaquetteMaterial(0x131720, { roughness: 0.92, metalness: 0.04, envMapIntensity: 0.3 }),
+      terrain: makeMaquetteMaterial(0x1b212e, { roughness: 0.90, metalness: 0.03, envMapIntensity: 0.32 }),
+      water: makeMaquetteMaterial(0x10293d, { roughness: 0.68, metalness: 0.02, envMapIntensity: 0.18 }),
+      struct: makeMaquetteMaterial(0x252d3d, { roughness: 0.84, metalness: 0.04, envMapIntensity: 0.36 }),
+      landmark: makeMaquetteMaterial(0x323844, { roughness: 0.74, metalness: 0.06, envMapIntensity: 0.42 }),
+      anim: makeMaquetteMaterial(0xc48b3b, { roughness: 0.48, metalness: 0.25, envMapIntensity: 0.65, clippingPlanes: DIORAMA_CLIP_PLANES }),
     };
     const scanExcluded = [calBorder, calStand];
     const gtDepthOccluders = [];
@@ -596,6 +579,9 @@ export default {
       keys: new Set(),
       lastCount: 0,
     };
+    const compass = createWasdCompass({ vertical: true });
+    compass.el.classList.add('wasd-compass--stacked');
+    bottomLeft.insertBefore(compass.el, pipRow);
     let isModeTransitioning = false;
     let lastScanMs = 0;
     let confirmedHighRes = false;
@@ -773,7 +759,7 @@ export default {
         maxDepth: SENSOR.far * 0.99,
         out: ptBuf,
       });
-      const maxH = state.mode === 'cal' ? 3.8 : 16.5;
+      const maxH = state.mode === 'cal' ? 3.8 : 40.0;
       for (let i = 0; i < count; i++) {
         sampleSpectralColormap(ptBuf[i * 3 + 1] / maxH, colBuf, i * 3);
       }
@@ -861,25 +847,28 @@ export default {
     const syncOrbitLimits = () => {
       if (isModeTransitioning) {
         controls.minDistance = 2.2;
-        controls.maxDistance = 68;
+        controls.maxDistance = 130;
         controls.maxPolarAngle = Math.PI * 0.55;
         return;
       }
       const inScan = state.mode === 'scan';
-      controls.minDistance = inScan ? 8 : 2.2;
-      controls.maxDistance = inScan ? 68 : 9.0;
+      controls.minDistance = inScan ? 12 : 2.2;
+      controls.maxDistance = inScan ? 130 : 9.0;
       controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
     };
 
     const syncSectorVisibility = () => {
       const inScan = state.mode === 'scan';
       calPlane.visible = !inScan;
-      floorGrid.position.y = inScan ? -2.02 : 0;
+      floorGrid.position.y = inScan ? -2.52 : 0;
+      scene.fog.density = inScan ? 0.0055 : 0.012;
+      frustum.group.scale.setScalar(inScan ? 12.0 : 5.0);
       dioramaRoot.visible = inScan && sectorGroups.has(state.sector);
       for (const [id, grp] of sectorGroups) grp.visible = id === state.sector;
       syncOrbitLimits();
       syncGroundTruthVisibility();
       animBtn.classList.toggle('is-hidden', !inScan);
+      compass.setVisible(inScan);
       root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
       root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', !inScan && +x.dataset.t === state.tilt));
       root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', inScan && x.dataset.s === state.sector));
@@ -920,14 +909,14 @@ export default {
     };
 
     const layerRules = [
-      { prefix: 'Plinth_', mat: sectorMats.plinth, edgeMat: sectorMats.edgePlinth, angle: 22, occlude: false },
-      { prefix: 'Terrain_', mat: sectorMats.terrain, edgeMat: sectorMats.edgeTerrain, angle: 12, occlude: true },
-      { prefix: 'Water_', mat: sectorMats.water, edgeMat: sectorMats.edgeTerrain, angle: 22, occlude: true },
-      { prefix: 'Anim_', mat: sectorMats.anim, edgeMat: sectorMats.edgeAnim, angle: 22, occlude: true },
-      { prefix: 'Landmark_', mat: sectorMats.landmark, edgeMat: sectorMats.edgeLandmark, angle: 22, occlude: true },
-      { prefix: 'Util_', mat: sectorMats.landmark, edgeMat: sectorMats.edgeLandmark, angle: 22, occlude: true },
+      { prefix: 'Plinth_', mat: sectorMats.plinth, occlude: false },
+      { prefix: 'Terrain_', mat: sectorMats.terrain, occlude: true },
+      { prefix: 'Water_', mat: sectorMats.water, occlude: true },
+      { prefix: 'Anim_', mat: sectorMats.anim, occlude: true },
+      { prefix: 'Landmark_', mat: sectorMats.landmark, occlude: true },
+      { prefix: 'Util_', mat: sectorMats.landmark, occlude: true },
     ];
-    const defaultLayerRule = { mat: sectorMats.struct, edgeMat: sectorMats.edgeStruct, angle: 22, occlude: true };
+    const defaultLayerRule = { mat: sectorMats.struct, occlude: true };
 
     const applyHologramGroundTruth = (group) => {
       const meshes = [];
@@ -941,13 +930,10 @@ export default {
         }
         const rule = layerRules.find((r) => name.startsWith(r.prefix) || matName.startsWith(r.prefix)) || defaultLayerRule;
         m.material = rule.mat;
+        m.castShadow = !name.startsWith('Water_') && !name.startsWith('Plinth_');
+        m.receiveShadow = true;
         (rule.occlude ? gtDepthOccluders : scanExcluded).push(m);
         gtVisuals.push(m);
-
-        const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, rule.angle), rule.edgeMat);
-        m.add(edges);
-        scanExcluded.push(edges);
-        gtVisuals.push(edges);
       }
     };
 
@@ -1378,39 +1364,29 @@ export default {
       floorGrid.material.uniforms.uColorMinor.value.setHex(dark ? 0x263147 : 0xcbd2de);
       floorGrid.material.uniforms.uColorMajor.value.setHex(dark ? 0x41537a : 0x9aa5b8);
       floorGrid.material.uniforms.uOpacity.value = dark ? 0.65 : 0.6;
-      sectorMats.plinth.uniforms.uBase.value.setHex(dark ? 0x0a101b : 0xd5dbe5);
-      sectorMats.plinth.uniforms.uRim.value.setHex(dark ? 0x264873 : 0x64748b);
-      sectorMats.terrain.uniforms.uBase.value.setHex(dark ? 0x0c1626 : 0xe3e7ef);
-      sectorMats.terrain.uniforms.uRim.value.setHex(dark ? 0x2b6cb0 : 0x475569);
-      sectorMats.water.uniforms.uBase.value.setHex(dark ? 0x071d33 : 0xc3d9ec);
-      sectorMats.water.uniforms.uRim.value.setHex(dark ? 0x1bd7ff : 0x2563eb);
-      sectorMats.struct.uniforms.uBase.value.setHex(dark ? 0x0f1a2e : 0xeff2f7);
-      sectorMats.struct.uniforms.uRim.value.setHex(dark ? 0x38d6ff : 0x475569);
-      sectorMats.landmark.uniforms.uBase.value.setHex(dark ? 0x161436 : 0xe4e0f9);
-      sectorMats.landmark.uniforms.uRim.value.setHex(dark ? 0x826df6 : 0x6346e8);
-      sectorMats.anim.uniforms.uBase.value.setHex(dark ? 0x161436 : 0xf6ebd6);
-      sectorMats.anim.uniforms.uRim.value.setHex(dark ? 0xffb84d : 0xd97706);
-      sectorMats.edgeStruct.color.setHex(dark ? 0x38d6ff : 0x64748b);
-      sectorMats.edgeLandmark.color.setHex(dark ? 0x9b8afb : 0x6346e8);
-      sectorMats.edgeAnim.color.setHex(dark ? 0xffb84d : 0xb45309);
-      sectorMats.edgeTerrain.color.setHex(dark ? 0x2b6cb0 : 0x94a3b8);
-      sectorMats.edgePlinth.color.setHex(dark ? 0x284e78 : 0x94a3b8);
+      sectorMats.plinth.color.setHex(dark ? 0x131720 : 0x647082);
+      sectorMats.terrain.color.setHex(dark ? 0x1b212e : 0x9aa5b4);
+      sectorMats.water.color.setHex(dark ? 0x10293d : 0x5f96bf);
+      sectorMats.struct.color.setHex(dark ? 0x252d3d : 0xbac3d0);
+      sectorMats.landmark.color.setHex(dark ? 0x323844 : 0xa5b0bf);
+      sectorMats.anim.color.setHex(dark ? 0xc48b3b : 0xd97706);
       syncCloudAppearance(theme);
       droneMats.body.color.setHex(dark ? 0x7b8aa1 : 0x323b4a);
       droneMats.frame.color.setHex(dark ? 0x1a1f28 : 0x1e2430);
       droneMats.rotor.color.setHex(dark ? 0x262e3d : 0x1e293b);
       droneMats.gimbal.color.setHex(dark ? 0x2c3340 : 0x363f4f);
       droneMats.led.emissiveIntensity = dark ? 2.0 : 1.5;
-      scene.environmentIntensity = dark ? 0.85 : 1.15;
+      scene.environmentIntensity = dark ? 0.85 : 0.42;
       frustum.lineMat.color.setHex(dark ? 0x38d6ff : 0x6346e8);
       frustum.pyrMat.uniforms.uColor.value.setHex(dark ? 0x38d6ff : 0x6346e8);
       frustum.pyrMat.uniforms.uOpacity.value = dark ? 0.26 : 0.22;
       frustum.pyrMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending;
       calPlane.material.color.setHex(dark ? 0x111a2e : 0xe8ecf4);
       calBorder.material.color.setHex(dark ? 0x826df6 : 0x6346e8);
-      hemi.color.setHex(dark ? 0xbfd6ff : 0xffffff);
-      hemi.groundColor.setHex(dark ? 0x20180f : 0xcbd0db);
-      hemi.intensity = dark ? 1.2 : 1.5;
+      hemi.color.setHex(dark ? 0xbfd6ff : 0xeff4fa);
+      hemi.groundColor.setHex(dark ? 0x20180f : 0x64748b);
+      hemi.intensity = dark ? 1.1 : 0.52;
+      key.intensity = dark ? 2.2 : 2.05;
     };
     syncSceneTheme(getTheme());
     const offTheme = onThemeChange(syncSceneTheme);
@@ -1418,6 +1394,10 @@ export default {
     ctx = {
       scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, droneSurfaceMaps, onKey, offTheme, drone, camera, calPlane, state,
       draco, sectorMixers, disposeAlive: () => { alive = false; },
+      restoreShadows: () => {
+        renderer.shadowMap.enabled = prevShadowEnabled;
+        renderer.shadowMap.type = prevShadowType;
+      },
     };
 
     await droneReady;
@@ -1452,17 +1432,19 @@ export default {
           activeMixer.update(dt);
           animScanTimer += dt;
         }
-        const v = 9 * dt;
+        const v = 14 * dt;
         const k = state.keys;
         let moved = false;
         fwd.set(-Math.sin(state.yaw * DEG2RAD), 0, -Math.cos(state.yaw * DEG2RAD));
         right.set(-fwd.z, 0, fwd.x);
-        if (k.has('KeyW')) { drone.position.addScaledVector(fwd, v); moved = true; }
-        if (k.has('KeyS')) { drone.position.addScaledVector(fwd, -v); moved = true; }
-        if (k.has('KeyD')) { drone.position.addScaledVector(right, v); moved = true; }
-        if (k.has('KeyA')) { drone.position.addScaledVector(right, -v); moved = true; }
-        if (k.has('KeyE')) { drone.position.y = Math.min(28, drone.position.y + v); moved = true; }
-        if (k.has('KeyQ')) { drone.position.y = Math.max(1.5, drone.position.y - v); moved = true; }
+        compass.update(camera, fwd.x, fwd.z, k);
+        const fwdIn = Math.max(-1, Math.min(1, (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0) + compass.axis.forward));
+        const strIn = Math.max(-1, Math.min(1, (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0) + compass.axis.strafe));
+        const elvIn = Math.max(-1, Math.min(1, (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0) + compass.axis.elev));
+        if (fwdIn) { drone.position.addScaledVector(fwd, v * fwdIn); moved = true; }
+        if (strIn) { drone.position.addScaledVector(right, v * strIn); moved = true; }
+        if (elvIn > 0) { drone.position.y = Math.min(55, drone.position.y + v * elvIn); moved = true; }
+        if (elvIn < 0) { drone.position.y = Math.max(1.5, drone.position.y + v * elvIn); moved = true; }
         if (moved) {
           syncControlsUI();
           animScanTimer = 0;
@@ -1485,6 +1467,7 @@ export default {
     removeEventListener('keydown', ctx.onKey);
     removeEventListener('keyup', ctx.onKey);
     ctx.controls.dispose();
+    ctx.restoreShadows?.();
     ctx.composer?.dispose();
     ctx.composerRT?.dispose();
     ctx.rt.dispose();

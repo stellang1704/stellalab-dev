@@ -7,7 +7,7 @@ import { disposeObject } from '../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../core/assets.js';
 import { setRouteMetrics } from '../core/telemetry.js';
 import { clientToNdc } from '../core/viewport.js';
-import { applyHudViewOffset, caseStudy, fmt } from '../core/ui.js';
+import { applyHudViewOffset, caseStudy, createWasdCompass, fmt } from '../core/ui.js';
 import {
   LIGHTING_SCENARIOS, DEG2RAD, lambertRadiance, compareTrend, fitPowerLawExponent,
 } from '../math/lightspaceMath.js';
@@ -33,7 +33,7 @@ const MACRO = { pos: [11, 13, 13], target: [0, 0, 0] };
 const NAV_HINTS = {
   dollhouse: '<span class="hint-fine">Drag: 360° orbit · Scroll: dolly</span><span class="hint-coarse">1-finger: orbit · Pinch: dolly</span> · Ceiling cutaway active',
   click: '<span class="hint-fine">Click floor</span><span class="hint-coarse">Tap floor</span> to raycast &amp; glide · Drag: look',
-  wasd: '<span class="hint-fine">WASD / Arrows: walk · Drag: look</span><span class="hint-coarse">1-finger: look · Use Raycast on touch</span>',
+  wasd: '<span class="hint-fine">WASD / Arrows: walk · Drag: look</span><span class="hint-coarse">Drag compass stick: walk · 1-finger: look</span>',
 };
 
 let ctx = null;
@@ -427,6 +427,8 @@ export default {
     scene.add(cove);
 
     const state = { scenario: 'daylight', az: 135, el: 45, heat: false, view: 'dollhouse', navMode: 'dollhouse', floor: 'all', keys: new Set() };
+    const compass = createWasdCompass({ vertical: false, bottom: true });
+    root.appendChild(compass.el);
 
     // Subtle floor target reticle ring for Click-to-Move mode
     const reticle = new THREE.Mesh(
@@ -544,6 +546,7 @@ export default {
     const setNavMode = (mode) => {
       state.navMode = mode;
       reticle.visible = false;
+      compass.setVisible(mode === 'wasd');
       document.querySelectorAll('#ls-nav-mode button').forEach((b) => b.classList.toggle('on', b.dataset.nav === mode));
       const hintEl = document.getElementById('ls-nav-hint');
       if (hintEl) hintEl.innerHTML = NAV_HINTS[mode] ?? '';
@@ -771,18 +774,18 @@ export default {
       resize: (w, h) => { if (!renderer.xr.isPresenting) applyHudViewOffset(camera, root, w, h); },
       update: (dt) => {
         if (renderer.xr.isPresenting) return;
-        if (state.navMode === 'wasd' && state.keys.size) {
+        if (state.navMode === 'wasd') {
           camera.getWorldDirection(fwd);
           fwd.y = 0;
           if (fwd.lengthSq() > 1e-6) fwd.normalize();
-          right.crossVectors(fwd, camera.up).normalize();
-          move.set(0, 0, 0);
-          if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) move.add(fwd);
-          if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) move.sub(fwd);
-          if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) move.add(right);
-          if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) move.sub(right);
-          if (move.lengthSq() > 0) {
-            move.normalize().multiplyScalar(4.0 * dt);
+          compass.update(camera, fwd.x, fwd.z, state.keys);
+          const fwdIn = (state.keys.has('KeyW') || state.keys.has('ArrowUp') ? 1 : 0) - (state.keys.has('KeyS') || state.keys.has('ArrowDown') ? 1 : 0) + compass.axis.forward;
+          const strIn = (state.keys.has('KeyD') || state.keys.has('ArrowRight') ? 1 : 0) - (state.keys.has('KeyA') || state.keys.has('ArrowLeft') ? 1 : 0) + compass.axis.strafe;
+          if (fwdIn || strIn) {
+            right.crossVectors(fwd, camera.up).normalize();
+            move.set(0, 0, 0).addScaledVector(fwd, fwdIn).addScaledVector(right, strIn);
+            if (move.lengthSq() > 1) move.normalize();
+            move.multiplyScalar(4.0 * dt);
             camera.position.add(move);
             controls.target.add(move);
             camera.position.x = THREE.MathUtils.clamp(camera.position.x, -6.5, 6.5);

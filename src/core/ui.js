@@ -56,6 +56,188 @@ export function applyHudViewOffset(camera, root, w, h) {
   camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
 }
 
+/** Projects a horizontal world forward vector onto the camera screen plane (deg clockwise from screen up). */
+export function computeCompassAngle(m, fwdX, fwdZ) {
+  let rx = m[0];
+  let rz = m[2];
+  const rLen = Math.hypot(rx, rz);
+  if (rLen > 1e-6) {
+    rx /= rLen;
+    rz /= rLen;
+  } else {
+    rx = 1;
+    rz = 0;
+  }
+  const ux = rz;
+  const uz = -rx;
+  const sx = fwdX * rx + fwdZ * rz;
+  const sy = fwdX * ux + fwdZ * uz;
+  return Math.atan2(sx, sy) * (180 / Math.PI);
+}
+
+/** Maps screen-space stick drag (jx right, jy up) onto WASD axes given compass bearing in deg. */
+export function screenStickToWasd(jx, jy, compassDeg) {
+  const rad = (compassDeg * Math.PI) / 180;
+  const s = Math.sin(rad);
+  const c = Math.cos(rad);
+  return {
+    forward: Math.max(-1, Math.min(1, jx * s + jy * c)),
+    strafe: Math.max(-1, Math.min(1, jx * c - jy * s)),
+  };
+}
+
+const COMPASS_DIRS = [
+  { key: 'w', label: 'W', offset: 0 },
+  { key: 'd', label: 'D', offset: 90 },
+  { key: 's', label: 'S', offset: 180 },
+  { key: 'a', label: 'A', offset: -90 },
+];
+
+/** Top-left WASD directional compass with built-in virtual joystick for touch devices. */
+export function createWasdCompass({ vertical = false, bottom = false } = {}) {
+  const el = document.createElement('div');
+  el.className = bottom ? 'wasd-compass wasd-compass--bottom' : 'wasd-compass';
+  el.setAttribute('aria-hidden', 'true');
+  el.hidden = true;
+  el.innerHTML = `
+    <svg class="wasd-compass-svg" viewBox="0 0 92 92" width="92" height="92">
+      <circle class="wasd-ring" cx="46" cy="46" r="40" />
+      <circle class="wasd-inner" cx="46" cy="46" r="16" />
+      <g class="wasd-needle">
+        <line x1="46" y1="30" x2="46" y2="62" class="wasd-axis" />
+        <line x1="30" y1="46" x2="62" y2="46" class="wasd-axis" />
+        <polygon points="46,18 41,28 51,28" class="wasd-arrow" />
+      </g>
+      ${COMPASS_DIRS.map((d) => `<text class="wasd-lbl" data-dir="${d.key}" x="46" y="46" text-anchor="middle" dominant-baseline="central">${d.label}</text>`).join('')}
+      <circle class="wasd-knob" cx="46" cy="46" r="9" />
+    </svg>
+    ${vertical ? '<div class="wasd-elev"><span data-dir="q">Q ▼</span><span data-dir="e">E ▲</span></div>' : ''}
+  `;
+  const svg = el.querySelector('.wasd-compass-svg');
+  const needle = el.querySelector('.wasd-needle');
+  const knob = el.querySelector('.wasd-knob');
+  const lbls = Object.fromEntries([...el.querySelectorAll('[data-dir]')].map((n) => [n.dataset.dir, n]));
+  const axis = { forward: 0, strafe: 0, elev: 0 };
+  let lastAngle = 0;
+  let renderedAngle = null;
+  let lastMask = -1;
+  let stickId = null;
+  let stickX = 0;
+  let stickY = 0;
+
+  const updateStickFromEvent = (e) => {
+    const r = svg.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dx = ((e.clientX - r.left) / r.width) * 92 - 46;
+    const dy = ((e.clientY - r.top) / r.height) * 92 - 46;
+    const maxR = 24;
+    const dist = Math.hypot(dx, dy);
+    const scale = dist > maxR ? maxR / dist : 1;
+    const cx = dx * scale;
+    const cy = dy * scale;
+    knob.setAttribute('cx', (46 + cx).toFixed(1));
+    knob.setAttribute('cy', (46 + cy).toFixed(1));
+    stickX = cx / maxR;
+    stickY = -cy / maxR;
+    const mapped = screenStickToWasd(stickX, stickY, lastAngle);
+    axis.forward = Math.abs(mapped.forward) > 0.12 ? mapped.forward : 0;
+    axis.strafe = Math.abs(mapped.strafe) > 0.12 ? mapped.strafe : 0;
+  };
+
+  const resetStick = () => {
+    stickId = null;
+    stickX = 0;
+    stickY = 0;
+    axis.forward = 0;
+    axis.strafe = 0;
+    el.classList.remove('is-dragging');
+    knob.setAttribute('cx', '46');
+    knob.setAttribute('cy', '46');
+  };
+
+  svg.addEventListener('pointerdown', (e) => {
+    stickId = e.pointerId;
+    svg.setPointerCapture?.(e.pointerId);
+    el.classList.add('is-dragging');
+    updateStickFromEvent(e);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (e.pointerId === stickId) updateStickFromEvent(e);
+  });
+  svg.addEventListener('pointerup', (e) => {
+    if (e.pointerId === stickId) resetStick();
+  });
+  svg.addEventListener('pointercancel', (e) => {
+    if (e.pointerId === stickId) resetStick();
+  });
+
+  if (vertical) {
+    const bindElev = (btn, dir) => {
+      const stop = () => {
+        if (axis.elev === dir) axis.elev = 0;
+      };
+      btn.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        axis.elev = dir;
+      });
+      btn.addEventListener('pointerup', stop);
+      btn.addEventListener('pointercancel', stop);
+      btn.addEventListener('pointerleave', stop);
+    };
+    bindElev(lbls.q, -1);
+    bindElev(lbls.e, 1);
+  }
+
+  return {
+    el,
+    axis,
+    setVisible(vis) {
+      el.hidden = !vis;
+      if (!vis) {
+        resetStick();
+        axis.elev = 0;
+      }
+    },
+    update(camera, fwdX, fwdZ, keys) {
+      if (el.hidden) return;
+      const deg = Math.round(computeCompassAngle(camera.matrixWorld.elements, fwdX, fwdZ) * 2) / 2;
+      lastAngle = deg;
+      if (stickId !== null) {
+        const mapped = screenStickToWasd(stickX, stickY, deg);
+        axis.forward = Math.abs(mapped.forward) > 0.12 ? mapped.forward : 0;
+        axis.strafe = Math.abs(mapped.strafe) > 0.12 ? mapped.strafe : 0;
+      }
+      if (deg !== renderedAngle) {
+        renderedAngle = deg;
+        needle.style.transform = `rotate(${deg}deg)`;
+        for (const d of COMPASS_DIRS) {
+          const rad = ((deg + d.offset) * Math.PI) / 180;
+          lbls[d.key].setAttribute('x', (46 + 30 * Math.sin(rad)).toFixed(1));
+          lbls[d.key].setAttribute('y', (46 - 30 * Math.cos(rad)).toFixed(1));
+        }
+      }
+      const wOn = keys.has('KeyW') || (!vertical && keys.has('ArrowUp')) || axis.forward > 0.25;
+      const dOn = keys.has('KeyD') || (!vertical && keys.has('ArrowRight')) || axis.strafe > 0.25;
+      const sOn = keys.has('KeyS') || (!vertical && keys.has('ArrowDown')) || axis.forward < -0.25;
+      const aOn = keys.has('KeyA') || (!vertical && keys.has('ArrowLeft')) || axis.strafe < -0.25;
+      const eOn = vertical && (keys.has('KeyE') || axis.elev > 0);
+      const qOn = vertical && (keys.has('KeyQ') || axis.elev < 0);
+      const mask = (wOn ? 1 : 0) | (dOn ? 2 : 0) | (sOn ? 4 : 0) | (aOn ? 8 : 0) | (eOn ? 16 : 0) | (qOn ? 32 : 0);
+      if (mask !== lastMask) {
+        lastMask = mask;
+        lbls.w.classList.toggle('is-active', wOn);
+        lbls.d.classList.toggle('is-active', dOn);
+        lbls.s.classList.toggle('is-active', sOn);
+        lbls.a.classList.toggle('is-active', aOn);
+        if (vertical) {
+          lbls.e.classList.toggle('is-active', eOn);
+          lbls.q.classList.toggle('is-active', qOn);
+        }
+      }
+    },
+  };
+}
+
 // Global fixed-position tooltip so HUD overflow/scrollbars never clip [data-tip]
 if (typeof document !== 'undefined') {
   let tipEl = null;

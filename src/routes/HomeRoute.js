@@ -92,7 +92,7 @@ export default {
         <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
         <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic FK/IK kinematics, and production CGI.</p>
         <div class="hero-actions">
-          <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About &amp; Background</span>${HERO_ARROW}</a>
+          <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="https://github.com/stellang1704" target="_blank" rel="noopener"><span class="btn-hero-label">GitHub</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="/Stella-Nguyen-CV.pdf" target="_blank" rel="noopener"><span class="btn-hero-label">CV</span>${HERO_ARROW}</a>
@@ -131,7 +131,8 @@ export default {
       const ph = Math.acos(2 * Math.random() - 1);
       pos.set([r * Math.sin(ph) * Math.cos(th), r * Math.cos(ph) * 0.65, r * Math.sin(ph) * Math.sin(th)], i * 3);
       phase[i] = Math.random() * Math.PI * 2;
-      c.setHSL(0.72 + Math.random() * 0.1, 0.78, 0.56);
+      // Match canonical blue-violet / periwinkle accent (#6346E8 / #826DF6, hue ~240–255°), avoiding pink-magenta
+      c.setHSL(0.665 + Math.random() * 0.045, 0.80, 0.60);
       darkCol.set([c.r, c.g, c.b], i * 3);
       const shade = 0.16 + Math.random() * 0.20;
       lightCol.set([shade * 0.9, shade * 0.92, shade * 1.15], i * 3);

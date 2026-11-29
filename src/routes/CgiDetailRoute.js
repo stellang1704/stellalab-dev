@@ -274,7 +274,7 @@ function setupGalleryInteractions(root, project) {
       <button type="button" class="cgi-lightbox-close" aria-label="Close preview">&times;</button>
       <div class="cgi-lightbox-stage">
         <img class="cgi-lightbox-img" src="${src}" alt="${escapeHtml(entry.title)}" />
-        <p class="cgi-lightbox-caption">${escapeHtml(entry.title)} — ${escapeHtml(entry.caption)}</p>
+        <p class="cgi-lightbox-caption">${String(idx + 1).padStart(2, '0')} · ${escapeHtml(entry.title)}</p>
       </div>
     `;
     box.addEventListener('click', (ev) => {
@@ -478,7 +478,6 @@ export default {
                   </div>
                   <figcaption class="cgi-gallery-info">
                     <h4><span class="cgi-gallery-num">${String(idx + 1).padStart(2, '0')}</span> ${g.title}</h4>
-                    <p>${g.caption}</p>
                   </figcaption>
                 </figure>`
                 )
