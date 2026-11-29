@@ -9,7 +9,7 @@ const ROUTE_LABELS = {
   '/spatial-imaging': 'SPATIAL IMAGING',
   '/robotic-arm': 'ROBOTIC ARM',
   '/cgi': 'CGI PORTFOLIO',
-  '/about': 'ABOUT & BACKGROUND',
+  '/about': 'ABOUT',
 };
 
 const ROUTE_TITLES = {

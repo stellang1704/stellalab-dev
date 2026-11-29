@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cappedDpr, clientToNdc } from '../src/core/viewport.js';
-import { applyHudViewOffset, isCompactOrPortrait, setHudCollapsed } from '../src/core/ui.js';
+import { applyHudViewOffset, computeCompassAngle, isCompactOrPortrait, screenStickToWasd, setHudCollapsed } from '../src/core/ui.js';
 
 test('cappedDpr clamps devicePixelRatio to [1, max] and guards invalid values', () => {
   assert.equal(cappedDpr(1), 1);
@@ -91,4 +91,31 @@ test('isCompactOrPortrait and applyHudViewOffset keep mobile and portrait viewpo
   assert.deepEqual(calls[1], [768, 1024, 0, -46, 768, 1024]);
   assert.deepEqual(calls[2], [1440, 900, 0, -41, 1440, 900]);
   assert.deepEqual(calls[3], [1440, 900, 216, -41, 1440, 900]);
+});
+
+test('computeCompassAngle maps horizontal forward vector to screen-space bearing', () => {
+  // Identity camera: screen right = +X (m[0]=1, m[2]=0), screen up = -Z
+  const camId = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  assert.equal(computeCompassAngle(camId, 0, -1), 0);
+  assert.equal(computeCompassAngle(camId, 1, 0), 90);
+  assert.equal(computeCompassAngle(camId, 0, 1), 180);
+  assert.equal(computeCompassAngle(camId, -1, 0), -90);
+
+  // Camera turned 90° right (looking toward +X: screen right = +Z, screen up = +X)
+  const camRight = [0, 0, 1, 0, 0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 0, 1];
+  assert.equal(computeCompassAngle(camRight, 1, 0), 0);
+  assert.equal(computeCompassAngle(camRight, 0, -1), -90);
+});
+
+test('screenStickToWasd maps screen stick drag onto WASD axes for any compass bearing', () => {
+  const up0 = screenStickToWasd(0, 1, 0);
+  assert.ok(Math.abs(up0.forward - 1) < 1e-9 && Math.abs(up0.strafe) < 1e-9);
+
+  // When W points right (+90°), dragging right (1, 0) moves forward (+1)
+  const right90 = screenStickToWasd(1, 0, 90);
+  assert.ok(Math.abs(right90.forward - 1) < 1e-9 && Math.abs(right90.strafe) < 1e-9);
+
+  // When W points down (180°), dragging down (0, -1) moves forward (+1)
+  const down180 = screenStickToWasd(0, -1, 180);
+  assert.ok(Math.abs(down180.forward - 1) < 1e-9 && Math.abs(down180.strafe) < 1e-9);
 });

@@ -25,8 +25,8 @@ export const SCAN_SECTORS = Object.freeze({
     gps: '62°36\'N 29°45\'E',
     regime: 'Continuous Lakeland Terrain Relief',
     url: '/models/spatial/sector_fi.glb',
-    defaultDronePose: Object.freeze({ x: 2, y: 14, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-19, 17.5, 20.5], target: [0, 2.5, 0] }),
+    defaultDronePose: Object.freeze({ x: 4, y: 26, z: 32, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-36, 31, 38], target: [0, 5, 0] }),
   }),
   fr: Object.freeze({
     id: 'fr',
@@ -35,8 +35,8 @@ export const SCAN_SECTORS = Object.freeze({
     gps: '45°26\'N 04°23\'E',
     regime: 'Truss Canopy & Courtyard Occlusion',
     url: '/models/spatial/sector_fr.glb',
-    defaultDronePose: Object.freeze({ x: 0, y: 14, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-18, 18, 21], target: [0, 3, 0] }),
+    defaultDronePose: Object.freeze({ x: 0, y: 26, z: 32, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-34, 32, 39], target: [0, 6, 0] }),
   }),
   be: Object.freeze({
     id: 'be',
@@ -45,8 +45,8 @@ export const SCAN_SECTORS = Object.freeze({
     gps: '50°52\'N 04°42\'E',
     regime: 'Oblique Stepped Gables & Belfry Spire',
     url: '/models/spatial/sector_be.glb',
-    defaultDronePose: Object.freeze({ x: -2, y: 15, z: 16, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-19, 18, 20.5], target: [0, 3.5, 0] }),
+    defaultDronePose: Object.freeze({ x: -4, y: 28, z: 32, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-36, 32, 38], target: [0, 7, 0] }),
   }),
   jp: Object.freeze({
     id: 'jp',
@@ -55,8 +55,8 @@ export const SCAN_SECTORS = Object.freeze({
     gps: '34°46\'N 137°23\'E',
     regime: 'High-Density Towers & Viaduct Discontinuity',
     url: '/models/spatial/sector_jp.glb',
-    defaultDronePose: Object.freeze({ x: 0, y: 16, z: 17, pitch: -35, yaw: 0 }),
-    camPose: Object.freeze({ pos: [-19.5, 19.5, 21], target: [0, 4, 0] }),
+    defaultDronePose: Object.freeze({ x: 0, y: 32, z: 34, pitch: -35, yaw: 0 }),
+    camPose: Object.freeze({ pos: [-37, 35, 39], target: [0, 8, 0] }),
   }),
 });
 

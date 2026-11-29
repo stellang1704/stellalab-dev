@@ -16,7 +16,7 @@ export default {
       <div class="cgi-dot-bg" aria-hidden="true"></div>
       <section class="about">
         <div class="panel">
-          <p class="kicker">About &amp; Background</p>
+          <p class="kicker">01 // Profile</p>
           <div class="about-title-row">
             <h1>Stella Nguyen</h1>
             <span class="about-legal-name"><span class="legal-tag">// LEGAL NAME</span> <strong>Nguyen Thi Tram Anh</strong></span>
@@ -44,7 +44,7 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">01 // Capabilities</p>
+          <p class="kicker">02 // Capabilities</p>
           <h2>Core Skills &amp; Technical Art</h2>
           <div class="about-skill-list">
             <div class="about-skill-item">
@@ -71,7 +71,7 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">02 // Toolchain</p>
+          <p class="kicker">03 // Toolchain</p>
           <h2>Software &amp; Pipeline Stack</h2>
           <div class="about-stack-grid">
             <div class="about-stack-card">
@@ -94,7 +94,7 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">03 // Career History</p>
+          <p class="kicker">04 // Career History</p>
           <h2>Professional Experience</h2>
 
           <article class="about-exp">
@@ -148,7 +148,7 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">04 // Academic &amp; Foundations</p>
+          <p class="kicker">05 // Academic &amp; Foundations</p>
           <h2>Education, Honors &amp; Languages</h2>
 
           <article class="about-exp">
