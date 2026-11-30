@@ -1,4 +1,4 @@
-/** Shared HTML helpers for the 6-stage case-study layout (AGENTS.md §5). */
+/** Shared HTML helpers for the 6-stage case-study layout. */
 export const STAGES = ['Problem', 'Objective', 'Technical Approach', 'Implementation', 'Evaluation', 'Limitations'];
 
 export function caseStudy({ kicker, title, subtitle, stages, controls = '' }) {

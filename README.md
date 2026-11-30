@@ -43,28 +43,31 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 ├── package.json                 # Project dependencies & verification scripts
 ├── public/
 │   ├── images/cgi/              # Curated CGI gallery drop-zone per project slug
-│   ├── models/                  # Draco-compressed .glb 3D assets (spatial, robotic)
+│   ├── models/                  # Draco-compressed .glb 3D assets (lightspace, spatial, robotic)
 │   ├── Stella-Nguyen-CV.pdf     # Downloadable CV linked from hero CTA
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
 │   ├── run-blender.mjs          # Headless Blender runner for asset build/export
 │   └── verify-math.mjs          # Numerical checks behind `npm run verify:math`
 ├── tools/
-│   └── blender/                 # Parametric bpy builders & GLB exporters (02 & 03)
+│   └── blender/                 # Parametric bpy builders & GLB exporters (01–03) + _common.py
 └── src/
     ├── main.js                  # Application entry point
     ├── styles.css               # Global theme & typography styles
     ├── core/
+    │   ├── assets.js            # GLB loading with retry and the retry banner
     │   ├── backToTop.js         # Responsive floating & bottom-safe back-to-top helper
+    │   ├── heldKeys.js          # Held-key tracking that releases on focus loss
     │   ├── LoaderController.js  # Boot choreography & debounced route task tracking
     │   ├── loaderFormatters.js  # Preloader status & HUD progress formatters
-    │   ├── notFoundView.js      # Shared 404 markup renderer
+    │   ├── notFoundView.js      # Shared 404 and route-error markup
     │   ├── Router.js            # History API SPA router with GSAP transitions
     │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle, DPR sync & loop
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
     │   ├── theme.js             # Light/dark theme state, persistence & view transitions
     │   ├── ui.js                # Reusable case-study layout & collapsible HUD helpers
     │   └── viewport.js          # Capped DPR & rect-relative NDC pointer helpers
+    ├── three/                   # Shared Three.js helpers: GLTF/Draco loader, floor grid, surface maps
     ├── data/                    # Structured portfolio catalogs
     │   └── cgiProjects.js       # 6 CGI & LookDev case studies (Game, Archviz, Commercial, Mixed-Reality, LookDev)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
@@ -72,7 +75,10 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     │   ├── mat4.js              # 4x4 column-major matrix transforms (Float64Array)
     │   ├── roboticArmFK.js      # Forward kinematics chain & Euclidean error evaluation
     │   └── spatialImagingMath.js# Camera intrinsics, back-projection, calibration metrics
-    └── routes/                  # Flat SPA routes
+    └── routes/                  # One entry per route; 3D routes keep their modules in a folder
+        ├── lightspace/          # Pillar 01 modules (geometry, surfaces, lighting, tour, WebXR, ...)
+        ├── spatial/             # Pillar 02 modules (drone rig, depth scanner, dioramas, flight, ...)
+        ├── robotic/             # Pillar 03 modules (arm, stations, motion, pointer, inspector, ...)
         ├── HomeRoute.js         # / (Overview & project index)
         ├── LightspaceRoute.js   # /lightspace (01 · Real-Time Lighting)
         ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
@@ -115,12 +121,14 @@ Open `http://localhost:5173` in your browser.
 
 ### Automated Tests & Math Verification
 
-Run unit tests (viewport helpers, router, theme, loader, and forward kinematics) and verify the numerical models across all three 3D pillars (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
+Run unit tests (router, loader, viewport, theme, input, catalog, and the pillar math) and verify the numerical models across all three 3D pillars (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
 
 ```bash
 npm test
 npm run verify:math
 ```
+
+Both run in GitHub Actions on every push to `main` and on pull requests, together with the production build.
 
 ### Production Build
 

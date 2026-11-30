@@ -3,7 +3,7 @@ import { setWebGLInfo, setFps } from './telemetry.js';
 import { cappedDpr } from './viewport.js';
 
 /**
- * Single shared WebGLRenderer for the whole SPA (AGENTS.md §1).
+ * Single shared WebGLRenderer for the whole SPA.
  * Linear sRGB working space → ACES Filmic → sRGB output.
  * Routes provide { scene, camera, update(dt, t), resize(w, h) } via setView().
  */
