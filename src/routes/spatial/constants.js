@@ -11,6 +11,9 @@ export const SENSOR = { W: 320, H: 240, FOV: 60, near: 0.1, far: 120 };
 
 export const CAL_DIST = 5.0;
 
+/** Accuracy-test slider limits: inside them the whole 4 × 3 m target stays in the sensor view. */
+export const CAL_RANGE = { minDist: 4.5, maxDist: 12, maxTilt: 60 };
+
 export const CAL_CENTER_Y = 1.85; // Lifts 4x3 m target bottom edge to y=0.35 m above world grid (prevents Z-fighting)
 
 export const LAYER_CAL = 1;

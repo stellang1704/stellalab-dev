@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { assessResolutionRisk, RES_PRESETS } from './constants.js';
+import { assessResolutionRisk, CAL_DIST, RES_PRESETS } from './constants.js';
 
 /** Wires the HUD buttons and sliders, including the high-resolution warning dialog. */
 export function bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud }) {
@@ -7,18 +7,32 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
   const { altSlider, strideSlider, strideOut } = hud;
   let confirmedHighRes = false;
 
+  /** Re-runs the accuracy test for the current target pose. */
+  const retest = () => {
+    scanner.calibrate();
+    scanner.renderMetrics();
+    modes.syncSectorVisibility();
+  };
+
   root.querySelector('#si-tilt').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    const tiltDeg = +b.dataset.t;
-    const wasScan = state.mode === 'scan';
-    if (wasScan) {
-      modes.transitionToCal(tiltDeg);
-    } else {
-      scanner.calibrate(tiltDeg);
-      modes.syncSectorVisibility();
-      scanner.renderMetrics();
-    }
+    state.calDist = CAL_DIST; // the presets are the 5 m reference poses
+    state.tilt = +b.dataset.t;
+    if (state.mode === 'scan') modes.transitionToCal(state.tilt);
+    else retest();
+  });
+
+  for (const [id, key] of [['dist', 'calDist'], ['angle', 'tilt']]) {
+    root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
+      state[key] = +e.target.value;
+      retest();
+    });
+  }
+
+  root.querySelector('#si-wrong-depth').addEventListener('click', () => {
+    state.wrongDepth = !state.wrongDepth;
+    retest();
   });
 
   root.querySelector('#si-overlays').addEventListener('click', (e) => {
@@ -53,7 +67,7 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
   root.querySelector('#si-sector').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    modes.activateScanSector(b.dataset.s, true);
+    modes.activateScanSector(b.dataset.s);
   });
 
   root.querySelector('#si-mode').addEventListener('click', (e) => {
@@ -63,25 +77,25 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
     if (b.dataset.m === 'cal') {
       modes.transitionToCal(state.tilt);
     } else {
-      modes.activateScanSector(state.sector, true);
+      modes.activateScanSector(state.sector);
     }
   });
 
+  // These sliders only show in diorama mode. Each cancels just its own part of a running transition.
   const applyScanInput = () => {
-    if (state.mode === 'cal') modes.activateScanSector(state.sector, false, false);
     hud.syncControlsUI();
     scanner.scan();
   };
 
   altSlider.addEventListener('input', (e) => {
-    modes.killTransitionTweens();
+    gsap.killTweensOf(rig.drone.position, 'y');
     rig.drone.position.y = +e.target.value;
     applyScanInput();
   });
 
   for (const id of ['pitch', 'yaw']) {
     root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
-      gsap.killTweensOf(state);
+      gsap.killTweensOf(state, id);
       state[id] = +e.target.value;
       applyScanInput();
     });

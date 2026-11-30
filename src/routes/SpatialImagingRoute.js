@@ -7,7 +7,7 @@ import { getTheme, onThemeChange } from '../core/theme.js';
 import { applyHudViewOffset, createWasdCompass } from '../core/ui.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
-import { CAL_CENTER_Y } from './spatial/constants.js';
+import { CAL_CENTER_Y, CAL_DIST } from './spatial/constants.js';
 import { spatialMarkup } from './spatial/content.js';
 import { bindControls } from './spatial/controls.js';
 import { createDioramas } from './spatial/dioramas.js';
@@ -71,6 +71,8 @@ export default {
       sector: 'fi',
       tilt: 0,
       alt: 1.5,
+      calDist: CAL_DIST,
+      wrongDepth: false,
       pitch: 0,
       yaw: 0,
       resIndex: 1,
@@ -88,6 +90,7 @@ export default {
     const scanner = createScanner({
       renderer, scene, rig, state, monitor, floorGrid, calPlane, excluded,
       occluders: dioramas.occluders, setCalibrationPose: hud.setCalibrationPose,
+      setTargetLabel: target.setLabel,
     });
     cleanup.push(() => scanner.dispose());
 

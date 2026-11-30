@@ -12,7 +12,17 @@ export function createFlightHud({ root, state, rig }) {
   const strideSlider = root.querySelector('#si-stride');
   const strideOut = root.querySelector('#si-stride-o');
 
+  const distSlider = root.querySelector('#si-dist');
+  const angleSlider = root.querySelector('#si-angle');
+  const wrongDepthBtn = root.querySelector('#si-wrong-depth');
+
   const syncControlsUI = () => {
+    distSlider.value = state.calDist;
+    root.querySelector('#si-dist-o').textContent = `${state.calDist.toFixed(1)} m`;
+    angleSlider.value = state.tilt;
+    root.querySelector('#si-angle-o').textContent = `${state.tilt}°`;
+    wrongDepthBtn.classList.toggle('on', state.wrongDepth);
+    wrongDepthBtn.setAttribute('aria-pressed', String(state.wrongDepth));
     state.alt = drone.position.y;
     altSlider.value = state.alt.toFixed(1);
     altOut.textContent = `${state.alt.toFixed(1)} m`;
