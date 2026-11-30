@@ -116,11 +116,12 @@ def export_dioramas():
 
 
 def export_drone():
-    blend_path = os.path.join(SRC_DIR, "drone.blend")
+    blend_path = os.path.join(SRC_DIR, "drone_v2.blend")
     if not os.path.exists(blend_path):
-        raise FileNotFoundError(f"Missing {blend_path}. Run build_spatial_assets.py first.")
+        raise FileNotFoundError(f"Missing {blend_path}.")
     bpy.ops.wm.open_mainfile(filepath=blend_path)
     print(f"[export_spatial_glb] Validating & exporting drone from {blend_path}")
+    unhide_all_collections()
 
     for req in DRONE_REQUIRED:
         obj = bpy.data.objects.get(req)
@@ -136,7 +137,7 @@ def export_drone():
 
     root = bpy.data.objects["Drone_Root"]
     select_hierarchy(root)
-    export_selected_glb(os.path.join(PUB_DIR, "drone.glb"), tris=count_hierarchy_tris(root), max_tris=25000)
+    export_selected_glb(os.path.join(PUB_DIR, "drone.glb"), tris=count_hierarchy_tris(root), max_tris=60000)
 
 
 if __name__ == "__main__":
