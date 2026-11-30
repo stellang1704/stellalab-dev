@@ -106,7 +106,7 @@ function renderDetailedViewport(canvas, project, theme = getTheme()) {
   ctx.fillText(`FPS: 60.0 (ACES OCIO)`, w - 240, 62);
 }
 
-function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
+export function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
   const w = (canvas.width = 640);
   const h = (canvas.height = 360);
@@ -171,7 +171,7 @@ function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
 
   ctx.font = '11px "JetBrains Mono", monospace';
   ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.5)';
-  ctx.fillText(`${item.tag.toUpperCase()} // ${item.id}`, 20, h - 16);
+  ctx.fillText([item.tag?.toUpperCase(), item.id].filter(Boolean).join(' // '), 20, h - 16);
 }
 
 function toYouTubeEmbedUrl(raw) {
