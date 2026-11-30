@@ -174,7 +174,7 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     const fastTask = new Promise((resolve) => setTimeout(() => resolve('FAST_OK'), 30));
 
-    const result = await loader.trackTask(fastTask, 'Navigating route', 100, 200);
+    const result = await loader.trackTask(() => fastTask, 'Navigating route', 100, 200);
 
     assert.equal(result, 'FAST_OK');
     assert.equal(showCalled, false, 'show() should not have been called for fast task');
@@ -207,7 +207,7 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
     loader.overlayEl.setAttribute('aria-busy', 'false');
 
     // Task resolves at 70ms, debounce is 30ms, minVisible is 120ms
-    const slowTask = new Promise((resolve) => {
+    const slowTask = () => new Promise((resolve) => {
       setTimeout(() => {
         resolve('SLOW_OK');
       }, 70);
@@ -240,7 +240,7 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
     });
     loader.isVisible = false;
 
-    const failingTask = new Promise((_, reject) => {
+    const failingTask = () => new Promise((_, reject) => {
       setTimeout(() => reject(new Error('ASSET_LOAD_FAILED')), 50);
     });
 
@@ -253,6 +253,30 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     assert.equal(loader.isVisible, false);
     assert.equal(overlayAttrs['aria-busy'], 'false');
+  });
+});
+
+describe('Seam 4b: Transition stalls stay behind the overlay', () => {
+  it('starts an immediate task after the overlay is shown and hides it after the next render', async () => {
+    const events = [];
+    const loader = new LoaderController({
+      overlayEl: { style: {}, setAttribute() {} },
+      tweenFadeIn: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        events.push('covered');
+      },
+      tweenFadeOut: async () => events.push('hidden'),
+    });
+    globalThis.requestAnimationFrame = (callback) => {
+      events.push('frame');
+      setImmediate(callback);
+    };
+    try {
+      await loader.trackTask(async () => events.push('task'), 'Loading 3D scene', 0, 0);
+    } finally {
+      delete globalThis.requestAnimationFrame;
+    }
+    assert.deepEqual(events, ['covered', 'task', 'frame', 'frame', 'hidden']);
   });
 });
 

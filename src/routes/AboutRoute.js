@@ -61,7 +61,7 @@ export default {
             </div>
             <div class="about-stack-card">
               <h3>Lighting &amp; Rendering</h3>
-              <p>Cycles, plus 3ds Max, V-Ray, and Chaos Vantage (since 2026). Product, interior, and exterior visualization.</p>
+              <p>Cycles, plus 3ds Max, V-Ray, and Chaos Vantage. Product, interior, and exterior visualization.</p>
             </div>
             <div class="about-stack-card">
               <h3>Animation &amp; VFX</h3>
