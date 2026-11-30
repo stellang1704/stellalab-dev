@@ -1,0 +1,150 @@
+import { gsap } from 'gsap';
+import { assessResolutionRisk, RES_PRESETS } from './constants.js';
+
+/** Wires the HUD buttons and sliders, including the high-resolution warning dialog. */
+export function bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud }) {
+  const { pip, animBtn } = monitor;
+  const { altSlider, strideSlider, strideOut } = hud;
+  let confirmedHighRes = false;
+
+  root.querySelector('#si-tilt').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const tiltDeg = +b.dataset.t;
+    const wasScan = state.mode === 'scan';
+    if (wasScan) {
+      modes.transitionToCal(tiltDeg);
+    } else {
+      scanner.calibrate(tiltDeg);
+      modes.syncSectorVisibility();
+      scanner.renderMetrics();
+    }
+  });
+
+  root.querySelector('#si-overlays').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (b.id === 'si-wire-toggle') {
+      state.showGroundTruth = !state.showGroundTruth;
+      b.classList.toggle('on', state.showGroundTruth);
+      dioramas.setGroundTruthVisible(state.showGroundTruth);
+    } else if (b.id === 'si-pip-toggle') {
+      state.showPip = !state.showPip;
+      b.classList.toggle('on', state.showPip);
+      pip.classList.toggle('is-hidden', !state.showPip);
+      if (state.showPip) scanner.redrawMonitor();
+    }
+  });
+
+  animBtn.addEventListener('click', () => {
+    state.animPaused = !state.animPaused;
+    animBtn.classList.toggle('is-paused', state.animPaused);
+    animBtn.setAttribute('aria-pressed', String(state.animPaused));
+    animBtn.querySelector('.si-anim-label').textContent = state.animPaused ? 'Resume Anim' : 'Pause Anim';
+    if (!state.animPaused && state.mode === 'scan') scanner.scan();
+  });
+
+  pip.querySelector('#si-pip-close').addEventListener('click', () => {
+    state.showPip = false;
+    pip.classList.add('is-hidden');
+    root.querySelector('#si-pip-toggle').classList.remove('on');
+  });
+
+  root.querySelector('#si-sector').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    modes.activateScanSector(b.dataset.s, true);
+  });
+
+  root.querySelector('#si-mode').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x === b));
+    if (b.dataset.m === 'cal') {
+      modes.transitionToCal(state.tilt);
+    } else {
+      modes.activateScanSector(state.sector, true);
+    }
+  });
+
+  const applyScanInput = () => {
+    if (state.mode === 'cal') modes.activateScanSector(state.sector, false, false);
+    hud.syncControlsUI();
+    scanner.scan();
+  };
+
+  altSlider.addEventListener('input', (e) => {
+    modes.killTransitionTweens();
+    rig.drone.position.y = +e.target.value;
+    applyScanInput();
+  });
+
+  for (const id of ['pitch', 'yaw']) {
+    root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
+      gsap.killTweensOf(state);
+      state[id] = +e.target.value;
+      applyScanInput();
+    });
+  }
+
+  const applyResolution = (resIdx) => {
+    scanner.setResolution(resIdx);
+    hud.syncControlsUI();
+    if (state.mode === 'cal') {
+      scanner.calibrate(state.tilt);
+      scanner.renderMetrics();
+    } else {
+      scanner.scan();
+    }
+  };
+
+  const showResolutionWarning = (nextIdx, message) => {
+    root.querySelector('.si-res-modal')?.remove();
+    const prevIdx = state.resIndex;
+    const nextPreset = RES_PRESETS[nextIdx] || RES_PRESETS[1];
+    const prevPreset = RES_PRESETS[prevIdx] || RES_PRESETS[1];
+    const modal = document.createElement('div');
+    modal.className = 'si-res-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    const ptsK = Math.round((nextPreset.w * nextPreset.h) / 1000);
+    modal.innerHTML = `
+      <div class="si-res-card">
+        <div class="si-res-head">
+          <span class="si-res-kicker"><i aria-hidden="true"></i>PERFORMANCE // HIGH-RES SCAN</span>
+          <span class="si-res-badge">${nextPreset.label} · ~${ptsK.toLocaleString()}k pts</span>
+        </div>
+        <p class="si-res-msg">${message}</p>
+        <div class="si-res-actions">
+          <button type="button" data-act="keep">Keep ${prevPreset.label}</button>
+          <button type="button" data-act="go" class="on">Continue</button>
+        </div>
+      </div>`;
+    modal.addEventListener('click', (ev) => {
+      const btn = ev.target.closest('button');
+      if (!btn && ev.target !== modal) return;
+      const act = btn?.dataset.act || 'keep';
+      modal.remove();
+      if (act === 'go') {
+        confirmedHighRes = true;
+        applyResolution(nextIdx);
+      } else {
+        strideSlider.value = prevIdx;
+        strideOut.textContent = prevPreset.label;
+      }
+    });
+    root.appendChild(modal);
+  };
+
+  strideSlider.addEventListener('input', (e) => {
+    const nextIdx = +e.target.value;
+    const preset = RES_PRESETS[nextIdx] || RES_PRESETS[1];
+    const risk = !confirmedHighRes ? assessResolutionRisk(preset, { lastScanMs: scanner.lastScanMs, hasFloatRT: scanner.hasFloatRT, renderer }) : null;
+    if (risk) {
+      strideOut.textContent = preset.label;
+      showResolutionWarning(nextIdx, risk);
+      return;
+    }
+    applyResolution(nextIdx);
+  });
+}

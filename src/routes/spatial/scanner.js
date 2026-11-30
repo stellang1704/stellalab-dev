@@ -1,0 +1,204 @@
+import * as THREE from 'three';
+import { setRouteMetrics } from '../../core/telemetry.js';
+import { getTheme } from '../../core/theme.js';
+import { fmt } from '../../core/ui.js';
+import {
+  DEG2RAD,
+  backProjectDepthBuffer,
+  computeDepthStats,
+  evaluateCalibration,
+  intrinsicsFromFov,
+  makeCalibrationPlane,
+  rgbaReadbackToDepth,
+  sampleSpectralColormap,
+} from '../../math/spatialImagingMath.js';
+import { CAL_CENTER_Y, CAL_DIST, LAYER_CAL, RES_PRESETS, SENSOR } from './constants.js';
+import { depthMaterial, makePointCloudMaterial } from './pointShaders.js';
+
+/**
+ * The virtual depth sensor: renders linear depth into a float target, back-projects it into the
+ * point cloud, feeds the 2D monitor and evaluates the calibration plane.
+ * `excluded` meshes are hidden from the depth pass; `occluders` are forced visible for it.
+ */
+export function createScanner({ renderer, scene, rig, state, monitor, floorGrid, calPlane, excluded, occluders, setCalibrationPose }) {
+  const { drone, sensor, frustum } = rig;
+  let sensorW = SENSOR.W;
+  let sensorH = SENSOR.H;
+  let K = intrinsicsFromFov(SENSOR.FOV, sensorW, sensorH);
+  let depthBuf = new Float32Array(sensorW * sensorH);
+  let ptBuf = new Float32Array(sensorW * sensorH * 3);
+  let colBuf = new Float32Array(sensorW * sensorH * 3);
+  const cloudGeo = new THREE.BufferGeometry();
+  cloudGeo.setAttribute('position', new THREE.BufferAttribute(ptBuf, 3).setUsage(THREE.DynamicDrawUsage));
+  cloudGeo.setAttribute('color', new THREE.BufferAttribute(colBuf, 3).setUsage(THREE.DynamicDrawUsage));
+  cloudGeo.setDrawRange(0, 0);
+  const cloudMat = makePointCloudMaterial();
+  const cloud = new THREE.Points(cloudGeo, cloudMat);
+  cloud.renderOrder = 3;
+  cloud.frustumCulled = false;
+  scene.add(cloud);
+
+  const hasFloatRT = renderer.capabilities.isWebGL2 || renderer.extensions.has('EXT_color_buffer_float');
+  const rt = new THREE.WebGLRenderTarget(sensorW, sensorH, {
+    type: hasFloatRT ? THREE.FloatType : THREE.HalfFloatType,
+    format: THREE.RGBAFormat,
+    depthBuffer: true,
+  });
+  const dMat = depthMaterial();
+  let rgba = new Float32Array(sensorW * sensorH * 4);
+  let lastScanMs = 0;
+  const drawMonitor = (stats) => monitor.draw(stats, { state, depth: depthBuf, width: sensorW, height: sensorH });
+
+  const syncCloudAppearance = (theme = getTheme()) => {
+    const dark = theme === 'dark';
+    const glowScan = dark && state.mode === 'scan';
+    const nextBlend = glowScan ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (cloudMat.blending !== nextBlend) {
+      cloudMat.blending = nextBlend;
+      cloudMat.needsUpdate = true;
+    }
+    const base = state.mode === 'cal' ? 0.055 : glowScan ? 0.145 : 0.14;
+    cloudMat.uniforms.uSize.value = Math.max(0.028, base * Math.pow(320 / sensorW, 0.65) * Math.pow(state.stride, 0.75));
+    cloudMat.uniforms.uScale.value = renderer.domElement.height * 0.5 || 450;
+    cloudMat.uniforms.uGlow.value = glowScan ? 1.0 : 0.0;
+    cloudMat.uniforms.uInk.value = !dark && state.mode === 'scan' ? 1.0 : 0.0;
+    cloudMat.uniforms.uOpacity.value = glowScan ? 0.48 : 0.96;
+    cloudMat.uniforms.uTint.value.setHex(0xffffff);
+  };
+  const setSensorResolution = (resIdx) => {
+    const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
+    state.resIndex = resIdx;
+    state.stride = preset.stride;
+    const targetW = Math.max(320, preset.w);
+    const targetH = Math.max(240, preset.h);
+    if (targetW !== sensorW || targetH !== sensorH) {
+      sensorW = targetW;
+      sensorH = targetH;
+      const maxPts = sensorW * sensorH;
+      K = intrinsicsFromFov(SENSOR.FOV, sensorW, sensorH);
+      depthBuf = new Float32Array(maxPts);
+      ptBuf = new Float32Array(maxPts * 3);
+      colBuf = new Float32Array(maxPts * 3);
+      rgba = new Float32Array(maxPts * 4);
+      cloudGeo.setAttribute('position', new THREE.BufferAttribute(ptBuf, 3).setUsage(THREE.DynamicDrawUsage));
+      cloudGeo.setAttribute('color', new THREE.BufferAttribute(colBuf, 3).setUsage(THREE.DynamicDrawUsage));
+      cloudGeo.setDrawRange(0, 0);
+      rt.setSize(sensorW, sensorH);
+    }
+    syncCloudAppearance();
+  };
+
+  /** Depth pass → readback → back-projection. Zero per-frame allocations. */
+  const scan = () => {
+    const t0 = performance.now();
+    drone.updateMatrixWorld(true);
+    sensor.layers.set(state.mode === 'cal' ? LAYER_CAL : 0);
+    frustum.group.scale.setScalar(state.mode === 'cal' ? 5.0 : 18.0);
+    syncCloudAppearance();
+
+    const prevOverride = scene.overrideMaterial;
+    const prevBg = scene.background;
+    const prevFog = scene.fog;
+    const hidden = [cloud, frustum.group, drone, floorGrid, ...excluded];
+    const prevVis = hidden.map((o) => o.visible);
+    hidden.forEach((o) => (o.visible = false));
+    const prevGt = occluders.map((o) => o.visible);
+    occluders.forEach((o) => (o.visible = true));
+
+    scene.overrideMaterial = dMat;
+    scene.background = null;
+    scene.fog = null;
+    const prevClear = renderer.getClearColor(new THREE.Color());
+    const prevAlpha = renderer.getClearAlpha();
+    renderer.setClearColor(0x000000, 0);
+    renderer.setRenderTarget(rt);
+    renderer.clear();
+    renderer.render(scene, sensor);
+    renderer.readRenderTargetPixels(rt, 0, 0, sensorW, sensorH, rgba);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(prevClear, prevAlpha);
+    scene.overrideMaterial = prevOverride;
+    scene.background = prevBg;
+    scene.fog = prevFog;
+    hidden.forEach((o, i) => (o.visible = prevVis[i]));
+    occluders.forEach((o, i) => (o.visible = prevGt[i]));
+
+    rgbaReadbackToDepth(rgba, sensorW, sensorH, 0, depthBuf);
+    const { count } = backProjectDepthBuffer(depthBuf, K, sensor.matrixWorld.elements, {
+      stride: state.stride,
+      maxDepth: SENSOR.far * 0.99,
+      out: ptBuf,
+    });
+    const maxH = state.mode === 'cal' ? 3.8 : 40.0;
+    for (let i = 0; i < count; i++) {
+      sampleSpectralColormap(ptBuf[i * 3 + 1] / maxH, colBuf, i * 3);
+    }
+    cloudGeo.setDrawRange(0, count);
+    cloudGeo.attributes.position.needsUpdate = true;
+    cloudGeo.attributes.color.needsUpdate = true;
+    state.lastCount = count;
+
+    const stats = computeDepthStats(depthBuf, SENSOR.far * 0.99);
+    drawMonitor(stats);
+    lastScanMs = performance.now() - t0;
+    return { count };
+  };
+
+  const calibrate = (tiltDeg) => {
+    state.tilt = tiltDeg;
+    calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
+    calPlane.position.set(0, CAL_CENTER_Y, 0);
+    calPlane.updateMatrixWorld(true);
+    setCalibrationPose();
+    const { count } = scan();
+    const plane = makeCalibrationPlane({ width: 4, height: 3, center: [0, CAL_CENTER_Y, 0], tiltDeg });
+    const ev = evaluateCalibration(ptBuf, count, plane, K, CAL_DIST, state.stride);
+    state.calib[tiltDeg] = ev;
+    return ev;
+  };
+
+  const renderMetrics = () => {
+    const row = (t) => {
+      const e = state.calib[t];
+      if (!e) return '';
+      const tol = 2 * e.footprint;
+      const cls = (v, th) => (v <= th ? 'pass' : 'fail');
+      return `<tr><td colspan="2" class="muted">${t}° plane · ${e.count} pts · ${e.stride ?? 1}x · footprint ${fmt(e.footprint, 4)} m</td></tr>
+        <tr><td>point-to-plane RMSE</td><td class="${cls(e.rmse, 1e-4)}">${fmt(e.rmse)} m</td></tr>
+        <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${fmt(e.dX)} m</td></tr>
+        <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${fmt(e.dY)} m</td></tr>`;
+    };
+    document.getElementById('si-metrics').innerHTML = row(0) + row(30);
+    setRouteMetrics('spatial-imaging', {
+      intrinsics: K,
+      convention: 'OpenGL -Z forward, +Y up',
+      calibration: state.calib[0],
+      calibrationTilt30: state.calib[30],
+      mode: state.mode,
+      sector: state.sector,
+      stride: state.stride,
+    });
+  };
+
+  return {
+    hasFloatRT,
+    get lastScanMs() {
+      return lastScanMs;
+    },
+    /** Hides the current cloud until the next scan. */
+    clear() {
+      cloudGeo.setDrawRange(0, 0);
+      state.lastCount = 0;
+    },
+    syncCloudAppearance,
+    setResolution: setSensorResolution,
+    scan,
+    calibrate,
+    renderMetrics,
+    redrawMonitor: () => drawMonitor(computeDepthStats(depthBuf, SENSOR.far * 0.99)),
+    dispose() {
+      rt.dispose();
+      dMat.dispose();
+    },
+  };
+}
