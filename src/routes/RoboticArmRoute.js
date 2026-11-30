@@ -33,9 +33,9 @@ import {
 } from '../math/roboticArmFK.js';
 
 /**
- * Project 03 — Articulated Industrial Robotic Arm & Optical Metrology Digital Twin.
+ * Project 03 — Articulated Industrial Robotic Arm & Kinematics Visualizer.
  * Pure-JS Float64 forward kinematics (T0n = T01·T12·T23·T34·Tee) verified against Three.js
- * endEffector.matrixWorld, with selective Shell_* cutaway, X-ray kinematic overlays, and
+ * endEffector.matrixWorld, with an X-ray ghost-shell view, kinematic overlays, and
  * real lever-arm telemetry.
  */
 const D2R = Math.PI / 180;
@@ -892,9 +892,9 @@ export default {
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
     root.innerHTML = caseStudy({
-      kicker: 'Pillar 03 // Forward &amp; Inverse Kinematics &middot; Cutaway Digital Twin',
+      kicker: 'Pillar 03 // Forward &amp; Inverse Kinematics &middot; X-Ray Visualizer',
       title: 'Articulated Robotic Arm',
-      subtitle: 'Studio-lit 4-DOF digital twin on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, selective shell cutaway, and horizontal reach &amp; nominal static-moment telemetry.',
+      subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, X-ray shell view, and horizontal reach &amp; nominal static-moment telemetry.',
       controls: `
         ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="0" step="1"/><output id="ra-o${i}">0°</output></label>`).join('')}
         <div class="hud-cta-row">
@@ -922,13 +922,13 @@ export default {
         <table class="metrics" id="ra-hud"><tr><td class="muted">Click a shell or internal gear to inspect</td><td></td></tr></table>`,
       stages: {
         Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while opaque housings hide internal harmonic drives and static presets fail to show how workspace limits and reach reshape joint lever-arm loads.</p>',
-        Objective: '<p>Build a studio-lit 4-DOF digital twin combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, X-ray kinematic overlays, a rotatable selective shell cutaway, and through-shell part telemetry.</p>',
+        Objective: '<p>Build a studio-lit 4-DOF arm visualizer combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, an X-ray view with kinematic overlays, and through-shell part telemetry.</p>',
         'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS; <code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code>.</li>
           <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup6; m</code>) evaluates yaw, wrist-pitch, and elbow-up/down branches over draggable stations with <code>0.15 m</code> M6 breadboard grid snap, base keep-out (<code>r &ge; 0.55 m</code>), and <code>1.87 m</code> reach guardrails.</li>
           <li>Toggleable X-Ray mode turns the arm into a translucent Fresnel ghost shell (no depth write) that reveals the <code>frames[0..3]</code> kinematic skeleton and joint arcs, depth-tested against stations; through-shell Raycaster reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
         Implementation: '<p class="muted">UV-mapped Draco <code>.glb</code> CAD assemblies (arm + optical breadboard workcell) with procedural brushed-metal normal/roughness maps, wrap-around studio PMREM lighting, violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
         Evaluation: '<p>Live FK-vs-<code>matrixWorld</code> consistency residual, IK reachability status, and joint reach &amp; static-moment telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>, verified by <code>verify-3d-math</code> and <code>node --test</code>.</p>',
-        Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation); no rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Internal actuator mechanisms are omitted; X-Ray mode prioritizes rigid-body kinematic frames and joint rotation arcs over internal mechanical assemblies.</li></ul>',
+        Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation); no rigid-body dynamics, link self-weight inertia, or obstacle collision physics.</li><li>Internal gears and actuators are illustrative: gear rotation is a visual ratio of joint angle, with no torque transmission or backlash model.</li></ul>',
       },
     });
 

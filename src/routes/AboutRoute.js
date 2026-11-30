@@ -21,111 +21,119 @@ export default {
             <h1>Stella Nguyen</h1>
             <span class="about-legal-name"><span class="legal-tag">// LEGAL NAME</span> <strong>Nguyen Thi Tram Anh</strong></span>
           </div>
-          <p class="about-role">3D Generalist &middot; Technical Artist &rarr; Real-Time Graphics &amp; XR</p>
+          <p class="about-role">3D/CG Generalist &middot; Technical Artist &rarr; Real-Time Graphics, Imaging &amp; XR</p>
           <p class="subtitle">
-            A 3D Generalist with a Technical Artist mindset, experienced in building optimized 3D production pipelines
-            for cross-platform and real-time environments. Specialized in stylized low-poly workflows, striving to
-            support engineering teams by ensuring the seamless integration of artistic assets into Unity/UE5 and WebGL.
-            Committed to contributing to high-quality interactive experiences through efficient visual processing and
-            system optimization.
+            A 3D/CG generalist with a technical-artist mindset, strongest in Blender, pairing an architecture-trained
+            eye for space and light with the habit of checking results against the math. Five years of production work
+            span product CGI, mixed-reality visuals, and real-time 3D in Unity and Unreal Engine 5, with pipeline
+            automation in Python.
+          </p>
+          <p class="subtitle">
+            Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and a mathematics
+            specialization while working full-time, and built three WebGL research projects on lighting, depth sensing,
+            and kinematics, each tested against analytical or independent references. Aiming for research-level depth
+            in imaging and light for XR, and bringing a habit of turning ideas into working, well-tested real-time
+            prototypes.
           </p>
           <div class="about-meta">
             <a href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV">stella.ng1704@gmail.com</a>
             <span aria-hidden="true">&middot;</span>
-            <a href="https://stella-techart.webflow.io" target="_blank" rel="noopener">stella-techart.webflow.io</a>
-            <span aria-hidden="true">&middot;</span>
-            <a href="https://github.com/stellang1704" target="_blank" rel="noopener">github.com/stellang1704</a>
+            <a href="https://github.com/stellang1704/stellalab-dev" target="_blank" rel="noopener">github.com/stellang1704/stellalab-dev</a>
             <span aria-hidden="true">&middot;</span>
             <span>+84 904 832 876</span>
             <span aria-hidden="true">&middot;</span>
-            <span>Vietnam</span>
+            <span>Ho Chi Minh City, Vietnam</span>
           </div>
-          <p class="timeline">Interior Architecture (Yonsei) &rarr; Professional CGI &rarr; Real-Time 3D &amp; Technical Art &rarr; Computational Graphics &amp; XR</p>
+          <p class="timeline">Interior Architecture (Yonsei) &rarr; Product CGI &amp; Mixed Reality &rarr; Real-Time 3D &amp; Technical Art &rarr; Imaging &amp; Light for XR</p>
         </div>
 
         <div class="panel">
           <p class="kicker">02 // Capabilities</p>
-          <h2>Core Skills &amp; Technical Art</h2>
-          <div class="about-skill-list">
-            <div class="about-skill-item">
-              <h3>Asset Production</h3>
-              <p>Specialized in Stylized Low-poly Modeling, Rigging/Skinning, UV Optimization, and PBR/Stylized Texturing for optimal real-time performance.</p>
-            </div>
-            <div class="about-skill-item">
-              <h3>Game Engine Integration</h3>
-              <p>Unity &amp; UE5 Scene Setup, Art-to-Engine Pipeline Architecture, and technical collaboration to integrate artistic assets with Developer scripts.</p>
-            </div>
-            <div class="about-skill-item">
-              <h3>Technical Art</h3>
-              <p>Workflow Automation (Python/Blender API), Shader Graph application, and Performance Optimization (Draw calls, Poly-count, Texture budgeting) for cross-platform environments.</p>
-            </div>
-            <div class="about-skill-item">
-              <h3>Visual Effects (VFX)</h3>
-              <p>Real-time Particle Systems, Cinematic Lighting, Post-processing, and visual feedback enhancement.</p>
-            </div>
-            <div class="about-skill-item">
-              <h3>Collaboration &amp; Direction</h3>
-              <p>Bridge-building between Art and Engineering; translating creative intent into technical requirements through clear communication with directors and developers.</p>
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <p class="kicker">03 // Toolchain</p>
-          <h2>Software &amp; Pipeline Stack</h2>
+          <h2>Full 3D/CG Pipeline &amp; Languages</h2>
           <div class="about-stack-grid">
             <div class="about-stack-card">
-              <h3>Primary 3D &amp; Engines</h3>
-              <p>Blender (Advanced Modeling &amp; Rigging), Unity (URP / Particle Systems), Unreal Engine 5.</p>
+              <h3>Modeling &amp; Rigging</h3>
+              <p>Blender (strongest): product and hard-surface modeling from CAD, stylized characters and props, rigging and skinning, UV optimization. Revit (BIM) and SketchUp.</p>
             </div>
             <div class="about-stack-card">
-              <h3>Texturing &amp; Design</h3>
-              <p>Adobe Photoshop, Figma, Adobe Illustrator.</p>
+              <h3>Materials &amp; Texturing</h3>
+              <p>PBR texturing and layered shaders for wood, fabric, and metal; Photoshop.</p>
             </div>
             <div class="about-stack-card">
-              <h3>Technical &amp; Scripting</h3>
-              <p>Python (Blender API Automation), Shader Graph &amp; Material Editor, Three.js / GLSL.</p>
+              <h3>Lighting &amp; Rendering</h3>
+              <p>Cycles, plus 3ds Max, V-Ray, and Chaos Vantage (since 2026). Product, interior, and exterior visualization.</p>
             </div>
             <div class="about-stack-card">
-              <h3>Post-Production</h3>
-              <p>Premiere Pro, After Effects (Cinematic Showreels &amp; Visual Feedback).</p>
+              <h3>Animation &amp; VFX</h3>
+              <p>Blender animation and effects, Unity particle systems, After Effects motion graphics, FOOH.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Compositing &amp; Post</h3>
+              <p>Camera matchmoving, color matching, multi-pass linear compositing, Premiere Pro, retouching.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Real-Time &amp; XR</h3>
+              <p>Unity (URP, Shader Graph), Unreal Engine 5, Three.js / WebGL with GLSL, WebXR.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Technical Art &amp; Code</h3>
+              <p>Python (Blender API, pymxs), JavaScript, GLSL, C, SQL; performance budgets and art-to-engine pipelines.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Languages</h3>
+              <p>Vietnamese (native), English (IELTS 8.0, 2026), Korean (conversational), Chinese (elementary), Japanese (basic).</p>
             </div>
           </div>
         </div>
 
         <div class="panel">
-          <p class="kicker">04 // Career History</p>
+          <p class="kicker">03 // Career History</p>
           <h2>Professional Experience</h2>
 
           <article class="about-exp">
             <div class="about-exp-head">
               <div>
-                <h3>UA 3D Designer</h3>
-                <p class="about-exp-org">Nexon Creative Studio</p>
+                <h3>Associate Senior 3D Artist</h3>
+                <p class="about-exp-org">Simpson Strong-Tie Vietnam &middot; Ho Chi Minh City &middot; Full-time</p>
               </div>
-              <span class="about-exp-date">March 2026</span>
+              <span class="about-exp-date">May 2026 &ndash; Present</span>
             </div>
             <ul>
-              <li>Established an optimized 3D asset workflow in Blender, delivering multiple full-flow stylized props and characters (modeling, rigging, and texturing) under tight deadlines for rapid mobile iterations.</li>
-              <li>Collaborated with a Developer to integrate 3D assets into a functional mobile shooting prototype in Unity, ensuring correct asset hierarchy and mesh optimization for real-time performance.</li>
-              <li>Focused on engine-ready assets to produce engaging gameplay videos for User Acquisition (UA), while adhering to technical constraints for future playable ad integration.</li>
+              <li>Produce photorealistic visualizations in 3ds Max and V-Ray, and real-time ray-traced presentations in Chaos Vantage.</li>
+              <li>Built Python (pymxs) scripts that automate layer states and render workflows, shortening render time.</li>
+              <li>Lead workflow R&amp;D, evaluating and introducing new techniques and tools to the team; recognized by colleagues within the first six months.</li>
             </ul>
           </article>
 
           <article class="about-exp">
             <div class="about-exp-head">
               <div>
-                <h3>CGI Artist</h3>
-                <p class="about-exp-org">Love Tech &amp; Magic Studio</p>
+                <h3>UA 3D Designer</h3>
+                <p class="about-exp-org">Nexon Creative Studio &middot; Ho Chi Minh City &middot; Full-time</p>
               </div>
-              <span class="about-exp-date">Nov 2022 &ndash; Freelancing</span>
+              <span class="about-exp-date">Jan 2026 &ndash; Mar 2026</span>
             </div>
             <ul>
-              <li>Built high-quality 3D assets and environments across styles &mdash; from realistic to stylized &mdash; for commercials and mixed-reality campaigns.</li>
-              <li>Crafted lighting, materials, and composition to achieve cinematic realism and emotional impact.</li>
-              <li>Integrated CGI with live-action footage through precise compositing and color matching.</li>
-              <li>Collaborated closely with directors and production teams to define look development and storytelling direction.</li>
-              <li>Delivered projects for international brands across advertising and product visualization.</li>
+              <li>Built an optimized Blender workflow and delivered stylized props and characters (modeling, rigging, texturing) for rapid mobile iterations under tight deadlines.</li>
+              <li>Integrated assets into a Unity mobile prototype with a developer, keeping hierarchy and meshes optimized for real-time performance.</li>
+              <li>Produced engine-ready assets for user-acquisition videos.</li>
+            </ul>
+          </article>
+
+          <article class="about-exp">
+            <div class="about-exp-head">
+              <div>
+                <h3>CG Generalist (Core Team)</h3>
+                <p class="about-exp-org">Love Tech &amp; Magic Studio &middot; Freelance, alongside full-time roles</p>
+              </div>
+              <span class="about-exp-date">Nov 2022 &ndash; Present</span>
+            </div>
+            <ul>
+              <li>Main artist on product CGI for the Dreame Pocket Pro, Bambu Lab R1, and Navimow X4. Studio clients also include Lamborghini, Samsung, Roborock, Eagle Brand, and Dentsu Redder.</li>
+              <li>Produced most of the studio&rsquo;s visuals (renders, FOOH, event and web content) from engineering CAD models, keeping geometry and materials true to the real product, plus animations explaining how mechanisms work.</li>
+              <li>Owned shots end to end over four years: modeling, texturing, lighting, rendering, and compositing, in realistic and stylized looks.</li>
+              <li>Placed CGI into real footage for FOOH and mixed-reality pieces, matching light, perspective, camera motion, and color.</li>
+              <li>Shaped look and lighting with creative directors and turned their direction into concrete technical requirements.</li>
             </ul>
           </article>
 
@@ -133,51 +141,56 @@ export default {
             <div class="about-exp-head">
               <div>
                 <h3>3D Designer</h3>
-                <p class="about-exp-org">Autonomous Inc</p>
+                <p class="about-exp-org">Autonomous Inc &middot; Ho Chi Minh City &middot; Full-time</p>
               </div>
-              <span class="about-exp-date">Jan 2022 &ndash; Sep 2025</span>
+              <span class="about-exp-date">Jan 2022 &ndash; Dec 2025</span>
             </div>
             <ul>
-              <li>Designed and rendered photorealistic product visuals and environments for digital campaigns.</li>
-              <li>Developed interactive 3D scenes and metaverse experiences using Blender and Unity.</li>
-              <li>Optimized real-time assets and materials for performance and fidelity in interactive applications.</li>
-              <li>Worked cross-functionally with developers to integrate 3D assets into functional software builds.</li>
-              <li>Combined technical and artistic workflows to create generative and motion-based visual effects.</li>
+              <li>Built interactive real-time 3D experiences in Unity and Blender, including metaverse environments shared by large numbers of simultaneous users.</li>
+              <li>Optimized real-time assets and materials (draw calls, polygon count, texture budget) and integrated them into software builds with developers.</li>
+              <li>Rendered high volumes of photorealistic furniture, electronics, and consumer-goods visuals for global e-commerce campaigns from technical specifications, with PBR wood, fabric, and metal materials.</li>
             </ul>
           </article>
         </div>
 
         <div class="panel">
-          <p class="kicker">05 // Academic &amp; Foundations</p>
-          <h2>Education, Honors &amp; Languages</h2>
+          <p class="kicker">04 // Academic &amp; Foundations</p>
+          <h2>Education &amp; Honors</h2>
 
           <article class="about-exp">
             <div class="about-exp-head">
               <div>
-                <h3>Bachelor&rsquo;s Degree, Interior Architecture &amp; Built Environment</h3>
-                <p class="about-exp-org">Yonsei University, South Korea &middot; Conferred as Nguyen Thi Tram Anh</p>
+                <h3>BSc, Interior Architecture &amp; Built Environment</h3>
+                <p class="about-exp-org">Yonsei University, Seoul, South Korea &middot; Conferred as Nguyen Thi Tram Anh</p>
               </div>
               <span class="about-exp-date">Sep 2017 &ndash; Aug 2021</span>
             </div>
             <ul>
-              <li>CGPA 3.73 / 4.5 (92.6 / 100) &mdash; spatial composition, architectural environments, lighting, and visual communication.</li>
+              <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits; final-semester GPA 3.85 / 4.30. Integrated Graduation Project: A0.</li>
+              <li>Coursework taken in English and Korean.</li>
               <li>Admission Scholarship for Excellent Foreign Student.</li>
-              <li>Scholarship for Foreign Student from Retirement Faculty Association.</li>
+              <li>Retirement Faculty Association Scholarship.</li>
             </ul>
           </article>
 
-          <h2>Computer Science &amp; Mathematics</h2>
-          <ul>
-            <li>HarvardX CS50x &mdash; Introduction to Computer Science.</li>
-            <li>Coursera &mdash; Linear Algebra, Calculus, Probability.</li>
-            <li>Real-time graphics foundations &mdash; inverse-square radiometry, OpenGL camera back-projection, homogeneous forward kinematics, and ACES linear compositing.</li>
-          </ul>
-
-          <h2>Languages</h2>
-          <div class="about-lang-row">
-            <span><strong>English</strong> &mdash; Professional Working</span>
-            <span><strong>Korean</strong> &mdash; Conversational</span>
-            <span><strong>Chinese</strong> &mdash; Elementary</span>
+          <h2>Coursework &amp; Training</h2>
+          <div class="about-skill-list">
+            <div class="about-skill-item">
+              <h3>Mathematics</h3>
+              <p>Mathematics for Machine Learning and Data Science, DeepLearning.AI / Coursera (2026): linear algebra, calculus, probability and statistics. Yonsei: Introduction to Statistics. Applied in camera-projection and kinematics code and numerical error metrics.</p>
+            </div>
+            <div class="about-skill-item">
+              <h3>Programming &amp; Algorithms</h3>
+              <p>CS50x, Harvard (2026): C with manual memory management, data structures, algorithmic complexity, Python, and SQL. Yonsei: Computational Thinking and Software Programming.</p>
+            </div>
+            <div class="about-skill-item">
+              <h3>Graphics, Lighting &amp; Perception</h3>
+              <p>Yonsei: Digital Fabrication, Digital Design Media, Digital Design Studio, Visual Information Design, Interactive Media Design, Building Illumination, Environmental Psychology.</p>
+            </div>
+            <div class="about-skill-item">
+              <h3>Physics &amp; Optics (Self-Study)</h3>
+              <p>Inverse-square and cosine illuminance laws, the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
+            </div>
           </div>
         </div>
       </section>

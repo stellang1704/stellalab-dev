@@ -330,11 +330,11 @@ export default {
     root.innerHTML = caseStudy({
       kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
       title: 'Drone Spatial Scanning & Reconstruction',
-      subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 holographic test dioramas.',
+      subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 maquette test dioramas.',
       controls: `
         <div class="hud-cta-row">
           <span class="hud-cta-label">Mode</span>
-          <div class="row" id="si-mode"><button data-m="cal" class="on" data-tip="4.0 × 3.0 m planar target for RMSE &amp; span check">Calibration plane</button><button data-m="scan" data-tip="Flyable 4-sector holographic urban dioramas">Diorama scan</button></div>
+          <div class="row" id="si-mode"><button data-m="cal" class="on" data-tip="4.0 × 3.0 m planar target for RMSE &amp; span check">Calibration plane</button><button data-m="scan" data-tip="Flyable 4-sector urban maquette dioramas">Diorama scan</button></div>
         </div>
         <div class="hud-cta-row">
           <span class="hud-cta-label">Target</span>
@@ -347,7 +347,7 @@ export default {
         <div class="hud-cta-row">
           <span class="hud-cta-label">Overlays</span>
           <div class="row" id="si-overlays">
-            <button id="si-wire-toggle" class="on" data-tip="Toggle X-ray holographic wireframe ground truth">Ground Truth</button>
+            <button id="si-wire-toggle" class="on" data-tip="Toggle ground-truth maquette geometry">Ground Truth</button>
             <button id="si-pip-toggle" class="on" data-tip="Toggle live 2D Z-depth sensor monitor">Z-Depth Feed</button>
           </div>
         </div>
@@ -364,14 +364,14 @@ export default {
         <table class="metrics" id="si-metrics"></table>`,
       stages: {
         Problem: '<p>How does a camera sensor turn pixels into metric 3D geometry across diverse topologies (courtyards, rolling terrain, viaducts, oblique roofs), and how can we quantify reconstruction accuracy and occlusion shadows?</p>',
-        Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside X-ray holographic ground truth, and measure resolution- and stride-aware calibration accuracy.</p>',
+        Objective: '<p>Simulate a real-time drone-mounted depth sensor, stream a live 2D Z-depth feed alongside ground-truth maquette geometry, and measure resolution- and stride-aware calibration accuracy.</p>',
         'Technical Approach': `<ul>
           <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback), rows flipped bottom-to-top.</li>
           <li><code>x = (u+0.5&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v+0.5&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>, <code>(cx, cy) = (W/2, H/2)</code> on the centered virtual sensor.</li>
           <li><code>P_world = camera.matrixWorld &middot; P_cam</code> across 5 resolution tiers (<code>160&times;120</code> to <code>1280&times;960</code>) with hardware-risk guard &amp; buffer reuse.</li>
-          <li>Dual-pass ground truth: solid depth occluders + X-ray <code>EdgesGeometry</code> wireframe, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
-        Implementation: '<p class="muted">Preallocated CPU readback buffers, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> holographic dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
-        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) checks projection invertibility under idealized noise-free <code>FloatType</code> depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint.</p>',
+          <li>Ground truth: matte maquette dioramas that double as depth occluders, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
+        Implementation: '<p class="muted">Preallocated CPU readback buffers, 4.0 &times; 3.0 m elevated calibration plane, 4-sector Blender Draco <code>.glb</code> maquette dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
+        Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) checks projection invertibility under idealized noise-free <code>FloatType</code> depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint. Negative control (<code>npm run verify:math</code>, synthetic depth): feeding Euclidean ray length in place of optical-axis <code>D</code> bends the flat target (RMSE &asymp; 0.24 m on the 0&deg; plane), so the planarity check is shown to catch a wrong depth convention.</p>',
         Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',
       },
     });

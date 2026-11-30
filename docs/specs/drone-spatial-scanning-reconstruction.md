@@ -146,7 +146,7 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
   5. **Depth Stats & Spectral Colormap (`computeDepthStats`, `sampleSpectralColormap`):**
      - Verify `computeDepthStats` ignores `D <= 0` and `D > maxDepth` background clear pixels and accurately reports `{ minDepth, maxDepth, validCount }`.
      - Verify `sampleSpectralColormap(t, out, offset)` clamps `t ∈ [0, 1]` and writes valid normalized RGB floats in `[0, 1]`.
-- **Prior Art:** `tests/loader.test.js` (`node --test`) and `.agents/skills/verify-3d-math/scripts/verify-math.mjs`.
+- **Prior Art:** `tests/loader.test.js` (`node --test`) and `scripts/verify-math.mjs`.
 
 ## Out of Scope
 

@@ -224,7 +224,7 @@ export default {
       </div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Overlay</span>
-        <div class="row"><button id="ls-heat" data-tip="White-clay false-color irradiance proxy (not calibrated lux)">Relative illumination heatmap</button></div>
+        <div class="row"><button id="ls-heat" data-tip="White-clay false-color irradiance proxy (not calibrated lux)">Relative illuminance heatmap</button></div>
       </div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">WebXR</span>

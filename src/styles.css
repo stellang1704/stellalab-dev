@@ -2118,6 +2118,10 @@ body[data-route="home"] #app {
   margin-top: 4px;
 }
 
+.about .panel .about-exp + h2 {
+  margin-top: 24px;
+}
+
 .about-title-row {
   display: flex;
   flex-wrap: wrap;
@@ -2273,8 +2277,7 @@ body[data-route="home"] #app {
   white-space: nowrap;
 }
 
-.about-exp ul,
-.about .panel > ul {
+.about-exp ul {
   margin: 0;
   padding-left: 18px;
   color: var(--text-muted);
@@ -2282,23 +2285,8 @@ body[data-route="home"] #app {
   line-height: 1.6;
 }
 
-.about-exp li + li,
-.about .panel > ul li + li {
+.about-exp li + li {
   margin-top: 6px;
-}
-
-.about-lang-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  margin-top: 10px;
-  font-size: 13.5px;
-  color: var(--text-muted);
-}
-
-.about-lang-row strong {
-  color: var(--text-primary);
-  font-weight: 600;
 }
 
 .timeline {
