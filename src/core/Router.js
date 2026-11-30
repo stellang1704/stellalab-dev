@@ -2,6 +2,7 @@ import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
 import { isCompactOrPortrait, setHudCollapsed } from './ui.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
+import { renderRouteErrorMarkup } from './notFoundView.js';
 
 const ROUTE_LABELS = {
   '/': 'HOME',
@@ -135,7 +136,12 @@ export class Router {
       for (let i = 0; i < patternSegments.length; i++) {
         if (patternSegments[i].startsWith(':')) {
           const paramName = patternSegments[i].slice(1);
-          params[paramName] = decodeURIComponent(pathSegments[i]);
+          try {
+            params[paramName] = decodeURIComponent(pathSegments[i]);
+          } catch {
+            matches = false; // malformed percent-encoding is a 404
+            break;
+          }
         } else if (patternSegments[i] !== pathSegments[i]) {
           matches = false;
           break;
@@ -230,6 +236,15 @@ export class Router {
         gsap.set(this.root, { autoAlpha: 0 });
       }
 
+      if (mod.requiresWebGL && this.sm && !this.sm.renderer) {
+        this.root.innerHTML = renderRouteErrorMarkup({
+          title: '3D view needs WebGL',
+          description: 'This browser could not create a WebGL context. Enable hardware acceleration or try another browser. The CGI portfolio and About pages work without it.',
+          path,
+        });
+        return;
+      }
+
       await mod.mount({
         root: this.root,
         sm: this.sm,
@@ -255,15 +270,40 @@ export class Router {
       }
     };
 
+    // A failed chunk load or mount must never leave the page blank.
+    const swapOrShowError = async () => {
+      try {
+        await swapExecution();
+      } catch (err) {
+        console.error(err);
+        try {
+          this.current?.unmount?.();
+        } catch (unmountError) {
+          console.error(unmountError);
+        }
+        this.current = null;
+        this.sm?.clearView?.();
+        this.visitedPaths.delete(path);
+        if (this.root) {
+          this.root.innerHTML = renderRouteErrorMarkup({
+            title: 'This page failed to load',
+            description: 'The connection may have dropped, or the site was updated while this tab was open.',
+            path,
+          });
+        }
+        if (typeof document !== 'undefined' && document.body) document.body.dataset.route = 'error';
+      }
+    };
+
     const isFirstNavigationVisit = Boolean(this.current) && isKnown && !this.visitedPaths.has(path);
     if (isKnown) this.visitedPaths.add(path);
 
     const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
       const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? 'CGI & COMP' : path);
-      await this.loader.trackTask(swapExecution(), `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
+      await this.loader.trackTask(swapOrShowError(), `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
     } else {
-      await swapExecution();
+      await swapOrShowError();
     }
 
     if (typeof gsap !== 'undefined' && typeof document !== 'undefined') {

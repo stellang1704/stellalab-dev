@@ -34,3 +34,21 @@ export function renderNotFoundMarkup({ kicker, title, description, actionsHtml }
     </section>
   `;
 }
+
+/** Panel shown when a route cannot be displayed; a plain link forces a full reload. */
+export function renderRouteErrorMarkup({ title, description, path }) {
+  return `
+    <div class="about-grid-bg" aria-hidden="true"></div>
+    <section class="not-found-wrap">
+      <div class="panel not-found-panel" role="alert">
+        <p class="kicker">ERR // Module Unavailable</p>
+        <h1>${title}</h1>
+        <p class="subtitle">${description}</p>
+        <div class="not-found-actions">
+          <a class="btn on" href="${escapeHtml(path)}">Reload page</a>
+          <a class="btn" href="/" data-link>Back to Home</a>
+        </div>
+      </div>
+    </section>
+  `;
+}

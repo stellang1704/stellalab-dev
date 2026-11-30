@@ -189,6 +189,7 @@ function sunDirection(azDeg, elDeg) {
 
 export default {
   id: 'lightspace',
+  requiresWebGL: true,
   title: 'Lightspace',
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;

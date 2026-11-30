@@ -884,6 +884,7 @@ function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive,
 
 export default {
   id: 'robotic-arm',
+  requiresWebGL: true,
   title: 'Robotic Arm',
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;

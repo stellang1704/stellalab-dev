@@ -9,3 +9,62 @@ test('Router.normalize redirects /home (case-insensitive) and empty paths to /',
   assert.equal(Router.normalize('/HOME/'), '/');
   assert.equal(Router.normalize('/lightspace/'), '/lightspace');
 });
+
+const route = (overrides) => () => Promise.resolve({ default: { id: 't', title: 'T', mount() {}, unmount() {}, ...overrides } });
+
+function makeRouter(routes, sm = { renderer: {}, clearView() {} }) {
+  const root = { innerHTML: '' };
+  return { root, router: new Router({ root, sm, routes, notFound: route() }) };
+}
+
+// The router logs the failure; keep the test output clean.
+const quietly = async (fn) => {
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+};
+
+test('a route chunk that fails to load shows an error panel with a reload link', async () => {
+  const { root, router } = makeRouter({ '/boom': () => Promise.reject(new Error('chunk missing')) });
+  await quietly(() => router._swap('/boom'));
+  assert.match(root.innerHTML, /failed to load/);
+  assert.match(root.innerHTML, /href="\/boom">Reload page/);
+  assert.equal(router.current, null);
+});
+
+test('a throwing mount is unmounted and replaced by the error panel', async () => {
+  let unmounted = false;
+  const { root, router } = makeRouter({
+    '/boom': route({
+      mount() {
+        throw new TypeError('bad data');
+      },
+      unmount() {
+        unmounted = true;
+      },
+    }),
+  });
+  await quietly(() => router._swap('/boom'));
+  assert.ok(unmounted);
+  assert.match(root.innerHTML, /failed to load/);
+});
+
+test('a WebGL route explains itself instead of mounting without a renderer', async () => {
+  let mounted = false;
+  const { root, router } = makeRouter(
+    { '/gl': route({ requiresWebGL: true, mount() { mounted = true; } }) },
+    { renderer: null, clearView() {} },
+  );
+  await router._swap('/gl');
+  assert.equal(mounted, false);
+  assert.match(root.innerHTML, /needs WebGL/);
+});
+
+test('a malformed percent-encoded slug is treated as unknown', () => {
+  const { router } = makeRouter({ '/cgi/:slug': route() });
+  assert.equal(router.isKnownRoute('/cgi/%'), false);
+});

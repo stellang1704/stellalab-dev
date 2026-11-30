@@ -324,6 +324,7 @@ function createSensorFrustum(fovDeg, aspect) {
 
 export default {
   id: 'spatial-imaging',
+  requiresWebGL: true,
   title: 'Spatial Imaging',
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
