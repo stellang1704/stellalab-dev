@@ -434,10 +434,6 @@ export default {
     pmrem.dispose();
     scene.environment = envRT.texture;
     scene.environmentIntensity = 1.0;
-    const prevShadowEnabled = renderer.shadowMap.enabled;
-    const prevShadowType = renderer.shadowMap.type;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const hemi = new THREE.HemisphereLight(0xbfd6ff, 0x20180f, 1.2);
     scene.add(hemi);
@@ -1399,10 +1395,6 @@ export default {
     ctx = {
       scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, droneSurfaceMaps, onKey, onBlur, offTheme, drone, camera, calPlane, state,
       draco, sectorMixers, disposeAlive: () => { alive = false; },
-      restoreShadows: () => {
-        renderer.shadowMap.enabled = prevShadowEnabled;
-        renderer.shadowMap.type = prevShadowType;
-      },
     };
 
     await droneReady;
@@ -1473,7 +1465,6 @@ export default {
     removeEventListener('keyup', ctx.onKey);
     removeEventListener('blur', ctx.onBlur);
     ctx.controls.dispose();
-    ctx.restoreShadows?.();
     ctx.composer?.dispose();
     ctx.composerRT?.dispose();
     ctx.rt.dispose();

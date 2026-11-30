@@ -15,7 +15,7 @@ import {
 /**
  * Project 01 — Hybrid Architectural Lighting (scaffold).
  * Static GI: three lightmaps on uv1 (procedural placeholders until the Cycles bakes land).
- * Dynamic: one DirectionalLight (PCFSoftShadowMap) + low HemisphereLight delta-fill.
+ * Dynamic: one DirectionalLight (PCFShadowMap) + low HemisphereLight delta-fill.
  * aoMap is ALWAYS null (AGENTS.md §2). Heatmap = per-material clay override that keeps lightMap.
  */
 
@@ -244,7 +244,7 @@ export default {
         Objective: '<p>Pair 4 curated lighting states (High Noon, Natural Daylight, Golden Hour, Night Gathering) with smooth horizon fade and <code>uv1</code> lightmaps, provide <code>Cutaway</code> (Level 1 &amp; 2 / Level 1 Only), <code>Raycast</code>, <code>FPS</code>, and WebXR <code>immersive-vr</code> navigation, and verify the renderer’s physical falloff model on GPU.</p>',
         'Technical Approach': `<ul><li>Linear sRGB working space &rarr; ACES Filmic tone mapping; 4 curated states (75&deg;, 40&deg;, 12&deg;, &minus;8&deg;) with <code>smoothstep(0&deg;&ndash;12&deg;)</code> horizon fade.</li>
           <li>6-zone Draco <code>penthouse.glb</code> (<code>LM_struct1</code>, <code>LM_struct2</code> + cutaway <code>Ceiling</code> sharing <code>LM_struct2</code> UV1, <code>LM_living</code>, <code>LM_kitchen</code>, <code>LM_bed1</code>, <code>LM_circ</code> + <code>NoLM_*</code>) and rooftop <code>city_env.glb</code> skyline with <code>uv1</code> lightmaps (<code>aoMap = null</code>).</li>
-          <li>DirectionalLight + PCFSoftShadowMap paired with eased GSAP transitions (<code>power4.inOut</code> / <code>power3.inOut</code>).</li>
+          <li>DirectionalLight + PCFShadowMap paired with eased GSAP transitions (<code>power4.inOut</code> / <code>power3.inOut</code>).</li>
           <li>3-mode tour: <code>Cutaway</code> (constrained orbit + <code>Y = 2.85 m</code> Level 1 section clip), <code>Raycast</code> (<code>Collider_Floor</code> ray-glide), and <code>FPS</code> (WASD eye-level walkthrough), plus WebXR <code>immersive-vr</code> controller teleportation.</li>
           <li>Heatmap: per-material white clay override preserving <code>uv1</code> <code>lightMap</code> against a fixed reference scale.</li>
           <li>Validation: <code>E_rel &prop; I&middot;cos&theta;/d&sup2;</code>, PointLight(decay 2, distance 0), FloatType readback before tone mapping.</li></ul>`,

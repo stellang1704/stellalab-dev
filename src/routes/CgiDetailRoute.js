@@ -95,15 +95,10 @@ function renderDetailedViewport(canvas, project, theme = getTheme()) {
   // Viewport OSD (On-Screen Display) Telemetry
   ctx.font = '12px "JetBrains Mono", monospace';
   ctx.fillStyle = dark ? '#A899FA' : '#6346E8';
-  ctx.fillText(`LOOKDEV_VIEWPORT // ${project.title.toUpperCase()}`, 36, 42);
+  ctx.fillText(`LOOKDEV_VIEWPORT // ${project.title.toUpperCase()}`, 84, 42);
   ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(17, 17, 17, 0.58)';
-  ctx.fillText(`COLOR_SPACE: ${project.specs.colorSpace}`, 36, 62);
-  ctx.fillText(`RES: ${project.specs.resolution}`, 36, 82);
-
-  ctx.fillStyle = dark ? '#6EE7B7' : '#059669';
-  ctx.fillText(`RENDER_SAMPLE: 4096 [CONVERGED]`, w - 240, 42);
-  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.48)';
-  ctx.fillText(`FPS: 60.0 (ACES OCIO)`, w - 240, 62);
+  ctx.fillText(`COLOR_SPACE: ${project.specs.colorSpace}`, 84, 62);
+  ctx.fillText(`RES: ${project.specs.resolution}`, 84, 82);
 }
 
 export function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
