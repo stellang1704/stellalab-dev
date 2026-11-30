@@ -300,8 +300,8 @@ export class Router {
 
     const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
-      const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? 'CGI & COMP' : path);
-      await this.loader.trackTask(swapOrShowError(), `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
+      const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? ROUTE_LABELS['/cgi'] : path);
+      await this.loader.trackTask(swapOrShowError, `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
     } else {
       await swapOrShowError();
     }
