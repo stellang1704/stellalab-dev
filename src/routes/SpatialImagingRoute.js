@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { disposeObject } from '../core/SceneManager.js';
 import { createHeldKeys } from '../core/heldKeys.js';
+import { renderRouteErrorMarkup } from '../core/notFoundView.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
 import { applyHudViewOffset, createWasdCompass } from '../core/ui.js';
 import { createGltfLoader } from '../three/gltf.js';
@@ -36,6 +37,15 @@ export default {
   title: 'Spatial Imaging',
   async mount({ root, sm, loadingManager }) {
     const renderer = sm.renderer;
+    // Metric depth is written to and read back from a float target; lower precision would be wrong, not slower.
+    if (!renderer.extensions.has('EXT_color_buffer_float')) {
+      root.innerHTML = renderRouteErrorMarkup({
+        title: 'Depth sensor needs float render targets',
+        description: 'This GPU or browser cannot render to 32-bit float textures, so metric depth cannot be reconstructed here.',
+        path: '/spatial-imaging',
+      });
+      return;
+    }
     let alive = true;
     const isAlive = () => alive;
     cleanup.push(() => { alive = false; });
@@ -95,7 +105,7 @@ export default {
     controls.minDistance = 2.2;
     controls.maxDistance = 9.0;
     controls.maxPolarAngle = Math.PI * 0.55;
-    const bloom = createBloom(renderer, scene, camera, scanner.hasFloatRT);
+    const bloom = createBloom(renderer, scene, camera);
     const modes = createModes({
       root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas,
       animBtn: monitor.animBtn, compass, hud, isAlive,

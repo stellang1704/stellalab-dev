@@ -13,8 +13,6 @@
  * Equivalent CV convention (+Z forward, +Y down): (x, −y, −z)_GL = (x, y, z)_CV, i.e. a single
  * diag(1, −1, −1) flip. Applying both the minus signs above AND a CV flip would flip twice.
  */
-import { transformPoint } from './mat4.js';
-
 export const DEG2RAD = Math.PI / 180;
 
 export const SCAN_SECTORS = Object.freeze({
@@ -83,18 +81,22 @@ export function project(pCam, K) {
  * Returns Float32Array of world xyz (only valid samples) and count.
  */
 export function backProjectDepthBuffer(depth, K, cameraMatrixWorld, { stride = 1, maxDepth = Infinity, out } = {}) {
-  const { width, height } = K;
+  const { width, height, fx, fy, cx, cy } = K;
+  const m = cameraMatrixWorld;
   const buf = out ?? new Float32Array(Math.ceil(width / stride) * Math.ceil(height / stride) * 3);
   let n = 0;
   for (let v = 0; v < height; v += stride) {
     for (let u = 0; u < width; u += stride) {
       const D = depth[v * width + u];
       if (!(D > 0) || D > maxDepth) continue;
-      const pc = backProject(u + 0.5, v + 0.5, D, K);
-      const pw = transformPoint(cameraMatrixWorld, pc);
-      buf[n * 3] = pw[0];
-      buf[n * 3 + 1] = pw[1];
-      buf[n * 3 + 2] = pw[2];
+      // backProject() then transformPoint(), inlined: this runs per pixel and must not allocate.
+      const x = ((u + 0.5 - cx) / fx) * D;
+      const y = -((v + 0.5 - cy) / fy) * D;
+      const z = -D;
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      buf[n * 3] = (m[0] * x + m[4] * y + m[8] * z + m[12]) / w;
+      buf[n * 3 + 1] = (m[1] * x + m[5] * y + m[9] * z + m[13]) / w;
+      buf[n * 3 + 2] = (m[2] * x + m[6] * y + m[10] * z + m[14]) / w;
       n++;
     }
   }

@@ -139,7 +139,7 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
   strideSlider.addEventListener('input', (e) => {
     const nextIdx = +e.target.value;
     const preset = RES_PRESETS[nextIdx] || RES_PRESETS[1];
-    const risk = !confirmedHighRes ? assessResolutionRisk(preset, { lastScanMs: scanner.lastScanMs, hasFloatRT: scanner.hasFloatRT, renderer }) : null;
+    const risk = !confirmedHighRes ? assessResolutionRisk(preset, { lastScanMs: scanner.lastScanMs, renderer }) : null;
     if (risk) {
       strideOut.textContent = preset.label;
       showResolutionWarning(nextIdx, risk);
