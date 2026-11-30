@@ -293,6 +293,8 @@ function isSegmentSafe(fromDeg, toDeg, controlDeg, opts) {
  */
 export function planSafeTrajectory(fromDeg, toDeg, { stations = [], targetStationId = null, spec = ARM_SPEC } = {}) {
   const opts = { stations, targetStationId, spec };
+  // Every curve ends at this pose, so an unsafe goal would fail only after a full dense scan of each one.
+  if (!isPoseSafe(toDeg, opts).safe) return null;
   const isCurveSafe = (ctrl, dest = toDeg) => {
     // Coarse pass rejects most blocked candidates cheaply before the dense check.
     for (let s = 1; s < 64; s++) {
@@ -424,6 +426,7 @@ export function planSafePath(fromDeg, toDeg, rawOpts = {}) {
 
   const planTransit = (qA, qB, transitExempt) => {
     const tOpts = { ...rawOpts, spec, targetStationId: transitExempt };
+    if (!isPoseSafe(qB, tOpts).safe) return null;
     const direct = planSafeTrajectory(qA, qB, tOpts);
     if (direct) return [toLeg(qA, direct)];
 
@@ -730,8 +733,12 @@ export function snapToBreadboardGrid(x, z, constraints = STATION_CONSTRAINTS) {
   ];
 }
 
-/** Validates a candidate station [x, y, z] against base keep-out, overlap, and 4-DOF IK reachability. */
-export function validateStationPlacement(stationId, targetXYZ, stationsMap = {}, constraints = STATION_CONSTRAINTS, { armDeg = null, spec = ARM_SPEC } = {}) {
+/**
+ * Validates a candidate station [x, y, z] against base keep-out, overlap, the current arm pose, and
+ * 4-DOF IK reachability of this station and every other one. Cheap enough to run on each pointer move.
+ * Set `held` when the arm is at this station, so the gripper may stay close to it.
+ */
+export function validateStationPlacement(stationId, targetXYZ, stationsMap = {}, constraints = STATION_CONSTRAINTS, { armDeg = null, held = false, spec = ARM_SPEC } = {}) {
   const [x, , z] = targetXYZ;
   const r = Math.hypot(x, z);
   if (r < constraints.minBaseRadius) {
@@ -746,7 +753,13 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
   if (r > constraints.maxReachRadius) {
     return { valid: false, reason: 'out_of_reach', message: `Outside ${constraints.maxReachRadius} m reach envelope`, ik: null };
   }
-  if (armDeg) {
+  if (armDeg && held) {
+    // Same clearance the planner gives the target, so a pose rejected here could not start a motion.
+    const start = isPoseSafe(armDeg, { stations: [{ id: stationId, pos: targetXYZ }], targetStationId: stationId, spec });
+    if (start.reason === 'station_collision') {
+      return { valid: false, reason: 'arm_collision', message: `Pedestal would clip into the arm (${stationId})`, ik: null };
+    }
+  } else if (armDeg) {
     const { frames, T0n } = forwardKinematics(armDeg.map((d) => (d ?? 0) * DEG2RAD), spec);
     const pts = [1, 2, 3].map((i) => getTranslation(frames[i]));
     pts.push(getTranslation(T0n));
@@ -763,10 +776,15 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
       }
     }
   }
-  const stationList = Object.entries(stationsMap).map(([id, pos]) => ({ id, pos }));
+  // Include the candidate itself: the arm must also clear the pedestal it is reaching for.
+  const stationList = Object.entries({ ...stationsMap, [stationId]: targetXYZ }).map(([id, pos]) => ({ id, pos }));
   const ik = solveArmIK(targetXYZ, { stations: stationList, targetStationId: stationId });
   if (!ik.reachable) {
     return { valid: false, reason: ik.reason, message: ik.message || 'Target exceeds 4-DOF joint limits / reach', ik };
+  }
+  const hidden = stationList.find((s) => s.id !== stationId && !solveArmIK(s.pos, { stations: stationList, targetStationId: s.id }).reachable);
+  if (hidden) {
+    return { valid: false, reason: 'blocks_station', message: `The arm could not reach ${hidden.id} with this station here`, ik };
   }
   return { valid: true, reason: 'ok', message: '', ik };
 }

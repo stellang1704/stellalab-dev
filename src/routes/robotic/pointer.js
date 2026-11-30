@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clientToNdc } from '../../core/viewport.js';
-import { planSafePath, snapToBreadboardGrid, STATION_CONSTRAINTS, validateStationPlacement } from '../../math/roboticArmFK.js';
+import { snapToBreadboardGrid, STATION_CONSTRAINTS, validateStationPlacement } from '../../math/roboticArmFK.js';
 import { labelStations } from './constants.js';
 
 /**
@@ -23,7 +23,6 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
   let draggingStation = null;
   let dragLastValid = null;
   let dragStartPos = null;
-  let dragPathCache = { key: '', ok: false };
 
   const onDown = (e) => {
     if (e.button !== 0 || e.target !== renderer.domElement) {
@@ -38,7 +37,6 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       draggingStation = stations.byId[stHit.object.userData.stationId];
       dragLastValid = [...draggingStation.pos];
       dragStartPos = [...draggingStation.pos];
-      dragPathCache = { key: '', ok: false };
       view.controls.enabled = false;
       // Keeps move and release events coming when the pointer leaves the canvas.
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -76,26 +74,14 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     draggingStation.obj.position.set(...candPos);
     stations.ring.position.set(nx, 0.006, nz);
 
+    // Cheap placement and reach check only; the path is planned once, on release (see onUp).
     const check = validateStationPlacement(
       draggingStation.id,
       candPos,
       stations.othersThan(draggingStation.id),
       undefined,
-      { armDeg: motion.activePose === draggingStation.id ? null : [...angles] },
+      { armDeg: [...angles], held: motion.activePose === draggingStation.id },
     );
-    // While the arm tracks this station it must also be able to travel there on a verified path,
-    // otherwise the drop would be rejected after release.
-    if (check.valid && motion.activePose === draggingStation.id) {
-      const key = `${nx.toFixed(2)},${nz.toFixed(2)}`;
-      if (dragPathCache.key !== key) {
-        const list = Object.entries(stations.byId).map(([id, s]) => ({ id, pos: id === draggingStation.id ? candPos : s.pos }));
-        dragPathCache = { key, ok: !!planSafePath([...angles], check.ik.anglesDeg, { stations: list, targetStationId: draggingStation.id }) };
-      }
-      if (!dragPathCache.ok) {
-        check.valid = false;
-        check.message = 'No collision-free path to this spot: the arm would hit another pedestal.';
-      }
-    }
     stations.ring.material.color.setHex(check.valid ? 0x6ee7b7 : 0xf87171);
     if (check.valid) {
       dragLastValid = candPos;

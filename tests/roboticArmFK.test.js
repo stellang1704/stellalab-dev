@@ -242,3 +242,35 @@ test('planStationPose brings the arm back to a reset station without stalling', 
     assert.ok(performance.now() - started < 5000, `${id} planning is too slow`);
   }
 });
+
+test('a dragged station is checked against its own pedestal and unsafe goals fail fast', () => {
+  const others = { Reach: [-1.39, 1.0746, 0.9733], Pick: [-0.7292, 0.1591, -1.2631] };
+  for (const pos of [[1.5, 1.4805, 0.15], [1.597, 1.4805, 0.214]]) {
+    const st = [...Object.entries(others).map(([id, p]) => ({ id, pos: p })), { id: 'Inspect', pos }];
+    const opts = { stations: st, targetStationId: 'Inspect' };
+    const check = validateStationPlacement('Inspect', pos, others);
+    assert.equal(check.valid, true);
+    assert.equal(isPoseSafe(check.ik.anglesDeg, opts).safe, true, 'placement pose clears its own pedestal');
+
+    // Ignoring the dragged pedestal picks a goal inside it; the planner used to search 10 to 18 s for a path there.
+    const badGoal = solveArmIK(pos, { stations: st.slice(0, 2), targetStationId: 'Inspect' }).anglesDeg;
+    assert.equal(isPoseSafe(badGoal, opts).safe, false);
+    const started = performance.now();
+    assert.equal(planSafePath([...ARM_POSES_DEG.Home], badGoal, opts), null);
+    assert.ok(performance.now() - started < 2000, 'unsafe goals are rejected without a search');
+  }
+});
+
+test('validateStationPlacement rejects a held station dropped onto the arm or hiding another station', () => {
+  const others = { Reach: [-1.39, 1.0746, 0.9733], Pick: [-0.7292, 0.1591, -1.2631] };
+  const armDeg = [21.8, -55.4, -8.7, -0.9];
+  // The arm is gripping this station, so its current spot stays valid, but not one under the arm links.
+  const tcp = endEffectorPosition(armDeg.map((d) => d * D2R));
+  assert.equal(validateStationPlacement('Inspect', tcp, others, undefined, { armDeg, held: true }).valid, true);
+  const onArm = validateStationPlacement('Inspect', [0.9663, 1.4805, -0.3302], others, undefined, { armDeg, held: true });
+  assert.equal(onArm.reason, 'arm_collision');
+
+  const hides = validateStationPlacement('Inspect', [-1.2, 1.4805, 0.6], others);
+  assert.equal(hides.reason, 'blocks_station');
+  assert.match(hides.message, /Reach/);
+});
