@@ -5,9 +5,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 
 /** HDR bloom pipeline used for the glowing point cloud in dark diorama mode. */
-export function createBloom(renderer, scene, camera, hasFloatRT) {
+export function createBloom(renderer, scene, camera) {
   const composerRT = new THREE.WebGLRenderTarget(innerWidth, innerHeight, {
-    type: hasFloatRT ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    type: THREE.HalfFloatType,
     samples: 0,
   });
   const composer = new EffectComposer(renderer, composerRT);

@@ -7,7 +7,7 @@ import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 import { cappedDpr } from '../core/viewport.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backdropGroup, backToTop, offTheme, onResize, cleanupGallery;
+let scene, camera, backToTop, offTheme, onResize, cleanupGallery;
 
 function renderDetailedViewport(canvas, project, theme = getTheme()) {
   const ctx = canvas.getContext('2d');
@@ -552,7 +552,7 @@ export default {
     backToTop = null;
     if (scene) {
       disposeObject(scene);
-      scene = camera = backdropGroup = null;
+      scene = camera = null;
     }
   },
 };

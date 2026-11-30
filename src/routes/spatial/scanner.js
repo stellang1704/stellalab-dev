@@ -38,9 +38,8 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
   cloud.frustumCulled = false;
   scene.add(cloud);
 
-  const hasFloatRT = renderer.capabilities.isWebGL2 || renderer.extensions.has('EXT_color_buffer_float');
   const rt = new THREE.WebGLRenderTarget(sensorW, sensorH, {
-    type: hasFloatRT ? THREE.FloatType : THREE.HalfFloatType,
+    type: THREE.FloatType,
     format: THREE.RGBAFormat,
     depthBuffer: true,
   });
@@ -88,7 +87,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     syncCloudAppearance();
   };
 
-  /** Depth pass → readback → back-projection. Zero per-frame allocations. */
+  /** Depth pass → readback → back-projection. Pixel buffers are reused; nothing is allocated per pixel. */
   const scan = () => {
     const t0 = performance.now();
     drone.updateMatrixWorld(true);
@@ -181,7 +180,6 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
   };
 
   return {
-    hasFloatRT,
     get lastScanMs() {
       return lastScanMs;
     },

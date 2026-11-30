@@ -193,7 +193,6 @@ function distSegToSegSq(a0, a1, b0, b1) {
 export function isPoseSafe(anglesDeg, { stations = [], targetStationId = null, spec = ARM_SPEC } = {}) {
   const rad = anglesDeg.map((d) => (d ?? 0) * DEG2RAD);
   const { T0n, frames } = forwardKinematics(rad, spec);
-  const j0 = getTranslation(frames[0]);
   const j1 = getTranslation(frames[1]);
   const j2 = getTranslation(frames[2]);
   const j3 = getTranslation(frames[3]);

@@ -14,6 +14,7 @@ import {
   computeDepthStats,
   sampleSpectralColormap,
 } from '../src/math/spatialImagingMath.js';
+import { multiply, rotationX, rotationY, transformPoint, translation } from '../src/math/mat4.js';
 
 test('SCAN_SECTORS exports canonical fi, fr, be, jp metadata in 2x2 order without leaking program names', () => {
   assert.deepEqual(Object.keys(SCAN_SECTORS), ['fi', 'fr', 'be', 'jp']);
@@ -83,4 +84,23 @@ test('computeDepthStats and sampleSpectralColormap handle bounds and invalid sam
   const p = backProject(100.5, 80.5, 6.0, K);
   const q = project(p, K);
   assert.ok(Math.abs(q.u - 100.5) <= 1e-12 && Math.abs(q.v - 80.5) <= 1e-12 && Math.abs(q.D - 6.0) <= 1e-12);
+});
+
+test('backProjectDepthBuffer matches backProject followed by transformPoint', () => {
+  const K = intrinsicsFromFov(60, 32, 24);
+  // Yaw, pitch and translation so every matrix element takes part.
+  const camera = multiply(translation(3, -2, 7), multiply(rotationY(0.7), rotationX(-0.4)));
+  const depth = Float32Array.from({ length: 32 * 24 }, (_, i) => (i % 11 === 0 ? 0 : 1 + (i % 97) * 0.31));
+  for (const stride of [1, 2]) {
+    const { points, count } = backProjectDepthBuffer(depth, K, camera, { stride, maxDepth: 25 });
+    const expected = [];
+    for (let v = 0; v < 24; v += stride) {
+      for (let u = 0; u < 32; u += stride) {
+        const D = depth[v * 32 + u];
+        if (D > 0 && D <= 25) expected.push(...transformPoint(camera, backProject(u + 0.5, v + 0.5, D, K)));
+      }
+    }
+    assert.equal(count * 3, expected.length);
+    assert.deepEqual(points.subarray(0, count * 3), Float32Array.from(expected));
+  }
 });

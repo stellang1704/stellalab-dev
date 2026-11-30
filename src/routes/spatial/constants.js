@@ -25,13 +25,13 @@ export const RES_PRESETS = [
   { w: 1280, h: 960, stride: 1, label: '1280×960' },
 ];
 
-export function assessResolutionRisk(preset, { lastScanMs, hasFloatRT, renderer }) {
+export function assessResolutionRisk(preset, { lastScanMs, renderer }) {
   if (preset.w < 640) return null;
   const cores = typeof navigator !== 'undefined' ? (navigator.hardwareConcurrency || 4) : 4;
   const mem = typeof navigator !== 'undefined' ? (navigator.deviceMemory || 8) : 8;
   const isCompact = typeof window !== 'undefined' && (window.innerWidth <= 900 || window.innerHeight > window.innerWidth);
   const maxTex = renderer?.capabilities?.maxTextureSize || 4096;
-  const lowSpec = isCompact || !hasFloatRT || cores <= 4 || mem <= 4 || maxTex < 4096 || lastScanMs > 28;
+  const lowSpec = isCompact || cores <= 4 || mem <= 4 || maxTex < 4096 || lastScanMs > 28;
   if (preset.w < 960 && !lowSpec) return null;
   const ptsK = Math.round((preset.w * preset.h) / 1000);
   return `${preset.label} reconstructs ~${ptsK.toLocaleString()}k points per scan via FloatType GPU readback and may cause frame drops or lag on this device.`;
