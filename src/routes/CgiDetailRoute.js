@@ -4,169 +4,51 @@ import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
 import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
-import { cappedDpr } from '../core/viewport.js';
-import { getCgiProjectBySlug } from '../data/cgiProjects.js';
+import { getAdjacentCgiProjects, getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backToTop, offTheme, onResize, cleanupGallery;
+let scene, camera, backToTop, offTheme, cleanupGallery, cleanupPager;
 
-function renderDetailedViewport(canvas, project, theme = getTheme()) {
-  const ctx = canvas.getContext('2d');
-  const w = 1280;
-  const h = 720;
-  const dpr = cappedDpr();
-  const rect = canvas.getBoundingClientRect();
-  const cssW = rect.width > 0 ? rect.width : w;
-  const cssH = rect.height > 0 ? rect.height : h;
-  canvas.width = Math.max(1, Math.round(cssW * dpr));
-  canvas.height = Math.max(1, Math.round(cssH * dpr));
-  ctx.setTransform(canvas.width / w, 0, 0, canvas.height / h, 0, 0);
-  const dark = theme === 'dark';
-
-  // Background
-  const grad = ctx.createRadialGradient(w / 2, h / 2, 80, w / 2, h / 2, w / 1.4);
-  if (dark) {
-    grad.addColorStop(0, '#1E1C28');
-    grad.addColorStop(0.6, '#141418');
-    grad.addColorStop(1, '#0B0B0E');
-  } else {
-    grad.addColorStop(0, '#FFFFFF');
-    grad.addColorStop(0.6, '#F4F4F6');
-    grad.addColorStop(1, '#E8E9EE');
-  }
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Grid system
-  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.04)' : 'rgba(17, 17, 17, 0.055)';
-  ctx.lineWidth = 1;
-  for (let x = 0; x < w; x += 60) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0); ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = 0; y < h; y += 60) {
-    ctx.beginPath();
-    ctx.moveTo(0, y); ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-
-  // Draw technical centerpiece
-  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-
-  // Concentric geometric alignment rings
-  ctx.strokeStyle = dark ? 'rgba(130, 109, 246, 0.25)' : 'rgba(17, 17, 17, 0.16)';
-  ctx.lineWidth = 1.5;
-  [120, 180, 240, 280].forEach((r) => {
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, Math.PI * 2);
-    ctx.stroke();
-  });
-
-  // Crosshairs & focal reticle
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 2;
-  const len = 40;
-  ctx.beginPath();
-  ctx.moveTo(-len, 0); ctx.lineTo(len, 0);
-  ctx.moveTo(0, -len); ctx.lineTo(0, len);
-  ctx.stroke();
-
-  // Corner HUD brackets
-  const bSize = 35;
-  [[-w / 2 + 50, -h / 2 + 50], [w / 2 - 50, -h / 2 + 50], [-w / 2 + 50, h / 2 - 50], [w / 2 - 50, h / 2 - 50]].forEach(([cx, cy]) => {
-    ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.2)' : 'rgba(17, 17, 17, 0.22)';
-    ctx.strokeRect(cx - bSize / 2, cy - bSize / 2, bSize, bSize);
-  });
-
-  // Central glow
-  const coreGlow = ctx.createRadialGradient(0, 0, 10, 0, 0, 180);
-  coreGlow.addColorStop(0, dark ? '#FFFFFF' : 'rgba(99, 70, 232, 0.28)');
-  coreGlow.addColorStop(0.25, dark ? accent : 'rgba(99, 70, 232, 0.12)');
-  coreGlow.addColorStop(1, 'transparent');
-  ctx.fillStyle = coreGlow;
-  ctx.beginPath();
-  ctx.arc(0, 0, 180, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-
-  // Viewport OSD (On-Screen Display) Telemetry
-  ctx.font = '12px "JetBrains Mono", monospace';
-  ctx.fillStyle = dark ? '#A899FA' : '#6346E8';
-  ctx.fillText(`LOOKDEV_VIEWPORT // ${project.title.toUpperCase()}`, 84, 42);
-  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.5)' : 'rgba(17, 17, 17, 0.58)';
-  ctx.fillText(`COLOR_SPACE: ${project.specs.colorSpace}`, 84, 62);
-  ctx.fillText(`RES: ${project.specs.resolution}`, 84, 82);
+/** Image source for a theme; entries without a dark version use the same file in both. */
+function themedImage(entry, theme) {
+  return theme === 'dark' && entry.darkImageUrl ? entry.darkImageUrl : entry.imageUrl;
 }
 
-export function renderGalleryThumb(canvas, item, project, theme = getTheme()) {
-  const ctx = canvas.getContext('2d');
-  const w = (canvas.width = 640);
-  const h = (canvas.height = 360);
-  const dark = theme === 'dark';
+/** `src` for the active theme, plus both sources when a theme change has to swap them. */
+function themedSrcAttributes(entry) {
+  const themes = entry.darkImageUrl ? ` data-light="${entry.imageUrl}" data-dark="${entry.darkImageUrl}"` : '';
+  return `src="${themedImage(entry, getTheme())}"${themes}`;
+}
 
-  ctx.fillStyle = dark ? '#111116' : '#F4F4F6';
-  ctx.fillRect(0, 0, w, h);
+function renderGalleryImage(entry, alt) {
+  const full = themedImage(entry, getTheme());
+  const thumb = toWebflowThumbUrl(full);
+  // Only resized CDN copies need a fallback to the original file.
+  const source = thumb === full
+    ? themedSrcAttributes(entry)
+    : `src="${thumb}" data-fb="${full}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`;
+  return `<img class="cgi-gallery-img" ${source} alt="${alt}" loading="lazy" decoding="async" draggable="false" />`;
+}
 
-  // Background subtle grid
-  ctx.strokeStyle = dark ? 'rgba(255, 255, 255, 0.05)' : 'rgba(17, 17, 17, 0.06)';
-  for (let x = 0; x < w; x += 40) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0); ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = 0; y < h; y += 40) {
-    ctx.beginPath();
-    ctx.moveTo(0, y); ctx.lineTo(w, y);
-    ctx.stroke();
-  }
-
-  // Visual based on tag
-  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
-  ctx.save();
-  ctx.translate(w / 2, h / 2);
-
-  if (item.tag?.toLowerCase().includes('shading') || item.tag?.toLowerCase().includes('macro')) {
-    // Normal map gradient sphere
-    const sphereGrad = ctx.createRadialGradient(-30, -30, 10, 0, 0, 90);
-    if (dark) {
-      sphereGrad.addColorStop(0, '#A899FA');
-      sphereGrad.addColorStop(0.5, '#4F46E5');
-      sphereGrad.addColorStop(1, '#1E1B4B');
-    } else {
-      sphereGrad.addColorStop(0, '#FFFFFF');
-      sphereGrad.addColorStop(0.45, '#8B7AE8');
-      sphereGrad.addColorStop(1, '#2D2748');
-    }
-    ctx.fillStyle = sphereGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 90, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (item.tag?.toLowerCase().includes('comp') || item.tag?.toLowerCase().includes('breakdown')) {
-    // Multi-pass horizontal layer slices
-    [-60, -20, 20, 60].forEach((y, i) => {
-      ctx.fillStyle = i % 2 === 0 ? accent : (dark ? 'rgba(110, 231, 183, 0.4)' : 'rgba(17, 17, 17, 0.16)');
-      ctx.fillRect(-180, y, 360, 24);
-    });
-  } else {
-    // Beauty pass perspective geometry
-    ctx.strokeStyle = dark ? accent : '#111111';
-    ctx.lineWidth = 2;
-    for (let s = 40; s <= 120; s += 30) {
-      ctx.strokeRect(-s, -s * 0.6, s * 2, s * 1.2);
-    }
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-40, -24, 80, 48);
-  }
-
-  ctx.restore();
-
-  ctx.font = '11px "JetBrains Mono", monospace';
-  ctx.fillStyle = dark ? 'rgba(255, 255, 255, 0.4)' : 'rgba(17, 17, 17, 0.5)';
-  ctx.fillText([item.tag?.toUpperCase(), item.id].filter(Boolean).join(' // '), 20, h - 16);
+function renderAssetBudget(assets) {
+  const format = (n) => n.toLocaleString('en-US');
+  const total = (key) => format(assets.reduce((sum, a) => sum + a[key], 0));
+  return `
+    <section class="cgi-section">
+      <h2>Asset Budget</h2>
+      <div class="cgi-budget-wrap">
+        <table class="cgi-budget">
+          <thead>
+            <tr><th scope="col">Asset</th><th scope="col">Triangles</th><th scope="col">Budget</th><th scope="col">Draw Calls</th><th scope="col">Size</th></tr>
+          </thead>
+          <tbody>
+            ${assets.map((a) => `<tr><th scope="row">${a.name}</th><td>${format(a.triangles)}</td><td>${format(a.budget)}</td><td>${a.drawCalls}</td><td>${a.sizeKB} KB</td></tr>`).join('')}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row">Total</th><td>${total('triangles')}</td><td>${total('budget')}</td><td>${total('drawCalls')}</td><td>${total('sizeKB')} KB</td></tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>`;
 }
 
 function toYouTubeEmbedUrl(raw) {
@@ -184,6 +66,65 @@ function toWebflowThumbUrl(url) {
     return url;
   }
   return url.replace(/\.webp$/, '-p-800.webp');
+}
+
+/** One side of the project pager; without a project it renders as an inactive placeholder. */
+function renderPagerLink(project, rel) {
+  const label = rel === 'next' ? 'Next Project →' : '← Previous Project';
+  if (!project) return `<span class="cgi-pager-off" aria-disabled="true">${label}</span>`;
+  const direction = rel === 'next' ? 'Next' : 'Previous';
+  return `<a class="cgi-pager-link" href="/cgi/${project.slug}" data-link rel="${rel}" data-title="${project.title}" aria-label="${direction} project: ${project.title}">${label}</a>`;
+}
+
+/**
+ * Project-title tooltip for the pager. It follows the cursor, below it and towards the side the
+ * link leads to; keyboard focus shows it under the link.
+ */
+function setupPagerTooltip(root) {
+  const links = [...root.querySelectorAll('.cgi-pager-link')];
+  const tip = document.createElement('div');
+  tip.className = 'hud-tooltip cgi-pager-tip';
+  tip.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(tip);
+
+  const hide = () => tip.classList.remove('is-visible');
+  const show = (link, x, y) => {
+    tip.textContent = link.dataset.title;
+    tip.classList.add('is-visible');
+    const left = link.rel === 'prev' ? x - tip.offsetWidth - 8 : x + 14;
+    const below = y + 20;
+    const top = below + tip.offsetHeight + 8 > window.innerHeight ? y - tip.offsetHeight - 12 : below;
+    tip.style.left = `${Math.round(Math.max(8, Math.min(left, window.innerWidth - tip.offsetWidth - 8)))}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  };
+  const showUnder = (link) => {
+    const r = link.getBoundingClientRect();
+    show(link, link.rel === 'prev' ? r.right + 8 : r.left - 14, r.bottom - 12);
+  };
+
+  for (const link of links) {
+    link.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'touch') show(link, e.clientX, e.clientY);
+    });
+    link.addEventListener('pointerleave', hide);
+    link.addEventListener('click', hide);
+    link.addEventListener('focus', () => {
+      if (link.matches(':focus-visible')) showUnder(link);
+    });
+    link.addEventListener('blur', hide);
+  }
+  // Tabbing to the pager scrolls it into view, so a focused link keeps its tooltip.
+  const onScroll = () => {
+    const focused = links.find((link) => link.matches(':focus-visible'));
+    if (focused) showUnder(focused);
+    else hide();
+  };
+  window.addEventListener('scroll', onScroll, { passive: true });
+
+  return () => {
+    window.removeEventListener('scroll', onScroll);
+    tip.remove();
+  };
 }
 
 function setupGalleryInteractions(root, project) {
@@ -255,21 +196,19 @@ function setupGalleryInteractions(root, project) {
     const idx = Number(itemEl.dataset.index);
     const entry = project.gallery[idx];
     if (!entry) return;
-    const canvas = itemEl.querySelector('canvas');
-    const src = entry.imageUrl || (canvas ? canvas.toDataURL('image/png') : '');
-    if (!src) return;
+    const src = themedImage(entry, getTheme());
 
     closeLightbox();
     const box = document.createElement('div');
     box.className = 'cgi-lightbox';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', entry.title);
+    const alt = itemEl.dataset.alt;
+    box.setAttribute('aria-label', alt);
     box.innerHTML = `
       <button type="button" class="cgi-lightbox-close" aria-label="Close preview">&times;</button>
       <div class="cgi-lightbox-stage">
-        <img class="cgi-lightbox-img" src="${src}" alt="${escapeHtml(entry.title)}" />
-        <p class="cgi-lightbox-caption">${String(idx + 1).padStart(2, '0')} · ${escapeHtml(entry.title)}</p>
+        <img class="cgi-lightbox-img" src="${src}" alt="${escapeHtml(alt)}" />
       </div>
     `;
     box.addEventListener('click', (ev) => {
@@ -352,6 +291,13 @@ export default {
     }
 
     const embedUrl = toYouTubeEmbedUrl(project.videoUrl);
+    const { prev, next } = getAdjacentCgiProjects(project.slug);
+    const specRows = project.specRows ?? [
+      ['Render Engine', project.specs.renderer],
+      ['Color Management', project.specs.colorSpace],
+      ['Native Resolution', project.specs.resolution],
+      ['Multi-Pass AOVs', project.specs.passes],
+    ];
 
     root.innerHTML = `
       <div class="cgi-dot-bg" aria-hidden="true"></div>
@@ -390,7 +336,7 @@ export default {
           ${
             embedUrl
               ? `<iframe class="cgi-viewport-video" src="${embedUrl}" title="${project.title} — YouTube Video" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen loading="lazy"></iframe>`
-              : `<canvas id="cgi-main-canvas" class="cgi-viewport-canvas"></canvas>`
+              : `<img class="cgi-viewport-image" ${themedSrcAttributes(project.hero)} alt="${project.title}, overview" decoding="async" />`
           }
         </div>
 
@@ -403,14 +349,15 @@ export default {
             </section>
 
             <section class="cgi-section">
-              <h2>LookDev &amp; Lighting Challenge</h2>
+              <h2>${project.headings?.challenge ?? 'LookDev &amp; Lighting Challenge'}</h2>
               <p>${project.challenge}</p>
             </section>
 
             <section class="cgi-section">
-              <h2>Technical &amp; Compositing Approach</h2>
+              <h2>${project.headings?.approach ?? 'Technical &amp; Compositing Approach'}</h2>
               <p>${project.technicalApproach}</p>
             </section>
+            ${project.assets ? renderAssetBudget(project.assets) : ''}
 
             <section class="cgi-section">
               <h2>Core Techniques &amp; Skills</h2>
@@ -424,22 +371,7 @@ export default {
             <div class="cgi-specs-card">
               <h3>Technical Specifications</h3>
               <div class="cgi-specs-list">
-                <div class="cgi-specs-row">
-                  <span>Render Engine</span>
-                  <span>${project.specs.renderer}</span>
-                </div>
-                <div class="cgi-specs-row">
-                  <span>Color Management</span>
-                  <span>${project.specs.colorSpace}</span>
-                </div>
-                <div class="cgi-specs-row">
-                  <span>Native Resolution</span>
-                  <span>${project.specs.resolution}</span>
-                </div>
-                <div class="cgi-specs-row">
-                  <span>Multi-Pass AOVs</span>
-                  <span>${project.specs.passes}</span>
-                </div>
+                ${specRows.map(([label, value]) => `<div class="cgi-specs-row"><span>${label}</span><span>${value}</span></div>`).join('')}
               </div>
             </div>
           </aside>
@@ -463,46 +395,24 @@ export default {
               ${project.gallery
                 .map(
                   (g, idx) => `
-                <figure class="cgi-gallery-item" data-index="${idx}" role="button" tabindex="0" aria-label="Zoom ${g.title}">
+                <figure class="cgi-gallery-item" data-index="${idx}" data-alt="${project.title}, image ${idx + 1}" role="button" tabindex="0" aria-label="Zoom image ${idx + 1}">
                   <div class="cgi-gallery-media">
-                    ${
-                      g.imageUrl
-                        ? `<img class="cgi-gallery-img" src="${toWebflowThumbUrl(g.imageUrl)}" data-fb="${g.imageUrl}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}" alt="${g.title}" loading="lazy" decoding="async" draggable="false" />`
-                        : `<canvas class="cgi-gallery-canvas" data-id="${g.id}"></canvas>`
-                    }
+                    ${renderGalleryImage(g, `${project.title}, image ${idx + 1}`)}
                   </div>
-                  <figcaption class="cgi-gallery-info">
-                    <h4><span class="cgi-gallery-num">${String(idx + 1).padStart(2, '0')}</span> ${g.title}</h4>
-                  </figcaption>
                 </figure>`
                 )
                 .join('')}
             </div>
           </div>
         </section>
+
+        <nav class="cgi-pager" aria-label="More CGI projects">
+          ${renderPagerLink(prev, 'prev')}
+          ${renderPagerLink(next, 'next')}
+        </nav>
       </div>
       ${renderBackToTopButton('cgi-detail-top-btn')}
     `;
-
-    const renderAllCanvases = (theme) => {
-      const mainCanvas = root.querySelector('#cgi-main-canvas');
-      if (mainCanvas) renderDetailedViewport(mainCanvas, project, theme);
-      root.querySelectorAll('.cgi-gallery-canvas').forEach((cv) => {
-        const gId = cv.dataset.id;
-        const gItem = project.gallery.find((item) => item.id === gId);
-        if (gItem) renderGalleryThumb(cv, gItem, project, theme);
-      });
-    };
-    renderAllCanvases(getTheme());
-    let resizeRaf = 0;
-    onResize = () => {
-      if (resizeRaf) return;
-      resizeRaf = window.requestAnimationFrame(() => {
-        resizeRaf = 0;
-        renderAllCanvases(getTheme());
-      });
-    };
-    window.addEventListener('resize', onResize);
 
     // Clean Studio Minimal backdrop (ambient radial glow rendered via .cgi-studio-bg)
     const bgHex = getBackdropHex();
@@ -514,7 +424,9 @@ export default {
 
     offTheme = onThemeChange((t) => {
       scene?.background.setHex(getBackdropHex(t));
-      renderAllCanvases(t);
+      root.querySelectorAll('img[data-dark]').forEach((img) => {
+        img.src = t === 'dark' ? img.dataset.dark : img.dataset.light;
+      });
     });
 
     sm.setView({ scene, camera });
@@ -526,6 +438,7 @@ export default {
     );
 
     cleanupGallery = setupGalleryInteractions(root, project);
+    cleanupPager = setupPagerTooltip(root);
 
     gsap.set('.cgi-detail-header, .cgi-viewport, .cgi-content-grid, .cgi-gallery', { y: 20, autoAlpha: 0 });
   },
@@ -542,10 +455,8 @@ export default {
   unmount() {
     cleanupGallery?.();
     cleanupGallery = null;
-    if (onResize) {
-      window.removeEventListener('resize', onResize);
-      onResize = null;
-    }
+    cleanupPager?.();
+    cleanupPager = null;
     offTheme?.();
     offTheme = null;
     backToTop?.destroy();

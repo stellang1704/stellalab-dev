@@ -1,6 +1,6 @@
 /**
  * STELLALAB.DEV — CGI & LookDev Portfolio Data
- * Curated archive of 5 core production disciplines from stella-techart.webflow.io + 1 LookDev study.
+ * Curated archive of 5 core production disciplines from stella-techart.webflow.io + 1 real-time asset breakdown.
  */
 
 export const CGI_CATEGORIES = [
@@ -10,8 +10,21 @@ export const CGI_CATEGORIES = [
   'Exterior Archviz',
   'Commercial Projects',
   'Mixed-Reality',
-  'LookDev & Experimental',
+  'Real-Time Assets',
 ];
+
+const BREAKDOWN_DIR = '/images/cgi/beneath-the-surface';
+const themedRender = (name) => ({ imageUrl: `${BREAKDOWN_DIR}/${name}-light.webp`, darkImageUrl: `${BREAKDOWN_DIR}/${name}-dark.webp` });
+
+// Measured from the shipped files (tests/cgi.test.js checks them); budgets come from export_spatial_glb.py.
+const BREAKDOWN_ASSETS = [
+  { id: 'drone', name: 'Drone', file: '/models/spatial/drone.glb', triangles: 37340, budget: 60000, drawCalls: 15, sizeKB: 214 },
+  { id: 'sector-fi', name: 'Diorama FI', file: '/models/spatial/sector_fi.glb', triangles: 10108, budget: 35000, drawCalls: 7, sizeKB: 67 },
+  { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 9852, budget: 35000, drawCalls: 7, sizeKB: 60 },
+  { id: 'sector-be', name: 'Diorama BE', file: '/models/spatial/sector_be.glb', triangles: 6288, budget: 35000, drawCalls: 6, sizeKB: 35 },
+  { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 14348, budget: 35000, drawCalls: 7, sizeKB: 76 },
+];
+const breakdownTotal = (key) => BREAKDOWN_ASSETS.reduce((sum, a) => sum + a[key], 0);
 
 export const CGI_PROJECTS = [
   {
@@ -38,29 +51,29 @@ export const CGI_PROJECTS = [
       passes: 'Albedo, Normal, Metallic/Roughness Mask, Baked Lightmap',
     },
     gallery: [
-      { id: 'ca-1', title: 'Stylized Floating Sanctuary', caption: 'Modular fantasy hub environment lit for real-time Unity URP.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c209c8cbba0a03fd9ac7ff_main%20(1).webp' },
-      { id: 'ca-2', title: 'Maple Forest Biome', caption: 'Instanced foliage and warm autumn color palette for exploration.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efef35ea246b9a494f_maple.webp' },
-      { id: 'ca-3', title: 'Characters & Creatures Sheet', caption: 'Low-poly stylized character and monster lineup with shared atlases.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef33bb2d0b0dfdeecc_mons%20and%20chars.webp' },
-      { id: 'ca-4', title: 'Overworld Level Layout', caption: 'Top-down terrain blockout and pathing across modular zones.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef7f777c56de40f5d0_maple%20map.webp' },
-      { id: 'ca-5', title: 'Expanded Citadel Keep', caption: 'Fortress architecture built from reusable trim-sheet stone kits.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc135e1a05c171f4f_castle_expanded2.webp' },
-      { id: 'ca-6', title: 'LTM Arena Prototype', caption: 'Compact combat stage tuned for low draw-call mobile batching.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efb9aeb649d0a51037_ltm.webp' },
-      { id: 'ca-7', title: 'Stylized Avatar Collection I', caption: 'Batch-rendered mask character variants sharing unified shaders.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef2bfd764934cb150c_mask.webp' },
-      { id: 'ca-8', title: 'Stylized Avatar Collection II', caption: 'Modular wizard headgear and accessory combinations.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efd608b6e3c1306c74_wizards.webp' },
-      { id: 'ca-9', title: 'Stylized Avatar Collection III', caption: 'High-contrast stylized character grid with palette swaps.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efaf4328ddcabaef91_nakapepe.webp' },
-      { id: 'ca-10', title: 'Alpha Biome Study I', caption: 'Early lighting and fog density pass for stylized level mood.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef116d59946c5d286b_alpha1.webp' },
-      { id: 'ca-11', title: 'Alpha Biome Study II', caption: 'Secondary camera angle verifying silhouette readability.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef59e8358b783add81_alpha2.webp' },
-      { id: 'ca-12', title: 'Urban Blockout District', caption: 'Low-poly city grid optimized for real-time web traversal.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef75691b56c18aecaf_city.webp' },
-      { id: 'ca-13', title: 'Urban District Night Pass', caption: 'Emissive signage and baked ambient bounce across city props.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efd9e8f4ef9416ff7e_city2.webp' },
-      { id: 'ca-14', title: 'Dragon Creature Asset', caption: 'Game-ready creature mesh with clean edge flow for rigging.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef86c81e3558a1bcf7_dragon.webp' },
-      { id: 'ca-15', title: 'Collectible Egg Prop', caption: 'Hero prop look-dev with stylized roughness and specular highlights.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef3dceaab3f94b4358_egg.webp' },
-      { id: 'ca-16', title: 'Voxel Character Integration', caption: 'Engine-ready voxel character rigs with flat-shaded lighting.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef31d28bbe6a14fe02_meebit.webp' },
-      { id: 'ca-17', title: 'Town Hub Environment', caption: 'Social hub plaza built with modular facades and foliage kits.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239f8dae5a00d029d1436_town.webp' },
-      { id: 'ca-18', title: 'Stadium Event Arena', caption: 'Large-scale sports arena using instanced seating and trim textures.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c23ab54f3162c759d1374e_worldcup.webp' },
-      { id: 'ca-19', title: 'Stylized Interior Cabin', caption: 'Compact interior scene with baked GI and warm point lights.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c23ab502b2772caac03989_house.webp' },
-      { id: 'ca-20', title: 'Neon Street Corridor', caption: 'Compact street slice balancing emissive signs and wet pavement.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc135e1a05c171f41_street.webp' },
-      { id: 'ca-21', title: 'Modular Brick World', caption: 'Snap-grid block assets structured for rapid level assembly.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef4f3162c759d11eb2_lego2.webp' },
-      { id: 'ca-22', title: 'Celestial Whale Creature', caption: 'Hero flying creature silhouette with translucent fin shading.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc0652dd107d5b343_whale.webp' },
-      { id: 'ca-23', title: 'Synthwave Horizon Stage', caption: 'Stylized retro-futuristic landscape lit with gradient sky shaders.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef92c496e622e4a737_synth.webp' },
+      { id: 'ca-1', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c209c8cbba0a03fd9ac7ff_main%20(1).webp' },
+      { id: 'ca-2', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efef35ea246b9a494f_maple.webp' },
+      { id: 'ca-3', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef33bb2d0b0dfdeecc_mons%20and%20chars.webp' },
+      { id: 'ca-4', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef7f777c56de40f5d0_maple%20map.webp' },
+      { id: 'ca-5', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc135e1a05c171f4f_castle_expanded2.webp' },
+      { id: 'ca-6', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efb9aeb649d0a51037_ltm.webp' },
+      { id: 'ca-7', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef2bfd764934cb150c_mask.webp' },
+      { id: 'ca-8', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efd608b6e3c1306c74_wizards.webp' },
+      { id: 'ca-9', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efaf4328ddcabaef91_nakapepe.webp' },
+      { id: 'ca-10', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef116d59946c5d286b_alpha1.webp' },
+      { id: 'ca-11', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef59e8358b783add81_alpha2.webp' },
+      { id: 'ca-12', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef75691b56c18aecaf_city.webp' },
+      { id: 'ca-13', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efd9e8f4ef9416ff7e_city2.webp' },
+      { id: 'ca-14', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef86c81e3558a1bcf7_dragon.webp' },
+      { id: 'ca-15', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef3dceaab3f94b4358_egg.webp' },
+      { id: 'ca-16', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef31d28bbe6a14fe02_meebit.webp' },
+      { id: 'ca-17', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239f8dae5a00d029d1436_town.webp' },
+      { id: 'ca-18', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c23ab54f3162c759d1374e_worldcup.webp' },
+      { id: 'ca-19', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c23ab502b2772caac03989_house.webp' },
+      { id: 'ca-20', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc135e1a05c171f41_street.webp' },
+      { id: 'ca-21', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef4f3162c759d11eb2_lego2.webp' },
+      { id: 'ca-22', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239efc0652dd107d5b343_whale.webp' },
+      { id: 'ca-23', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69c239ef92c496e622e4a737_synth.webp' },
     ],
   },
   {
@@ -81,32 +94,32 @@ export const CGI_PROJECTS = [
     challenge: `Balancing bright exterior daylight streaming through floor-to-ceiling glass against subtle interior shadow gradients without clipping highlights or losing tactile fabric and stone micro-detail.`,
     technicalApproach: `Layered lighting, subtle reflections, and strategic shadowing guide the viewer's eye through the space, emphasizing both depth and scale while highlighting key design features.`,
     specs: {
-      renderer: 'Cycles / Corona / V-Ray',
+      renderer: 'Blender Cycles',
       colorSpace: 'ACEScg Linear',
       resolution: '3840 × 2160 UHD',
       passes: 'Beauty, Diffuse Indirect, Specular Gloss, Z-Depth',
     },
     gallery: [
-      { id: 'gh-1', title: 'Double-Height Living Pavilion', caption: 'Open-plan living room flooded with soft daylight through curtain walls.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d03_living_03.webp' },
-      { id: 'gh-2', title: 'Foyer Entry & Fluted Glass', caption: 'Reflective glass partitions and warm timber paneling at the entrance.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d16_foyer_01.webp' },
-      { id: 'gh-3', title: 'Foyer Cove Lighting Study', caption: 'Recessed ceiling coves framing dark wood millwork and pendant brass.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2d_foyer_02.webp' },
-      { id: 'gh-4', title: 'Foyer Material Contrast', caption: 'Polished stone flooring meeting matte upholstery and bronze trim.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0c_foyer_03.webp' },
-      { id: 'gh-5', title: 'Living Lounge Perspective', caption: 'Textured bouclé seating anchored beneath natural sky bounce.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d04_living_01.webp' },
-      { id: 'gh-6', title: 'Living Mezzanine Framing', caption: 'Vertical sightlines connecting the double-height ceiling and staircase.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d14_living_02.webp' },
-      { id: 'gh-7', title: 'Dining Area & Island', caption: 'Natural stone dining table lit by sculptural linear suspension.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d1a_dining_02.webp' },
-      { id: 'gh-8', title: 'Dining Table Detail', caption: 'Subtle specular reflections across marble veining and glassware.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d08_dining_03.webp' },
-      { id: 'gh-9', title: 'Dining & Kitchen Vista', caption: 'Balanced warm-cool contrast between interior fixtures and daylight.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d10_dining_01.webp' },
-      { id: 'gh-10', title: 'Corridor Gallery Axis', caption: 'Linear wall-wash lighting guiding movement along the upper hall.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2f_corridor_02.webp' },
-      { id: 'gh-11', title: 'Corridor Timber Perspective', caption: 'Warm indirect bounce along continuous walnut cabinetry.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d12_corridor_01.webp' },
-      { id: 'gh-12', title: 'Corridor Threshold Study', caption: 'Framed doorway depth with soft floor-level shadow gradients.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d05_corridor_03.webp' },
-      { id: 'gh-13', title: 'Corridor Artwork Alcove', caption: 'Focused accent spot illuminating textured relief wall art.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d1c_corridor_04.webp' },
-      { id: 'gh-14', title: 'Corridor Glass Reflection', caption: 'Layered transparency and subtle fresnel sheen on glass doors.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0e_corridor_05.webp' },
-      { id: 'gh-15', title: 'Corridor Evening Mood', caption: 'Low-key architectural lighting emphasizing warm wood grain.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d30_corridor_06.webp' },
-      { id: 'gh-16', title: 'Corridor Stair Transition', caption: 'Clean geometric shadow lines across stone treads and handrails.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d06_corridor_07.webp' },
-      { id: 'gh-17', title: 'Master Suite Overview', caption: 'Calm neutral textiles paired with diffused sheer-curtain daylight.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2e_bedroom_01.webp' },
-      { id: 'gh-18', title: 'Master Suite Bedside Glow', caption: 'Warm bedside pendants balancing cool twilight window light.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d18_bedroom_03.webp' },
-      { id: 'gh-19', title: 'Master Suite Materiality', caption: 'Layered linen folds, timber headboard, and brushed bronze accents.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d07_bedroom_02.webp' },
-      { id: 'gh-20', title: 'Master Suite Window Vista', caption: 'Expansive skyline framing with soft ambient interior fill.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0a_bedroom_04.webp' },
+      { id: 'gh-1', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d03_living_03.webp' },
+      { id: 'gh-2', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d16_foyer_01.webp' },
+      { id: 'gh-3', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2d_foyer_02.webp' },
+      { id: 'gh-4', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0c_foyer_03.webp' },
+      { id: 'gh-5', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d04_living_01.webp' },
+      { id: 'gh-6', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d14_living_02.webp' },
+      { id: 'gh-7', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d1a_dining_02.webp' },
+      { id: 'gh-8', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d08_dining_03.webp' },
+      { id: 'gh-9', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d10_dining_01.webp' },
+      { id: 'gh-10', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2f_corridor_02.webp' },
+      { id: 'gh-11', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d12_corridor_01.webp' },
+      { id: 'gh-12', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d05_corridor_03.webp' },
+      { id: 'gh-13', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d1c_corridor_04.webp' },
+      { id: 'gh-14', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0e_corridor_05.webp' },
+      { id: 'gh-15', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d30_corridor_06.webp' },
+      { id: 'gh-16', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d06_corridor_07.webp' },
+      { id: 'gh-17', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d2e_bedroom_01.webp' },
+      { id: 'gh-18', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d18_bedroom_03.webp' },
+      { id: 'gh-19', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d07_bedroom_02.webp' },
+      { id: 'gh-20', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d0a_bedroom_04.webp' },
     ],
   },
   {
@@ -127,7 +140,7 @@ export const CGI_PROJECTS = [
     challenge: `Integrating dense vegetation scattering and reflective water planes with crisp architectural geometry while keeping natural sun-sky contrast believable across wide outdoor vistas.`,
     technicalApproach: `Carefully selected materials, such as stone, wood, and glass, interact with daylight and shadow to highlight textures and create depth, while landscaping and water features guide the viewer through outdoor spaces.`,
     specs: {
-      renderer: 'Cycles / Unreal / Lumion',
+      renderer: 'Cycles / Unreal',
       colorSpace: 'ACEScg Linear',
       resolution: '3840 × 2160 UHD',
       passes: 'Beauty, Sky/Sun Direct, Foliage Translucency, Mist Z-Depth',
@@ -148,31 +161,7 @@ export const CGI_PROJECTS = [
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515c65_HighresScreenshot00013.webp',
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515c83_HighresScreenshot00015.webp',
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515c7f_HighresScreenshot00016.webp',
-    ].map((imageUrl, idx) => {
-      const titles = [
-        'Hillside Retreat Panorama',
-        'Terrace & Water Reflection',
-        'Approach Pathway & Greenery',
-        'Timber & Stone Facade',
-        'Courtyard Canopy Shadows',
-        'Garden Pavilion Elevation',
-        'Poolside Daylight Study',
-        'Cantilever Roof Overhang',
-        'Landscape Topography Blend',
-        'Outdoor Lounge & Mist',
-        'Botanical Border Detail',
-        'Glazed Facade Transparency',
-        'Golden Hour Hillside Glow',
-        'Stepping Stone Walkway',
-        'Dusk Exterior Atmosphere',
-      ];
-      return {
-        id: `en-${idx + 1}`,
-        title: titles[idx] || `Exterior Study ${idx + 1}`,
-        caption: 'Contemporary architecture harmonizing stone, timber, glass, and terrain.',
-        imageUrl,
-      };
-    }),
+    ].map((imageUrl, idx) => ({ id: `en-${idx + 1}`, imageUrl })),
   },
   {
     id: '04',
@@ -192,7 +181,7 @@ export const CGI_PROJECTS = [
     challenge: `Delivering ultra-clean specular highlights on precision metals, glass, and coated surfaces while maintaining dramatic pacing and brand-consistent color harmony.`,
     technicalApproach: `By carefully crafting camera movements, material realism, and visual effects, the campaigns bring concepts to life in a way that captivates audiences and highlights the unique identity of each brand.`,
     specs: {
-      renderer: 'Octane / Cycles',
+      renderer: 'Cycles',
       colorSpace: 'ACEScg 32-bit EXR',
       resolution: '3840 × 2160 @ 60 FPS',
       passes: 'Beauty, Specular Rim, Reflection, Cryptomatte, Motion Vector',
@@ -223,14 +212,7 @@ export const CGI_PROJECTS = [
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cb7_23.webp',
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515c98_24.webp',
       'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cb3_25.webp',
-    ].map((imageUrl, idx) => ({
-      id: `sv-${idx + 1}`,
-      title: idx === 0 ? 'Bambu Lab H2D Hero Shot' : `Commercial TVC Beat ${String(idx).padStart(2, '0')}`,
-      caption: idx === 0
-        ? 'Precision hardware packshot with studio rim lighting and glass clarity.'
-        : 'Cinematic product framing, specular control, and ACEScg look-dev.',
-      imageUrl,
-    })),
+    ].map((imageUrl, idx) => ({ id: `sv-${idx + 1}`, imageUrl })),
   },
   {
     id: '05',
@@ -256,53 +238,60 @@ export const CGI_PROJECTS = [
       passes: 'CG Beauty, Shadow Catcher, Ambient Occlusion, Z-Depth',
     },
     gallery: [
-      { id: 'bw-1', title: 'Mixed-Reality Key Visual', caption: 'Hero CG integration anchored to real-world architecture and sky.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd2_main.webp' },
-      { id: 'bw-2', title: 'Lamborghini Vertical FOOH I', caption: 'Matched street reflections and shadow-catcher contact on asphalt.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd3_20240415_Lamborghini_Video_02_verticle_v1.mp4.00_00_00_00.Still004.webp' },
-      { id: 'bw-3', title: 'Lamborghini Vertical FOOH II', caption: 'Dynamic camera track preserving automotive clearcoat speculars.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d02_20240415_Lamborghini_Video_02_verticle_v1.mp4.00_00_11_01.Still007.webp' },
-      { id: 'bw-4', title: 'Revuelto 60fps Sequence I', caption: 'High-speed CG vehicle composited into urban live-action plate.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfc_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_03_30.Still004.webp' },
-      { id: 'bw-5', title: 'Revuelto 60fps Sequence II', caption: 'Motion-blurred wheel pass and HDRI street light matching.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cf9_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_05_22.Still005.webp' },
-      { id: 'bw-6', title: 'Revuelto 60fps Sequence III', caption: 'Color-matched rear three-quarter composite under dusk lighting.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515ce6_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_07_02.Still006.webp' },
-      { id: 'bw-7', title: 'Aquafina Spatial FOOH I', caption: 'Large-scale refractive water & bottle installation in city frame.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfe_AQUAFINA.mp4.00_00_08_02.Still009.webp' },
-      { id: 'bw-8', title: 'Aquafina Spatial FOOH II', caption: 'Aerial perspective solve with daylight caustic reflections.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d01_AQUAFINA.mp4.00_00_14_06.Still012.webp' },
-      { id: 'bw-9', title: 'Samsung Bespoke Hanoi I', caption: 'Architectural facade takeover with matched sunlit shadows.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cff_SSBespoke_HN_animation_v6_h264_highres.mp4.00_00_04_01.Still005.webp' },
-      { id: 'bw-10', title: 'Samsung Bespoke Hanoi II', caption: 'Close-up glass appliance reveal integrated onto street plate.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d00_SSBespoke_HN_animation_v6_h264_highres.mp4.00_00_21_08.Still010.webp' },
-      { id: 'bw-11', title: 'Samsung Bespoke Saigon I', caption: 'Urban landmark matchmove with calibrated ambient occlusion.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfa_SSBespoke_SG_animation_v5_h264_highres.mp4.00_00_05_11.Still004.webp' },
-      { id: 'bw-12', title: 'Samsung Bespoke Saigon II', caption: 'Wide-angle FOOH composite preserving city depth and haze.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfb_SSBespoke_SG_animation_v5_h264_highres.mp4.00_00_20_14.Still008.webp' },
-      { id: 'bw-13', title: 'TPBank Mixed-Reality Spot I', caption: '3D brand installation tracked onto outdoor commercial plaza.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd4_TPBANK_MASTER_H264_20240128.mp4.00_00_06_20.Still009.webp' },
-      { id: 'bw-14', title: 'TPBank Mixed-Reality Spot II', caption: 'Mid-motion parallax composite with lens-matched grain.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfd_TPBANK_MASTER_H264_20240128.mp4.00_00_08_06.Still010.webp' },
-      { id: 'bw-15', title: 'TPBank Mixed-Reality Spot III', caption: 'Final hero lockup grounded with soft contact shadows.', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515ce7_TPBANK_MASTER_H264_20240128.mp4.00_00_12_06.Still012.webp' },
+      { id: 'bw-1', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd2_main.webp' },
+      { id: 'bw-2', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd3_20240415_Lamborghini_Video_02_verticle_v1.mp4.00_00_00_00.Still004.webp' },
+      { id: 'bw-3', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d02_20240415_Lamborghini_Video_02_verticle_v1.mp4.00_00_11_01.Still007.webp' },
+      { id: 'bw-4', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfc_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_03_30.Still004.webp' },
+      { id: 'bw-5', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cf9_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_05_22.Still005.webp' },
+      { id: 'bw-6', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515ce6_20240523_Revuelto_extended_wMusic_4k_60fps.mp4.00_00_07_02.Still006.webp' },
+      { id: 'bw-7', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfe_AQUAFINA.mp4.00_00_08_02.Still009.webp' },
+      { id: 'bw-8', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d01_AQUAFINA.mp4.00_00_14_06.Still012.webp' },
+      { id: 'bw-9', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cff_SSBespoke_HN_animation_v6_h264_highres.mp4.00_00_04_01.Still005.webp' },
+      { id: 'bw-10', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515d00_SSBespoke_HN_animation_v6_h264_highres.mp4.00_00_21_08.Still010.webp' },
+      { id: 'bw-11', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfa_SSBespoke_SG_animation_v5_h264_highres.mp4.00_00_05_11.Still004.webp' },
+      { id: 'bw-12', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfb_SSBespoke_SG_animation_v5_h264_highres.mp4.00_00_20_14.Still008.webp' },
+      { id: 'bw-13', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cd4_TPBANK_MASTER_H264_20240128.mp4.00_00_06_20.Still009.webp' },
+      { id: 'bw-14', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515cfd_TPBANK_MASTER_H264_20240128.mp4.00_00_08_06.Still010.webp' },
+      { id: 'bw-15', imageUrl: 'https://cdn.prod.website-files.com/69be6403ec4fd90aed515a0e/69be6403ec4fd90aed515ce7_TPBANK_MASTER_H264_20240128.mp4.00_00_12_06.Still012.webp' },
     ],
   },
   {
     id: '06',
-    slug: 'prism-synesthesia',
-    title: 'Prism Synesthesia',
-    subtitle: 'Experimental Refractive Optics, Caustics & LookDev Studies',
-    category: 'LookDev & Experimental',
-    client: 'Internal LookDev R&D',
-    year: '2025',
-    summary: 'Experimental look development investigating spectral chromatic dispersion, internal refractive caustics, and procedural shader harmonies.',
-    skills: ['Spectral Dispersion', 'Procedural Shading', 'Volumetric Lighting', 'Color Harmony', 'Multi-Pass Compositing'],
-    deliverables: ['LookDev Shader Library', 'Spectral Caustic Loop', 'Grading Breakdown'],
+    slug: 'beneath-the-surface',
+    title: 'Beneath the Surface',
+    subtitle: 'Geometry and delivery budgets of the models behind the Spatial Imaging prototype.',
+    category: 'Real-Time Assets',
+    client: 'Spatial Imaging research prototype',
+    year: '2026',
+    summary: 'A drone and four miniature city dioramas shown as clay and wireframe renders, with triangle counts, draw calls and file sizes measured from the shipped files.',
+    skills: ['Design Direction', 'Real-Time Budgets', 'GLB & Draco Delivery', 'Pivot & Naming Contracts', 'AI-Assisted Scripting'],
+    deliverables: ['Five Real-Time Models', 'Clay & Wireframe Renders', 'Asset Budget Table'],
     videoUrl: '',
     featured: false,
     accent: '#826DF6',
-    overview: `An experimental LookDev playground exploring physical glass dispersion (Abbe numbers), volumetric light scattering, and procedural surface patterns driven by color theory.`,
-    challenge: `Capturing clean internal caustic reflections and spectral RGB splits without excessive path-tracing noise or blown-out highlight clipping.`,
-    technicalApproach: `Separated RGB wavelength refraction passes with calibrated IOR offsets (1.51–1.54) and composited volumetric glow, caustic highlights, and subtle optical grain.`,
-    specs: {
-      renderer: 'Octane / Cycles Spectral',
-      colorSpace: 'ACEScg 32-bit Float',
-      resolution: '3840 × 2160 UHD',
-      passes: 'Spectral Transmission, Caustics, Volume Scattering, Specular',
-    },
-    gallery: [
-      { id: 'ps-1', title: 'Spectral Crystal Dispersion', caption: 'Prismatic refraction splitting collimated white beams into clean spectral bands.', imageUrl: '' },
-      { id: 'ps-2', title: 'Volumetric Caustic Lattice', caption: 'Suspended glass volumes focusing light ribbons through atmospheric haze.', imageUrl: '' },
+    overview: `The drone and the four city dioramas that the Spatial Imaging prototype scans in real time. I directed their design and reviewed each model; the Blender Python scripts that generate and export them were written with AI assistance.`,
+    challenge: `Each file has to load quickly in a browser and stay readable at miniature scale, within a budget of 60,000 triangles for the drone and 35,000 for each diorama.`,
+    technicalApproach: `Blender Python scripts build the source files. The export script checks required nodes, unit scale and the rotor and gimbal pivots, then writes Draco-compressed GLB files without materials, which the web app assigns at run time. The renders here come from those shipped files under neutral studio lighting; parked vehicles are left out of the images but included in the counts.`,
+    headings: { challenge: 'Budget & Readability Challenge', approach: 'Build & Export Pipeline' },
+    specRows: [
+      ['Authoring', 'Blender Python scripts'],
+      ['Delivery Format', 'GLB, Draco compression'],
+      ['Geometry', `${breakdownTotal('triangles').toLocaleString('en-US')} triangles, ${breakdownTotal('drawCalls')} draw calls`],
+      ['Textures & Materials', 'None in the files'],
+      ['My Role', 'Design direction and review; scripts co-written with AI'],
     ],
+    assets: BREAKDOWN_ASSETS,
+    hero: themedRender('hero'),
+    gallery: BREAKDOWN_ASSETS.map(({ id }) => ({ id: `rt-${id}`, ...themedRender(`${id}-split`) })),
   },
 ];
 
 export function getCgiProjectBySlug(slug) {
   return CGI_PROJECTS.find((p) => p.slug === slug);
+}
+
+/** Previous and next projects in catalog order; undefined past either end. */
+export function getAdjacentCgiProjects(slug) {
+  const index = CGI_PROJECTS.findIndex((p) => p.slug === slug);
+  return { prev: CGI_PROJECTS[index - 1], next: CGI_PROJECTS[index + 1] };
 }

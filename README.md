@@ -17,7 +17,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 | **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | `uv1` lightmap switching across 4 curated lighting states (`High Noon`, `Natural Daylight`, `Golden Hour`, `Night Gathering`), runtime direct solar irradiance (`PCFShadowMap`) + smooth horizon fade, 3-mode interactive tour (`Cutaway`, `Raycast`, `FPS`) + WebXR `immersive-vr` teleportation, relative illuminance false-color heatmap (visualization proxy, clay override, `aoMap = null`), and linear-space $1/d^2 \cdot \cos\theta$ validation |
 | **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | Real-time `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector matte maquette dioramas, live 2D Z-depth sensor feed, OpenGL pixel-center (`+0.5`) back-projection ($-Z$ fwd, $+Y$ up) with preallocated scan buffers, and `FloatType` calibration-plane invertibility ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
 | **03** | **Articulated Robotic Arm** | Forward & Inverse Kinematics | Studio-lit 4-DOF optical breadboard arm visualizer, Float64 $4 \times 4$ FK chain ($T_0^n$) & closed-form 4-DOF positional IK cross-checked against analytic poses & `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), toggleable X-ray ghost-shell view with kinematic skeleton, trajectory trail overlay, and click-to-inspect horizontal reach & nominal static-moment HUD |
-| **04** | **CGI & LookDev Portfolio** | CGI Portfolio · Archviz · Mixed-Reality | Curated 6-project production archive (`Core Axis` game environments, `The Glass Horizon` interior archviz, `Echoes of Nature` exterior archviz, `Synthetic Visions` commercial TVCs, `Between Worlds` mixed-reality VFX, and `Prism Synesthesia` spectral LookDev) with YouTube reels & horizontal lightbox gallery |
+| **04** | **CGI & LookDev Portfolio** | CGI Portfolio · Archviz · Mixed-Reality | Curated 6-project production archive (`Core Axis` game environments, `The Glass Horizon` interior archviz, `Echoes of Nature` exterior archviz, `Synthetic Visions` commercial TVCs, `Between Worlds` mixed-reality VFX, and `Beneath the Surface` real-time asset breakdown) with YouTube reels & horizontal lightbox gallery |
 
 ---
 
@@ -69,7 +69,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     │   └── viewport.js          # Capped DPR & rect-relative NDC pointer helpers
     ├── three/                   # Shared Three.js helpers: GLTF/Draco loader, floor grid, surface maps
     ├── data/                    # Structured portfolio catalogs
-    │   └── cgiProjects.js       # 6 CGI & LookDev case studies (Game, Archviz, Commercial, Mixed-Reality, LookDev)
+    │   └── cgiProjects.js       # 6 CGI & LookDev case studies (Game, Archviz, Commercial, Mixed-Reality, Real-Time Assets)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
     │   ├── lightspaceMath.js    # Irradiance models, power-law fitting, trend curves
     │   ├── mat4.js              # 4x4 column-major matrix transforms (Float64Array)
