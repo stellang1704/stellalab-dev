@@ -1,0 +1,82 @@
+import * as THREE from 'three';
+import { DIORAMA_CLIP_PLANES } from './constants.js';
+
+export const depthMaterial = () =>
+  new THREE.ShaderMaterial({
+    clipping: true,
+    clippingPlanes: DIORAMA_CLIP_PLANES,
+    vertexShader: /* glsl */ `
+      #include <clipping_planes_pars_vertex>
+      varying float vDepth;
+      void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vDepth = -mvPosition.z;
+        #include <clipping_planes_vertex>
+        gl_Position = projectionMatrix * mvPosition;
+      }`,
+    fragmentShader: /* glsl */ `
+      #include <clipping_planes_pars_fragment>
+      varying float vDepth;
+      void main() {
+        #include <clipping_planes_fragment>
+        gl_FragColor = vec4(vDepth, 0.0, 0.0, 1.0);
+      }`,
+    side: THREE.DoubleSide,
+  });
+
+/** Custom hot-core + soft-halo point cloud shader (glows in Dark Diorama mode, crisp dots in Cal/Light). */
+export function makePointCloudMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+    uniforms: {
+      uSize: { value: 0.085 },
+      uScale: { value: 450.0 },
+      uOpacity: { value: 0.95 },
+      uGlow: { value: 0.0 },
+      uInk: { value: 0.0 },
+      uTint: { value: new THREE.Color(0xffffff) },
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 color;
+      uniform float uSize;
+      uniform float uScale;
+      varying vec3 vColor;
+      void main() {
+        vColor = color;
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition;
+        gl_PointSize = clamp(uSize * (uScale / max(-mvPosition.z, 0.2)), 1.5, 54.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uOpacity;
+      uniform float uGlow;
+      uniform float uInk;
+      uniform vec3 uTint;
+      varying vec3 vColor;
+      void main() {
+        vec2 uv = gl_PointCoord * 2.0 - 1.0;
+        float r2 = dot(uv, uv);
+        if (r2 > 1.0) discard;
+        if (uGlow > 0.5) {
+          float core = exp(-r2 * 18.0);
+          float halo = exp(-r2 * 3.8);
+          vec3 col = mix(vColor * 1.15, vColor * 1.55 + vec3(0.22), core * 0.68);
+          float alpha = (halo * 0.42 + core * 0.52) * uOpacity;
+          gl_FragColor = vec4(col, alpha);
+        } else if (uInk > 0.5) {
+          float disc = 1.0 - smoothstep(0.62, 1.0, r2);
+          vec3 inkCol = pow(clamp(vColor, 0.0, 1.0), vec3(1.85)) * 0.78;
+          vec3 col = mix(inkCol, inkCol * 0.42, smoothstep(0.42, 0.92, r2));
+          gl_FragColor = vec4(col, disc * uOpacity);
+        } else {
+          float disc = 1.0 - smoothstep(0.55, 1.0, r2);
+          gl_FragColor = vec4(vColor * uTint, disc * uOpacity);
+        }
+        #include <colorspace_fragment>
+      }
+    `,
+  });
+}
