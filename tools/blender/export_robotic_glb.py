@@ -14,6 +14,9 @@ import os
 import sys
 import bpy
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import validate_scale_unit  # noqa: E402
+
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SRC_DIR = os.path.join(REPO_ROOT, "assets_src", "robotic")
 PUB_DIR = os.path.join(REPO_ROOT, "public", "models", "robotic")
@@ -71,14 +74,6 @@ def count_selected_triangles():
         total += len(mesh.loop_triangles)
         eval_obj.to_mesh_clear()
     return total
-
-
-def validate_scale_unit(obj):
-    sx, sy, sz = obj.scale
-    if max(abs(sx - 1.0), abs(sy - 1.0), abs(sz - 1.0)) > 1e-4:
-        raise ValueError(
-            f"Object '{obj.name}' has non-unit scale ({sx:.3f}, {sy:.3f}, {sz:.3f}). Apply Scale (Ctrl+A) first."
-        )
 
 
 def export_selected_glb(out_path, tri_budget):

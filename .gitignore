@@ -15,6 +15,9 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 
+# Python bytecode from the Blender scripts
+__pycache__/
+
 # logs
 *.log
 npm-debug.log*

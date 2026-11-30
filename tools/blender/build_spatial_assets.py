@@ -12,9 +12,13 @@ Run headless via:
 import math
 import os
 import random
+import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import reset_scene, ensure_collection  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.join(REPO_ROOT, "assets_src", "spatial")
@@ -23,34 +27,6 @@ OUT_DIR = os.path.join(REPO_ROOT, "assets_src", "spatial")
 # ---------------------------------------------------------------------------
 # Scene & Mesh Utilities
 # ---------------------------------------------------------------------------
-
-def reset_scene():
-    """Load the user's personal startup.blend (preserving custom window layouts/workspaces)
-    and clear only default scene objects/collections."""
-    bpy.ops.wm.read_homefile()
-    scene = bpy.context.scene
-    # Remove default objects (Cube, Camera, Light, etc.) while preserving UI workspaces
-    for obj in list(bpy.data.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-    for col in list(scene.collection.children):
-        scene.collection.children.unlink(col)
-    for col in list(bpy.data.collections):
-        bpy.data.collections.remove(col)
-    for mesh in list(bpy.data.meshes):
-        bpy.data.meshes.remove(mesh)
-    for mat in list(bpy.data.materials):
-        bpy.data.materials.remove(mat)
-    scene.unit_settings.system = "METRIC"
-    scene.unit_settings.scale_length = 1.0
-
-
-def ensure_collection(name, parent=None):
-    col = bpy.data.collections.get(name)
-    if col is None:
-        col = bpy.data.collections.new(name)
-        (parent or bpy.context.scene.collection).children.link(col)
-    return col
-
 
 def get_or_create_mat(name, rgba, metallic=0.1, roughness=0.55):
     mat = bpy.data.materials.get(name)

@@ -11,9 +11,13 @@ Run headless via:
 
 import math
 import os
+import sys
 import bpy
 import bmesh
 from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from _common import reset_scene, ensure_collection  # noqa: E402
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT_DIR = os.path.join(REPO_ROOT, "assets_src", "robotic")
@@ -39,35 +43,6 @@ STATIONS = {
 # ---------------------------------------------------------------------------
 # Scene & Material Utilities
 # ---------------------------------------------------------------------------
-
-def reset_scene():
-    # Open user's startup.blend explicitly with load_ui=True because read_homefile() falls back to factory UI in --background mode
-    startup = os.path.join(bpy.utils.user_resource("CONFIG"), "startup.blend")
-    if os.path.exists(startup):
-        bpy.ops.wm.open_mainfile(filepath=startup, load_ui=True)
-    else:
-        bpy.ops.wm.read_homefile()
-    scene = bpy.context.scene
-    for obj in list(bpy.data.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-    for col in list(bpy.data.collections):
-        bpy.data.collections.remove(col)
-    for mesh in list(bpy.data.meshes):
-        bpy.data.meshes.remove(mesh)
-    for mat in list(bpy.data.materials):
-        if mat.users == 0:
-            bpy.data.materials.remove(mat)
-    scene.unit_settings.system = "METRIC"
-    scene.unit_settings.scale_length = 1.0
-
-
-def ensure_collection(name, parent=None):
-    col = bpy.data.collections.get(name)
-    if col is None:
-        col = bpy.data.collections.new(name)
-        (parent or bpy.context.scene.collection).children.link(col)
-    return col
-
 
 def get_or_create_mat(name, rgba, metallic=0.8, roughness=0.35):
     mat = bpy.data.materials.get(name)
