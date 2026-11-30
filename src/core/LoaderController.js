@@ -13,6 +13,12 @@ function waitMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Resolves once a frame requested after this call has been drawn (immediately outside a browser). */
+function waitForNextRender() {
+  if (typeof requestAnimationFrame !== 'function') return Promise.resolve();
+  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+}
+
 export class LoaderController {
   constructor(options = {}) {
     this.overlayEl =
@@ -171,18 +177,20 @@ export class LoaderController {
 
   /**
    * Tracks a task (e.g. route swap or asset loading) with debounce.
+   * With no debounce, the task starts only after the overlay is opaque, so its main-thread work
+   * cannot freeze the fade.
    * If task settles before debounceMs, overlay stays hidden.
    * If task exceeds debounceMs, overlay fades in and enforces a minimum visible duration.
    * @template T
-   * @param {Promise<T>} taskPromise
+   * @param {() => Promise<T>} task
    * @param {string} [label='LOADING...']
    * @param {number} [debounceMs=150]
    * @param {number} [minVisibleMs=420]
    * @returns {Promise<T>}
    */
-  async trackTask(taskPromise, label = 'LOADING...', debounceMs = 150, minVisibleMs = 420) {
+  async trackTask(task, label = 'LOADING...', debounceMs = 150, minVisibleMs = 420) {
     if (this.isBooting) {
-      return await taskPromise;
+      return await task();
     }
 
     let taskSettled = false;
@@ -206,7 +214,8 @@ export class LoaderController {
     }
 
     try {
-      const result = await taskPromise;
+      // showPromise is already set only when there is no debounce.
+      const result = await Promise.resolve(showPromise).then(() => task());
       taskSettled = true;
       clearTimeout(timer);
 
@@ -214,6 +223,8 @@ export class LoaderController {
         if (showPromise) {
           await showPromise;
         }
+        // The first frame of a new 3D view compiles shaders; draw it while still covered.
+        await waitForNextRender();
         const elapsed = Date.now() - showStartTime;
         const remaining = Math.max(0, minVisibleMs - elapsed);
         if (remaining > 0) {
