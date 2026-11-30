@@ -22,12 +22,10 @@ import {
   samplePoseTrajectory,
   VALIDATION_CONFIGS_DEG,
   STATION_CONSTRAINTS,
-  solveArmIK,
   snapToBreadboardGrid,
   validateStationPlacement,
-  isPoseSafe,
   planSafePath,
-  smoothMotion,
+  planStationPose,
   computeGripHalfWidth,
   clampJointSweep,
 } from '../math/roboticArmFK.js';
@@ -1230,14 +1228,12 @@ export default {
     let activePose = 'Home';
     let snapEnabled = true;
 
-    const animateToAngles = (target, targetStationId = null) => {
-      const startDeg = [...angles];
-      const legs = planSafePath(startDeg, target, { stations: getStationList(), targetStationId });
-      const motion = legs && smoothMotion(legs, { stations: getStationList(), targetStationId });
-      if (!motion) {
-        setStationWarn('No collision-free path to this station: the arm would hit another pedestal.');
-        return false;
-      }
+    const labelStations = (msg) => msg.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k]);
+
+    /** Starts the motion to a pose. Returns null, or the reason the pose cannot be reached. */
+    const animateToPose = (pose) => {
+      const { motion, targetStationId, message } = planStationPose(pose, [...angles], getStationList());
+      if (!motion) return labelStations(message);
       const destDeg = motion[motion.length - 1];
       const stride = Math.max(1, Math.ceil(motion.length / (TRAJ_MAX_PTS - 1)));
       const trailPts = motion.filter((_, i) => i % stride === 0 || i === motion.length - 1);
@@ -1273,15 +1269,7 @@ export default {
           update(false);
         },
       });
-    };
-
-    const solvePoseForStation = (poseName) => {
-      if (poseName === 'Home') return { reachable: true, anglesDeg: ARM_POSES_DEG.Home, message: '' };
-      const st = stations[poseName];
-      if (!st) return { reachable: true, anglesDeg: ARM_POSES_DEG[poseName], message: '' };
-      const ik = solveArmIK(st.pos, { referenceDeg: angles, stations: getStationList(), targetStationId: poseName });
-      if (ik.reachable) return { reachable: true, anglesDeg: ik.anglesDeg, message: '' };
-      return { reachable: false, anglesDeg: null, message: ik.message || `Station ${POSE_LABELS[poseName]} is outside 4-DOF arm reach.` };
+      return null;
     };
 
     root.querySelector('#ra-poses').addEventListener('click', (e) => {
@@ -1289,15 +1277,11 @@ export default {
       if (!b) return;
       // A blocked target never latches: the highlight and activePose only change after a verified path exists.
       const pose = b.dataset.p;
-      const res = solvePoseForStation(pose);
-      if (!res.reachable) {
-        setStationWarn(res.message.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k));
-        return;
-      }
-      if (animateToAngles(res.anglesDeg, pose === 'Home' ? null : pose) === false) return;
+      const error = animateToPose(pose);
+      setStationWarn(error);
+      if (error) return;
       activePose = pose;
       root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.toggle('on', btn === b));
-      setStationWarn('');
     });
 
     root.querySelector('#ra-snap-toggle').addEventListener('click', (e) => {
@@ -1310,8 +1294,7 @@ export default {
         st.pos = [...st.defaultPos];
         st.obj?.position.set(...st.defaultPos);
       }
-      setStationWarn('');
-      if (activePose !== 'Home') animateToAngles(ARM_POSES_DEG[activePose]);
+      setStationWarn(activePose === 'Home' ? '' : animateToPose(activePose));
     });
 
     // X-Ray: ghost every arm mesh except the gripper (no depth write) and reveal the kinematic overlay.
@@ -1430,8 +1413,7 @@ export default {
         dragLastValid = candPos;
         setStationWarn('');
       } else {
-        const msg = check.message.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k);
-        setStationWarn(msg);
+        setStationWarn(labelStations(check.message));
       }
     };
 
@@ -1446,14 +1428,12 @@ export default {
         st.obj?.position.set(...dragLastValid);
         setStationWarn('');
         if (activePose === st.id) {
-          const solved = solvePoseForStation(st.id);
-          const moved = solved.reachable && animateToAngles(solved.anglesDeg, st.id) !== false;
-          if (!moved) {
+          const error = animateToPose(st.id);
+          if (error) {
             // Never leave the tracked station in a spot the arm cannot reach: put it back.
-            const reason = solved.reachable ? 'No collision-free path to this spot' : solved.message;
             st.pos = [...dragStartPos];
             st.obj?.position.set(...dragStartPos);
-            setStationWarn(`${reason.replace(/\b(Reach|Pick|Inspect)\b/g, (k) => POSE_LABELS[k] || k)} — station moved back.`);
+            setStationWarn(`${error.replace(/\.$/, '')} — station moved back.`);
           }
         }
         return;

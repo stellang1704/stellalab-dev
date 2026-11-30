@@ -17,6 +17,7 @@ import {
   smoothMotion,
   computeGripHalfWidth,
   clampJointSweep,
+  planStationPose,
 } from '../src/math/roboticArmFK.js';
 
 const D2R = Math.PI / 180;
@@ -225,5 +226,19 @@ test('planSafePath never swings the base the long way round to follow the cruise
     const { a, b, motion } = planStationMove(st, from, 'Inspect');
     const yawTravel = motion.slice(1).reduce((sum, q, i) => sum + Math.abs(q[0] - motion[i][0]), 0);
     assert.ok(yawTravel <= Math.abs(b[0] - a[0]) + 30, `yaw travel ${yawTravel.toFixed(0)} deg`);
+  }
+});
+
+test('planStationPose brings the arm back to a reset station without stalling', () => {
+  const home = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Pick', pos: [-0.7292, 0.1591, -1.2631] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
+  for (const { id } of home) {
+    const held = planStationPose(id, [...ARM_POSES_DEG.Home], home);
+    assert.ok(held.motion, `${id}: ${held.message}`);
+    const started = performance.now();
+    const back = planStationPose(id, held.motion.at(-1), home);
+    assert.ok(back.motion, `${id}: ${back.message}`);
+    assert.equal(back.targetStationId, id);
+    // The regression took 13 to 18 s; the budget is generous so slow CI runners do not flake.
+    assert.ok(performance.now() - started < 5000, `${id} planning is too slow`);
   }
 });

@@ -584,6 +584,32 @@ export function smoothMotion(legs, { stations = [], targetStationId = null, spec
   }
 }
 
+/**
+ * Solves a named pose against the current station layout and plans a verified motion to it.
+ * Every station pose must go through here: planning without the target id treats the gripped
+ * station as an obstacle, which stalls the search for many seconds.
+ * Returns { motion, targetStationId, message }; motion is null when the pose cannot be reached.
+ */
+export function planStationPose(pose, fromDeg, stations) {
+  const targetStationId = pose === 'Home' ? null : pose;
+  let targetDeg = ARM_POSES_DEG.Home;
+  if (targetStationId) {
+    const station = stations.find((s) => s.id === targetStationId);
+    const ik = solveArmIK(station.pos, { referenceDeg: fromDeg, stations, targetStationId });
+    if (!ik.reachable) {
+      return { motion: null, targetStationId, message: ik.message || `Station ${pose} is outside 4-DOF arm reach.` };
+    }
+    targetDeg = ik.anglesDeg;
+  }
+  const legs = planSafePath(fromDeg, targetDeg, { stations, targetStationId });
+  const motion = legs && smoothMotion(legs, { stations, targetStationId });
+  return {
+    motion: motion || null,
+    targetStationId,
+    message: motion ? '' : 'No collision-free path to this station: the arm would hit another pedestal.',
+  };
+}
+
 export function sampleSmoothTrajectory(fromDeg, toDeg, controlDeg = null, steps = 56, spec = ARM_SPEC) {
   const out = new Float32Array((steps + 1) * 3);
   for (let s = 0; s <= steps; s++) {
