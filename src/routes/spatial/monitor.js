@@ -1,5 +1,5 @@
 import { SCAN_SECTORS, sampleSpectralColormap } from '../../math/spatialImagingMath.js';
-import { CAL_DIST, RES_PRESETS, SENSOR } from './constants.js';
+import { RES_PRESETS, SENSOR } from './constants.js';
 
 /** Floating 2D Z-depth feed and the traffic animation toggle in the bottom-left corner. */
 export function createMonitor(root) {
@@ -27,7 +27,7 @@ export function createMonitor(root) {
     </div>
     <div class="si-pip-meta">
       <span id="si-pip-rays">0 rays</span>
-      <span id="si-pip-sector">CAL // 4×3M</span>
+      <span id="si-pip-sector">TEST // 4×3M</span>
     </div>
     <div class="si-pip-meta">
       <span id="si-pip-gps" class="muted">DIST 5.0 m · 0°</span>
@@ -89,8 +89,8 @@ export function createMonitor(root) {
     pipCtx.stroke();
 
     const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fr;
-    pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'CAL // 4×3M' : meta.code;
-    pip.querySelector('#si-pip-gps').textContent = state.mode === 'cal' ? `DIST ${CAL_DIST.toFixed(1)} m · ${state.tilt}°` : meta.gps;
+    pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'TEST // 4×3M' : meta.code;
+    pip.querySelector('#si-pip-gps').textContent = state.mode === 'cal' ? `DIST ${state.calDist.toFixed(1)} m · ${state.tilt}°` : meta.gps;
     pip.querySelector('#si-pip-range').textContent = `D: ${stats.minDepth.toFixed(1)}–${stats.maxDepth.toFixed(1)} m`;
     const resLabel = (RES_PRESETS[state.resIndex] || RES_PRESETS[1]).label;
     pip.querySelector('#si-pip-res').textContent = `${resLabel} @ ${state.stride}x`;

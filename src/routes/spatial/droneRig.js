@@ -3,7 +3,10 @@ import { disposeObject } from '../../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../../core/assets.js';
 import { DEG2RAD } from '../../math/spatialImagingMath.js';
 import { CAL_CENTER_Y, CAL_DIST, SENSOR } from './constants.js';
-import { createDroneMaterials } from './droneMaterials.js';
+import { createDroneMaterials, droneMaterialKey } from './droneMaterials.js';
+
+// rad/s, shared by all rotors. A three-blade prop aliases at 60° per frame, so this stays below it down to 30 fps.
+const ROTOR_SPEED = 28;
 
 /** Unit volumetric frustum beam along -Z with smooth radial & distance fade-out. */
 function createSensorFrustum(fovDeg, aspect) {
@@ -82,7 +85,7 @@ export function createDroneRig(scene) {
   sensor.add(frustum.group);
   scene.add(drone);
 
-  const { droneMats, rotorBlurMat, rotorBlurGeo, textures } = createDroneMaterials();
+  const { droneMats, rotorBlurGeo, textures } = createDroneMaterials();
   const glbRotors = [];
   let glbGimbalYaw = null;
   let glbGimbalPitch = null;
@@ -113,33 +116,19 @@ export function createDroneRig(scene) {
         const rotorNodes = [];
         gltf.scene.traverse((c) => {
           if (!c.isMesh) return;
-          if (c.name.startsWith('Rotor_')) {
-            c.material = droneMats.rotor;
-            rotorNodes.push(c);
-          } else if (c.name.startsWith('LED_')) {
-            c.material = droneMats.led;
-          } else if (c.name.startsWith('Frame_')) {
-            c.material = droneMats.frame;
-          } else if (c.name.startsWith('Metal_')) {
-            c.material = droneMats.metal;
-          } else if (c.name.startsWith('Copper_')) {
-            c.material = droneMats.copper;
-          } else if (c.name.startsWith('Gimbal_')) {
-            c.material = c.name === 'Gimbal_Yaw' ? droneMats.frame : droneMats.gimbal;
-          } else {
-            c.material = droneMats.body;
-          }
+          const key = droneMaterialKey(c.name);
+          c.material = droneMats[key];
+          if (key === 'rotor') rotorNodes.push(c);
         });
-        // Attach blur discs after traverse so traverse never overwrites rotorBlurMat
+        // Attach blur discs after traverse so traverse never overwrites their material
         for (const c of rotorNodes) {
-          const disc = new THREE.Mesh(rotorBlurGeo, rotorBlurMat);
+          const disc = new THREE.Mesh(rotorBlurGeo, droneMats.blur);
           disc.position.y = 0.002;
           disc.renderOrder = 4;
           c.add(disc);
           const dir = /FL|RR/.test(c.name) ? 1 : -1;
-          const idx = glbRotors.length;
-          c.rotation.y = idx * 0.78;
-          glbRotors.push({ mesh: c, speed: dir * (54 + idx * 4.5) });
+          c.rotation.y = glbRotors.length * 0.78;
+          glbRotors.push({ mesh: c, speed: dir * ROTOR_SPEED });
         }
         glbGimbalYaw = gltf.scene.getObjectByName('Gimbal_Yaw') || null;
         glbGimbalPitch = gltf.scene.getObjectByName('Gimbal_Pitch') || null;

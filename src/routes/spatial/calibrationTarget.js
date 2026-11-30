@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAL_CENTER_Y, LAYER_CAL } from './constants.js';
+import { CAL_CENTER_Y, CAL_DIST, LAYER_CAL } from './constants.js';
 
 /** External CAD-style callout sprite placed above the calibration board so point clouds never obscure it. */
 function makeCalibrationCalloutSprite() {
@@ -9,39 +9,45 @@ function makeCalibrationCalloutSprite() {
   c.width = w;
   c.height = h;
   const g = c.getContext('2d');
-  g.fillStyle = 'rgba(12, 18, 30, 0.9)';
-  g.beginPath();
-  if (typeof g.roundRect === 'function') {
-    g.roundRect(4, 4, w - 8, h - 8, 12);
-  } else {
-    g.rect(4, 4, w - 8, h - 8);
-  }
-  g.fill();
-  g.strokeStyle = 'rgba(56, 214, 255, 0.72)';
-  g.lineWidth = 2;
-  g.stroke();
-
-  g.fillStyle = '#e2e8f0';
-  g.font = '600 20px monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('CAL TARGET  4.0 × 3.0 m  ·  5.0 m', w / 2, h / 2);
-
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+
+  const draw = (distance, tiltDeg) => {
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = 'rgba(12, 18, 30, 0.9)';
+    g.beginPath();
+    if (typeof g.roundRect === 'function') {
+      g.roundRect(4, 4, w - 8, h - 8, 12);
+    } else {
+      g.rect(4, 4, w - 8, h - 8);
+    }
+    g.fill();
+    g.strokeStyle = 'rgba(56, 214, 255, 0.72)';
+    g.lineWidth = 2;
+    g.stroke();
+
+    g.fillStyle = '#e2e8f0';
+    g.font = '600 20px monospace';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(`TARGET 4.0 × 3.0 m  ·  ${distance.toFixed(1)} m  ·  ${tiltDeg}°`, w / 2, h / 2);
+    tex.needsUpdate = true;
+  };
+  draw(CAL_DIST, 0);
   const mat = new THREE.SpriteMaterial({ map: tex, transparent: true });
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(2.55, 0.36, 1);
-  return { sprite, tex };
+  return { sprite, tex, draw };
 }
 
 /** The 4.0 × 3.0 m calibration board with its stand, dimension bar and callout. */
 export function createCalibrationTarget(scene) {
   const calPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(4, 3),
-    new THREE.MeshStandardMaterial({
+    // Unlit: a lit board turned grey whenever its tilt faced away from the key light
+    new THREE.MeshBasicMaterial({
       color: 0x111a2e,
-      roughness: 0.85,
+      toneMapped: false,
       side: THREE.DoubleSide,
       polygonOffset: true,
       polygonOffsetFactor: 2,
@@ -74,7 +80,7 @@ export function createCalibrationTarget(scene) {
     new THREE.BufferGeometry().setFromPoints(dimPts),
     new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.78 }),
   );
-  const { sprite: calCallout, tex: calloutTex } = makeCalibrationCalloutSprite();
+  const { sprite: calCallout, tex: calloutTex, draw: setLabel } = makeCalibrationCalloutSprite();
   calCallout.position.set(0, 2.02, 0);
   calStand.add(dimLine, calCallout);
   calPlane.add(calBorder, calStand);
@@ -82,5 +88,5 @@ export function createCalibrationTarget(scene) {
   calPlane.layers.enable(0);
   calPlane.position.set(0, CAL_CENTER_Y, 0);
   scene.add(calPlane);
-  return { calPlane, calBorder, calStand, calloutTex };
+  return { calPlane, calBorder, calStand, calloutTex, setLabel };
 }

@@ -188,6 +188,15 @@ export function synthesizePlaneDepth(K, cameraMatrixWorld, plane) {
   return depth;
 }
 
+/** Rewrites optical-axis depth as Euclidean ray length, in place: the wrong convention the accuracy test exposes. */
+export function opticalToRayDepth(depth, K) {
+  const { width, height, fx, fy, cx, cy } = K;
+  for (let v = 0; v < height; v++) {
+    for (let u = 0; u < width; u++) depth[v * width + u] *= Math.hypot((u + 0.5 - cx) / fx, (v + 0.5 - cy) / fy, 1);
+  }
+  return depth;
+}
+
 /** Approximate pixel footprint (m) on a surface at optical depth D — the sampling limit for span accuracy. */
 export function pixelFootprint(D, K, tiltDeg = 0, stride = 1) {
   return (D * stride) / K.fx / Math.max(Math.cos(tiltDeg * DEG2RAD), 1e-6);

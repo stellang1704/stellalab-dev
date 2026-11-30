@@ -1,12 +1,12 @@
 /**
  * Tracks the keys currently held down. With `skipInputs`, presses inside form fields are
- * ignored; releases are always honoured. Losing window focus releases everything,
+ * ignored (sliders excepted: they keep focus after a drag and take no typing); releases are always honoured. Losing window focus releases everything,
  * because keyup never arrives then.
  */
 export function createHeldKeys({ skipInputs = false, target = window } = {}) {
   const keys = new Set();
   const onDown = (e) => {
-    if (!skipInputs || e.target?.tagName !== 'INPUT') keys.add(e.code);
+    if (!skipInputs || e.target?.tagName !== 'INPUT' || e.target.type === 'range') keys.add(e.code);
   };
   const onUp = (e) => keys.delete(e.code);
   const onBlur = () => keys.clear();

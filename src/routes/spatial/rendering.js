@@ -13,7 +13,8 @@ export function createBloom(renderer, scene, camera) {
   const composer = new EffectComposer(renderer, composerRT);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.34, 0.45, 0.88);
+  // Threshold 1.0 keeps lit surfaces (the drone paint) out of the bloom; only HDR overlaps glow.
+  const bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.18, 0.3, 1.0);
   composer.addPass(bloomPass);
   composer.addPass(new OutputPass());
 

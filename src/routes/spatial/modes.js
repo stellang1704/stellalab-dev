@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { DEG2RAD, SCAN_SECTORS } from '../../math/spatialImagingMath.js';
-import { CAL_CENTER_Y } from './constants.js';
+import { CAL_CENTER_Y, CAL_DIST } from './constants.js';
 
 /** Switches between the calibration board and the diorama sectors, including the camera moves. */
 export function createModes({ root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas, animBtn, compass, hud, isAlive }) {
@@ -9,6 +9,13 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
 
   const killTransitionTweens = () => {
     gsap.killTweensOf([drone.position, camera.position, controls.target, state]);
+  };
+
+  // Runs when the camera move ends. Sliders never cancel that tween, so a transition cannot get stuck.
+  const endTransition = () => {
+    isModeTransitioning = false;
+    syncOrbitLimits();
+    frustum.group.visible = true;
   };
 
   const syncOrbitLimits = () => {
@@ -20,7 +27,7 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     }
     const inScan = state.mode === 'scan';
     controls.minDistance = inScan ? 12 : 2.2;
-    controls.maxDistance = inScan ? 130 : 9.0;
+    controls.maxDistance = inScan ? 130 : 20;
     controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
   };
 
@@ -29,94 +36,86 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     calPlane.visible = !inScan;
     floorGrid.position.y = inScan ? -2.52 : 0;
     scene.fog.density = inScan ? 0.0055 : 0.012;
-    frustum.group.scale.setScalar(inScan ? 12.0 : 5.0);
+    frustum.group.scale.setScalar(inScan ? 12.0 : state.calDist);
     dioramas.show(state.sector, inScan);
     syncOrbitLimits();
     dioramas.setGroundTruthVisible(state.showGroundTruth);
     animBtn.classList.toggle('is-hidden', !inScan);
     compass.setVisible(inScan);
     root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
-    root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', !inScan && +x.dataset.t === state.tilt));
+    const atPreset = !inScan && state.calDist === CAL_DIST;
+    root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', atPreset && +x.dataset.t === state.tilt));
+    root.querySelectorAll('[data-mode-only]').forEach((x) => { x.hidden = x.dataset.modeOnly !== state.mode; });
     root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', inScan && x.dataset.s === state.sector));
     const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fi;
-    root.querySelector('#si-sector-title').textContent = inScan ? `${meta.code} · ${meta.gps}` : 'CAL // 4.0×3.0 m target at 5.0 m';
-    root.querySelector('#si-sector-sub').textContent = inScan ? meta.regime : 'Select a sector to scan';
+    root.querySelector('#si-sector-title').textContent = inScan
+      ? `${meta.code} · ${meta.gps}`
+      : `TEST // 4.0×3.0 m target · ${state.calDist.toFixed(1)} m · ${state.tilt}°`;
+    root.querySelector('#si-sector-sub').textContent = inScan ? meta.regime : 'Move the target, or select a sector to scan';
   };
 
   const transitionToCal = (tiltDeg) => {
     state.tilt = tiltDeg;
     state.mode = 'cal';
+    killTransitionTweens();
     isModeTransitioning = true;
     scanner.clear();
     frustum.group.visible = false;
     syncSectorVisibility();
-    killTransitionTweens();
+    calPlane.position.z = CAL_DIST - state.calDist;
     calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
     gsap.to(drone.position, { ...rig.calibrationPosition(), duration: 0.75, ease: 'power2.inOut' });
-    gsap.to(camera.position, { x: -6.9, y: 4.2, z: 7.65, duration: 0.85, ease: 'power2.inOut' });
+    gsap.to(state, { pitch: 0, yaw: 0, duration: 0.75, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
     gsap.to(controls.target, { x: -0.3, y: CAL_CENTER_Y, z: 1.95, duration: 0.85, ease: 'power2.inOut' });
-    gsap.to(state, {
-      pitch: 0,
-      yaw: 0,
-      duration: 0.75,
-      ease: 'power2.inOut',
-      onUpdate: hud.syncControlsUI,
+    gsap.to(camera.position, {
+      x: -6.9, y: 4.2, z: 7.65, duration: 0.85, ease: 'power2.inOut',
       onComplete: () => {
-        isModeTransitioning = false;
-        syncOrbitLimits();
-        frustum.group.visible = true;
-        scanner.calibrate(tiltDeg);
+        endTransition();
+        scanner.calibrate(); // reads the current state, so changes made during the move are kept
         scanner.renderMetrics();
+        syncSectorVisibility();
       },
     });
   };
 
-  const activateScanSector = (sectorId, animateCam = true, runScan = true) => {
+  const activateScanSector = (sectorId) => {
     const meta = SCAN_SECTORS[sectorId] || SCAN_SECTORS.fr;
     const wasCal = state.mode === 'cal';
     state.sector = meta.id;
     state.mode = 'scan';
+    state.wrongDepth = false;
     scanner.clear();
     rig.syncGimbalNodes();
-    root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === 'scan'));
-    root.querySelectorAll('#si-sector button').forEach((x) => x.classList.toggle('on', x.dataset.s === meta.id));
+    killTransitionTweens();
+    // Set before syncing: the tighter scan orbit limits would otherwise snap the camera at take-off.
+    isModeTransitioning = wasCal || isModeTransitioning;
+    frustum.group.visible = !isModeTransitioning;
     syncSectorVisibility();
-    if (animateCam) {
-      const dp = meta.defaultDronePose;
-      killTransitionTweens();
-      isModeTransitioning = wasCal;
-      frustum.group.visible = !wasCal;
-      // Climb clear of diorama rooftops before horizontal flight when entering from calibration
-      gsap.to(drone.position, { y: dp.y, duration: wasCal ? 0.65 : 1.0, ease: 'power2.out' });
-      gsap.to(drone.position, {
-        x: dp.x, z: dp.z, duration: 1.15, ease: 'power2.inOut',
-        onUpdate: () => {
-          hud.syncControlsUI();
-          if (!wasCal && runScan) scanner.scan();
-        },
-        onComplete: () => {
-          isModeTransitioning = false;
-          syncOrbitLimits();
-          frustum.group.visible = true;
-          if (isAlive() && runScan) scanner.scan();
-        },
-      });
-      gsap.to(state, { pitch: dp.pitch, yaw: dp.yaw, duration: 1.0, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
-      gsap.to(camera.position, { x: meta.camPose.pos[0], y: meta.camPose.pos[1], z: meta.camPose.pos[2], duration: 1.15, ease: 'power2.inOut' });
-      gsap.to(controls.target, { x: meta.camPose.target[0], y: meta.camPose.target[1], z: meta.camPose.target[2], duration: 1.15, ease: 'power2.inOut' });
-    } else {
-      isModeTransitioning = false;
-      syncOrbitLimits();
-      frustum.group.visible = true;
-      if (runScan) scanner.scan();
-    }
+    const dp = meta.defaultDronePose;
+    // Climb clear of diorama rooftops before horizontal flight when entering from the accuracy test
+    gsap.to(drone.position, { y: dp.y, duration: wasCal ? 0.65 : 1.0, ease: 'power2.out' });
+    gsap.to(drone.position, {
+      x: dp.x, z: dp.z, duration: 1.15, ease: 'power2.inOut',
+      onUpdate: () => {
+        hud.syncControlsUI();
+        if (!isModeTransitioning) scanner.scan();
+      },
+    });
+    gsap.to(state, { pitch: dp.pitch, yaw: dp.yaw, duration: 1.0, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
+    gsap.to(controls.target, { x: meta.camPose.target[0], y: meta.camPose.target[1], z: meta.camPose.target[2], duration: 1.15, ease: 'power2.inOut' });
+    gsap.to(camera.position, {
+      x: meta.camPose.pos[0], y: meta.camPose.pos[1], z: meta.camPose.pos[2], duration: 1.15, ease: 'power2.inOut',
+      onComplete: () => {
+        endTransition();
+        if (isAlive()) scanner.scan();
+      },
+    });
   };
 
   return {
     get isTransitioning() {
       return isModeTransitioning;
     },
-    killTransitionTweens,
     syncSectorVisibility,
     transitionToCal,
     activateScanSector,

@@ -9,6 +9,7 @@ import {
   evaluateCalibration,
   intrinsicsFromFov,
   makeCalibrationPlane,
+  opticalToRayDepth,
   rgbaReadbackToDepth,
   sampleSpectralColormap,
 } from '../../math/spatialImagingMath.js';
@@ -20,7 +21,7 @@ import { depthMaterial, makePointCloudMaterial } from './pointShaders.js';
  * point cloud, feeds the 2D monitor and evaluates the calibration plane.
  * `excluded` meshes are hidden from the depth pass; `occluders` are forced visible for it.
  */
-export function createScanner({ renderer, scene, rig, state, monitor, floorGrid, calPlane, excluded, occluders, setCalibrationPose }) {
+export function createScanner({ renderer, scene, rig, state, monitor, floorGrid, calPlane, excluded, occluders, setCalibrationPose, setTargetLabel }) {
   const { drone, sensor, frustum } = rig;
   let sensorW = SENSOR.W;
   let sensorH = SENSOR.H;
@@ -60,9 +61,11 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     cloudMat.uniforms.uSize.value = Math.max(0.028, base * Math.pow(320 / sensorW, 0.65) * Math.pow(state.stride, 0.75));
     cloudMat.uniforms.uScale.value = renderer.domElement.height * 0.5 || 450;
     cloudMat.uniforms.uGlow.value = glowScan ? 1.0 : 0.0;
-    cloudMat.uniforms.uInk.value = !dark && state.mode === 'scan' ? 1.0 : 0.0;
+    cloudMat.uniforms.uInk.value = dark ? 0.0 : 1.0; // deeper dots stay legible on light backdrops
     cloudMat.uniforms.uOpacity.value = glowScan ? 0.48 : 0.96;
     cloudMat.uniforms.uTint.value.setHex(0xffffff);
+    // A wrong-depth cloud bends behind the solid target and must stay visible.
+    cloudMat.uniforms.uThroughTarget.value = state.wrongDepth ? 1.0 : 0.0;
   };
   const setSensorResolution = (resIdx) => {
     const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
@@ -92,7 +95,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     const t0 = performance.now();
     drone.updateMatrixWorld(true);
     sensor.layers.set(state.mode === 'cal' ? LAYER_CAL : 0);
-    frustum.group.scale.setScalar(state.mode === 'cal' ? 5.0 : 18.0);
+    frustum.group.scale.setScalar(state.mode === 'cal' ? state.calDist : 18.0);
     syncCloudAppearance();
 
     const prevOverride = scene.overrideMaterial;
@@ -123,6 +126,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     occluders.forEach((o, i) => (o.visible = prevGt[i]));
 
     rgbaReadbackToDepth(rgba, sensorW, sensorH, 0, depthBuf);
+    if (state.mode === 'cal' && state.wrongDepth) opticalToRayDepth(depthBuf, K);
     const { count } = backProjectDepthBuffer(depthBuf, K, sensor.matrixWorld.elements, {
       stride: state.stride,
       maxDepth: SENSOR.far * 0.99,
@@ -143,31 +147,36 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     return { count };
   };
 
-  const calibrate = (tiltDeg) => {
+  const calibrate = (tiltDeg = state.tilt) => {
     state.tilt = tiltDeg;
+    const center = [0, CAL_CENTER_Y, CAL_DIST - state.calDist]; // the sensor stays put; the target moves
     calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
-    calPlane.position.set(0, CAL_CENTER_Y, 0);
+    calPlane.position.fromArray(center);
     calPlane.updateMatrixWorld(true);
+    setTargetLabel(state.calDist, tiltDeg);
     setCalibrationPose();
+    const plane = makeCalibrationPlane({ width: 4, height: 3, center, tiltDeg });
+    cloudMat.uniforms.uTargetCenter.value.fromArray(center);
+    cloudMat.uniforms.uTargetNormal.value.fromArray(plane.normal);
     const { count } = scan();
-    const plane = makeCalibrationPlane({ width: 4, height: 3, center: [0, CAL_CENTER_Y, 0], tiltDeg });
-    const ev = evaluateCalibration(ptBuf, count, plane, K, CAL_DIST, state.stride);
-    state.calib[tiltDeg] = ev;
+    const ev = evaluateCalibration(ptBuf, count, plane, K, state.calDist, state.stride);
+    state.calib.live = ev;
+    // The exported 0° and 30° references are only updated by correct runs at the reference distance.
+    if (state.calDist === CAL_DIST && !state.wrongDepth) state.calib[tiltDeg] = ev;
     return ev;
   };
 
   const renderMetrics = () => {
-    const row = (t) => {
-      const e = state.calib[t];
-      if (!e) return '';
-      const tol = 2 * e.footprint;
-      const cls = (v, th) => (v <= th ? 'pass' : 'fail');
-      return `<tr><td colspan="2" class="muted">${t}° plane · ${e.count} pts · ${e.stride ?? 1}x · footprint ${fmt(e.footprint, 4)} m</td></tr>
-        <tr><td>point-to-plane RMSE</td><td class="${cls(e.rmse, 1e-4)}">${fmt(e.rmse)} m</td></tr>
-        <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${fmt(e.dX)} m</td></tr>
-        <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${fmt(e.dY)} m</td></tr>`;
-    };
-    document.getElementById('si-metrics').innerHTML = row(0) + row(30);
+    const e = state.calib.live;
+    if (!e) return;
+    const tol = 2 * e.footprint;
+    const cls = (v, th) => (v <= th ? 'pass' : 'fail');
+    const note = state.wrongDepth ? '<tr><td colspan="2" class="muted">Ray length fed as depth: the flat target bends</td></tr>' : '';
+    document.getElementById('si-metrics').innerHTML = `
+      <tr><td colspan="2" class="muted">${state.calDist.toFixed(1)} m · ${state.tilt}° · ${e.count} pts · ${e.stride ?? 1}x · footprint ${fmt(e.footprint, 4)} m</td></tr>
+      <tr><td>point-to-plane RMSE</td><td class="${cls(e.rmse, 1e-4)}">${fmt(e.rmse)} m</td></tr>
+      <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${fmt(e.dX)} m</td></tr>
+      <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${fmt(e.dY)} m</td></tr>${note}`;
     setRouteMetrics('spatial-imaging', {
       intrinsics: K,
       convention: 'OpenGL -Z forward, +Y up',
