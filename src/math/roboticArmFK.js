@@ -610,19 +610,6 @@ export function planStationPose(pose, fromDeg, stations) {
   };
 }
 
-export function sampleSmoothTrajectory(fromDeg, toDeg, controlDeg = null, steps = 56, spec = ARM_SPEC) {
-  const out = new Float32Array((steps + 1) * 3);
-  for (let s = 0; s <= steps; s++) {
-    const u = steps > 0 ? s / steps : 1;
-    const deg = evalSmoothJoints(fromDeg, toDeg, u, controlDeg);
-    const p = endEffectorPosition(deg.map((d) => d * DEG2RAD), spec);
-    out[s * 3] = p[0];
-    out[s * 3 + 1] = p[1];
-    out[s * 3 + 2] = p[2];
-  }
-  return out;
-}
-
 /**
  * Closed-form analytic 4-DOF inverse kinematics for ARM_SPEC.
  * Returns { reachable, reason, anglesDeg, pFK, positionError }.

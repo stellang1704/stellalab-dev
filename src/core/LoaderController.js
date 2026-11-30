@@ -1,7 +1,6 @@
 import { gsap } from 'gsap';
 import { LoadingManager } from 'three';
 import { formatProgress, formatStatusText, formatAssetStatus } from './loaderFormatters.js';
-import { PixelCatRenderer } from './PixelCatRenderer.js';
 
 export const BOOT_STAGES = [
   { status: 'INITIALIZING WEBGL2 RENDERING CONTEXT...', progress: 25 },
@@ -19,9 +18,6 @@ export class LoaderController {
     this.overlayEl =
       options.overlayEl ??
       (typeof document !== 'undefined' ? document.getElementById('loader') : null);
-    this.canvasEl =
-      options.canvasEl ??
-      (typeof document !== 'undefined' ? document.getElementById('loader-canvas') : null);
     this.statusEl =
       options.statusEl ??
       (typeof document !== 'undefined' ? document.getElementById('loader-status') : null);
@@ -31,14 +27,6 @@ export class LoaderController {
     this.barFillEl =
       options.barFillEl ??
       (typeof document !== 'undefined' ? document.getElementById('loader-bar-fill') : null);
-
-    if (options.renderer !== undefined) {
-      this.renderer = options.renderer;
-    } else if (this.canvasEl && typeof document !== 'undefined') {
-      this.renderer = new PixelCatRenderer(this.canvasEl);
-    } else {
-      this.renderer = null;
-    }
 
     this.tweenFadeOut = options.tweenFadeOut ?? null;
     this.tweenFadeIn = options.tweenFadeIn ?? null;
@@ -110,7 +98,7 @@ export class LoaderController {
   }
 
   /**
-   * Displays the loader and resumes canvas rendering.
+   * Displays the loader.
    * @param {string} [statusText]
    * @param {number} [pct]
    */
@@ -126,10 +114,6 @@ export class LoaderController {
     if (this.overlayEl?.classList?.remove) {
       this.overlayEl.classList.remove('is-hidden');
     }
-    if (this.renderer && typeof this.renderer.start === 'function') {
-      this.renderer.start();
-    }
-
     if (statusText !== undefined || pct !== undefined) {
       this.setProgress(pct, statusText);
     }
@@ -154,7 +138,7 @@ export class LoaderController {
   }
 
   /**
-   * Hides the loader, fades out via GSAP, disables pointer events, and stops canvas loop.
+   * Hides the loader, fades out via GSAP, and disables pointer events.
    */
   async hide() {
     this.isVisible = false;
@@ -178,10 +162,6 @@ export class LoaderController {
       } else {
         this.overlayEl.style.visibility = 'hidden';
       }
-    }
-
-    if (this.renderer && typeof this.renderer.stop === 'function') {
-      this.renderer.stop();
     }
 
     if (typeof document !== 'undefined' && document.body?.classList) {
@@ -272,10 +252,6 @@ export class LoaderController {
   async runInitialBoot(bootPromise, minDurationMs = 1500, onBeforeHide = null) {
     this.isBooting = true;
     try {
-      if (this.renderer && typeof this.renderer.start === 'function') {
-        this.renderer.start();
-      }
-
       const stageDuration = minDurationMs / BOOT_STAGES.length;
 
       // Execute the 4 staged status updates with timing

@@ -1,13 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  SPRITE_DIMENSIONS,
-  CAT_FRAMES,
-  CAT_PALETTES,
-  validateSpriteFrames,
-  validatePalette,
-} from '../src/core/pixelCatSprites.js';
-import {
   formatProgress,
   formatStatusText,
   formatAssetStatus,
@@ -17,117 +10,6 @@ import {
   LoaderController,
 } from '../src/core/LoaderController.js';
 import { Router } from '../src/core/Router.js';
-import {
-  SVG_CAT_DIMENSIONS,
-  SVG_EYE_COLOR,
-  generateCatSvgMarkup,
-  generateSquadMarkup,
-} from '../src/core/svgCatTemplate.js';
-
-describe('Seam 1: Pixel Cat Sprite & Palette Integrity', () => {
-  it('defines 4 gallop frames conforming to exact 24x16 matrix dimensions', () => {
-    assert.equal(SPRITE_DIMENSIONS.width, 24);
-    assert.equal(SPRITE_DIMENSIONS.height, 16);
-    assert.equal(CAT_FRAMES.length, 4);
-
-    const validation = validateSpriteFrames(CAT_FRAMES);
-    assert.equal(validation.valid, true, validation.error);
-  });
-
-  it('contains only valid semantic pixel tokens in every frame', () => {
-    const validTokens = new Set(['.', 'B', 'H', 'S', 'E', 'N']);
-    CAT_FRAMES.forEach((frame, frameIdx) => {
-      frame.forEach((row, rowIdx) => {
-        for (let colIdx = 0; colIdx < row.length; colIdx++) {
-          const char = row[colIdx];
-          assert.ok(
-            validTokens.has(char),
-            `Frame ${frameIdx} row ${rowIdx} col ${colIdx} contains invalid token "${char}"`
-          );
-        }
-      });
-    });
-  });
-
-  it('contains far-side leg shadow tokens (S), ear highlights (H), and at least two eye pixels (E) in every frame', () => {
-    CAT_FRAMES.forEach((frame, frameIdx) => {
-      const tokens = new Set(frame.join(''));
-      assert.ok(tokens.has('S'), `Frame ${frameIdx} missing shadow tokens (S)`);
-      assert.ok(tokens.has('H'), `Frame ${frameIdx} missing highlight tokens (H)`);
-      assert.ok(tokens.has('E'), `Frame ${frameIdx} missing eye tokens (E)`);
-      assert.ok(tokens.has('N'), `Frame ${frameIdx} missing collar tokens (N)`);
-
-      let eyeCount = 0;
-      frame.forEach((row) => {
-        for (const char of row) {
-          if (char === 'E') eyeCount++;
-        }
-      });
-      assert.ok(
-        eyeCount >= 2,
-        `Frame ${frameIdx} must render at least two crisp white eye pixels in 3/4 perspective, found ${eyeCount}`
-      );
-    });
-  });
-
-  it('defines all three squad cat palettes with complete token mappings, crisp white eyes, and designated scales/phases', () => {
-    const squad = ['lead', 'middle', 'rear'];
-    for (const key of squad) {
-      const paletteConfig = CAT_PALETTES[key];
-      assert.ok(paletteConfig, `Squad member "${key}" missing in CAT_PALETTES`);
-      assert.ok(typeof paletteConfig.scale === 'number' && paletteConfig.scale >= 3);
-      assert.ok(typeof paletteConfig.phase === 'number');
-
-      const paletteValidation = validatePalette(paletteConfig.colors);
-      assert.equal(paletteValidation.valid, true, `Palette for ${key} invalid: ${paletteValidation.error}`);
-
-      // All squad cats must have crisp white eyes matching the reference sheet
-      const eyeHex = paletteConfig.colors.E.toUpperCase();
-      assert.ok(
-        eyeHex === '#FFFFFF' || eyeHex === '#F4F4F6',
-        `Squad member "${key}" must have crisp white eye color, got ${paletteConfig.colors.E}`
-      );
-    }
-
-    // Spec requirements
-    assert.equal(CAT_PALETTES.lead.colors.B.toLowerCase(), '#826df6');
-    assert.equal(CAT_PALETTES.lead.scale, 4);
-    assert.equal(CAT_PALETTES.lead.phase, 0.0);
-
-    assert.equal(CAT_PALETTES.middle.colors.B.toLowerCase(), '#a899fa');
-    assert.equal(CAT_PALETTES.middle.scale, 4);
-    assert.equal(CAT_PALETTES.middle.phase, 1.3);
-
-    assert.equal(CAT_PALETTES.rear.colors.B.toLowerCase(), '#5b46d6');
-    assert.equal(CAT_PALETTES.rear.scale, 3);
-    assert.equal(CAT_PALETTES.rear.phase, 2.6);
-  });
-
-  it('calculates horizontally centered squad bounds on both desktop and mobile viewports', () => {
-    const viewports = [360, 480, 768, 1024, 1440];
-
-    viewports.forEach((w) => {
-      const isMobile = w < 460;
-      const offsetMid = isMobile ? 40 : 56;
-      const offsetLead = isMobile ? 46 : 64;
-      const leadWidth = SPRITE_DIMENSIONS.width * CAT_PALETTES.lead.scale;
-      const totalSquadWidth = offsetMid + offsetLead + leadWidth;
-
-      const cx = Math.floor(w * 0.5);
-      const startX = Math.floor(cx - totalSquadWidth * 0.5);
-      const squadLeft = startX;
-      const squadRight = startX + totalSquadWidth;
-      const squadCenter = (squadLeft + squadRight) / 2;
-
-      // Squad center must equal viewport center
-      assert.equal(
-        Math.floor(squadCenter),
-        cx,
-        `Squad not centered on viewport width ${w}: center is ${squadCenter}, expected ${cx}`
-      );
-    });
-  });
-});
 
 describe('Seam 2: HUD Progress & Status Formatters', () => {
   it('clamps and formats progress percentages into tabular 2-digit strings with % suffix', () => {
@@ -211,7 +93,6 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
       statusEl,
       percentEl,
       barFillEl,
-      renderer: { start() {}, stop() {}, isRunning: false },
     });
 
     loader.setProgress(42, 'Compiling shaders...');
@@ -220,11 +101,9 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
     assert.equal(statusEl.textContent, '// COMPILING SHADERS...');
   });
 
-  it('executes runInitialBoot(), steps through stages, and halts renderer upon completion', async () => {
+  it('executes runInitialBoot(), steps through stages, and fades the overlay out', async () => {
     const statusHistory = [];
     const percentHistory = [];
-    let rendererStarted = false;
-    let rendererStopped = false;
     let fadeOutCalled = false;
 
     const statusEl = {
@@ -243,11 +122,6 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
       statusEl,
       percentEl,
       barFillEl,
-      renderer: {
-        start() { rendererStarted = true; },
-        stop() { rendererStopped = true; },
-        isRunning: true,
-      },
       tweenFadeOut: async () => {
         fadeOutCalled = true;
         overlayEl.style.visibility = 'hidden';
@@ -269,8 +143,6 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
 
     assert.ok(bootResolved, 'Boot promise must resolve');
     assert.ok(elapsed >= 55, `Must respect minDurationMs, elapsed was ${elapsed}ms`);
-    assert.ok(rendererStarted, 'Renderer should start on boot');
-    assert.ok(rendererStopped, 'Renderer should be stopped after boot');
     assert.ok(fadeOutCalled, 'Fade out animation must be executed');
     assert.equal(overlayEl.style.pointerEvents, 'none');
 
@@ -286,7 +158,6 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
 describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
   it('keeps overlay hidden when task settles before debounce threshold (<150ms)', async () => {
     let showCalled = false;
-    let rendererStarted = false;
     const overlayAttrs = {};
     const overlayEl = {
       style: { pointerEvents: 'none', visibility: 'hidden' },
@@ -296,10 +167,6 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     const loader = new LoaderController({
       overlayEl,
-      renderer: {
-        start() { rendererStarted = true; },
-        stop() {},
-      },
       tweenFadeIn: async () => { showCalled = true; },
     });
     loader.isVisible = false;
@@ -311,7 +178,6 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     assert.equal(result, 'FAST_OK');
     assert.equal(showCalled, false, 'show() should not have been called for fast task');
-    assert.equal(rendererStarted, false, 'renderer should not have started for fast task');
     assert.equal(loader.isVisible, false);
     assert.equal(overlayAttrs['aria-busy'], 'false');
   });
@@ -319,8 +185,6 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
   it('fades in overlay and enforces min visible duration when task exceeds debounce threshold', async () => {
     let showCalled = false;
     let hideCalled = false;
-    let rendererStarted = false;
-    let rendererStopped = false;
     const overlayAttrs = {};
     const overlayEl = {
       style: { pointerEvents: 'none', visibility: 'hidden' },
@@ -330,10 +194,6 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     const loader = new LoaderController({
       overlayEl,
-      renderer: {
-        start() { rendererStarted = true; },
-        stop() { rendererStopped = true; },
-      },
       tweenFadeIn: async () => {
         showCalled = true;
         overlayEl.style.visibility = 'visible';
@@ -359,9 +219,7 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 
     assert.equal(result, 'SLOW_OK');
     assert.equal(showCalled, true, 'Overlay should have faded in');
-    assert.equal(rendererStarted, true, 'Renderer should have started');
     assert.equal(hideCalled, true, 'Overlay should have faded out');
-    assert.equal(rendererStopped, true, 'Renderer should have stopped');
     assert.equal(loader.isVisible, false);
     assert.equal(overlayAttrs['aria-busy'], 'false');
     assert.ok(totalElapsed >= 135, `Total duration ${totalElapsed}ms should respect debounce + minVisible (150ms)`);
@@ -375,13 +233,8 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
       getAttribute(k) { return overlayAttrs[k]; },
     };
 
-    let rendererStopped = false;
     const loader = new LoaderController({
       overlayEl,
-      renderer: {
-        start() {},
-        stop() { rendererStopped = true; },
-      },
       tweenFadeIn: async () => { overlayEl.style.visibility = 'visible'; },
       tweenFadeOut: async () => { overlayEl.style.visibility = 'hidden'; },
     });
@@ -399,7 +252,6 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
     );
 
     assert.equal(loader.isVisible, false);
-    assert.equal(rendererStopped, true);
     assert.equal(overlayAttrs['aria-busy'], 'false');
   });
 });
@@ -416,7 +268,6 @@ describe('Seam 5: Shared LoadingManager & Asset Progress Wiring', () => {
       statusEl,
       percentEl,
       barFillEl,
-      renderer: { start() {}, stop() {} },
     });
 
     const manager = loader.loadingManager;
@@ -465,7 +316,6 @@ describe('Seam 6: Router Lifecycle & Context Injection', () => {
     };
 
     const loader = new LoaderController({
-      renderer: { start() {}, stop() {} },
     });
 
     const root = { innerHTML: '', style: {} };
@@ -488,57 +338,3 @@ describe('Seam 6: Router Lifecycle & Context Injection', () => {
     assert.equal(receivedCtx.loadingManager, loader.loadingManager);
   });
 });
-
-describe('Seam 7: 24x16 Crisp SVG Cat Squad & Animation', () => {
-  it('conforms to exact 24x16 logical dimensions and crispEdges rendering', () => {
-    assert.equal(SVG_CAT_DIMENSIONS.width, 24);
-    assert.equal(SVG_CAT_DIMENSIONS.height, 16);
-    assert.equal(SVG_EYE_COLOR, '#E6F4FF');
-
-    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
-    assert.ok(svg.includes('viewBox="0 0 24 16"'), 'Must have viewBox 0 0 24 16');
-    assert.ok(svg.includes('shape-rendering="crispEdges"'), 'Must have crispEdges');
-    assert.ok(svg.includes('--cat-color: #826DF6'), 'Must set --cat-color variable');
-    assert.ok(svg.includes('--cat-delay: 0s'), 'Must set --cat-delay variable');
-  });
-
-  it('contains #E6F4FF eyes, head, ears, and torso elements', () => {
-    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
-    assert.ok(svg.includes('fill="#E6F4FF"'), 'Must render glowing eyes with #E6F4FF');
-    assert.ok(svg.includes('class="cat-eyes"'), 'Must define cat-eyes group');
-    assert.ok(svg.includes('class="cat-body"'), 'Must define cat-body group');
-    assert.ok(svg.includes('class="ear-highlight"'), 'Must define ear highlight');
-  });
-
-  it('contains reshaped curved tail with synchronized .tail-a and .tail-b frames', () => {
-    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
-    assert.ok(svg.includes('class="cat-tail tail-a"'), 'Must define tail-a frame');
-    assert.ok(svg.includes('class="cat-tail tail-b"'), 'Must define tail-b frame');
-    // Ensure tail has multiple curved pixel rects
-    const tailAMatches = svg.match(/class="cat-tail tail-a"[\s\S]*?<\/g>/);
-    assert.ok(tailAMatches, 'tail-a group must exist');
-    const rectCountA = (tailAMatches[0].match(/<rect/g) || []).length;
-    assert.ok(rectCountA >= 6, `Tail A must have at least 6 pixel rects forming the curve, found ${rectCountA}`);
-  });
-
-  it('contains two-frame .legs-a and .legs-b stride groups with near and far leg shading', () => {
-    const svg = generateCatSvgMarkup({ color: '#826DF6', delay: '0s' });
-    assert.ok(svg.includes('class="cat-legs legs-a"'), 'Must define legs-a group');
-    assert.ok(svg.includes('class="cat-legs legs-b"'), 'Must define legs-b group');
-  });
-
-  it('generates the complete 3-cat squad with designated colors, scales, and delays', () => {
-    const squadHtml = generateSquadMarkup();
-    assert.ok(squadHtml.includes('cat-lead'), 'Must contain lead cat');
-    assert.ok(squadHtml.includes('cat-middle'), 'Must contain middle cat');
-    assert.ok(squadHtml.includes('cat-rear'), 'Must contain rear kitten');
-
-    assert.ok(squadHtml.includes('--cat-color: #826DF6'), 'Lead cat color');
-    assert.ok(squadHtml.includes('--cat-color: #A899FA'), 'Middle cat color');
-    assert.ok(squadHtml.includes('--cat-color: #5B46D6'), 'Rear kitten color');
-  });
-});
-
-
-
-

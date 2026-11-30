@@ -937,7 +937,6 @@ export default {
     // Load drone.glb & 4-sector .glb dioramas from public/models/spatial/
     let alive = true;
     const draco = new DRACOLoader();
-    draco.setDecoderPath('/draco/');
     const gltfLoader = new GLTFLoader(loadingManager);
     gltfLoader.setDRACOLoader(draco);
 

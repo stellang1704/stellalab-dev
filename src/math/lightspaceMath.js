@@ -77,21 +77,6 @@ export function fitPowerLawExponent(distances, values) {
   return num / den;
 }
 
-/** False-colour ramp used by the relative illuminance heatmap (blue → green → yellow → red). t in [0,1]. */
-export function heatmapColor(t) {
-  const x = Math.min(Math.max(t, 0), 1);
-  if (x < 1 / 3) {
-    const k = x * 3;
-    return [0, k, 1 - k];
-  }
-  if (x < 2 / 3) {
-    const k = (x - 1 / 3) * 3;
-    return [k, 1, 0];
-  }
-  const k = (x - 2 / 3) * 3;
-  return [1, 1 - k, 0];
-}
-
 /** Canonical bake definitions (must match the Blender Cycles bakes). */
 export const LIGHTING_SCENARIOS = Object.freeze({
   midday: { id: 'midday', label: 'High Noon', sunElevationDeg: 75, sunAzimuthDeg: 165, sun: true, coveLed: 0 },

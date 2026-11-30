@@ -6,7 +6,7 @@ const ASSET_3D = /\.(glb|gltf|hdr|exr|ktx2|bin)$/i;
 export default defineConfig({
   // Treat 3D formats as assets so `import url from './scene.glb?url'` works and they get hashed.
   assetsInclude: ['**/*.glb', '**/*.gltf', '**/*.hdr', '**/*.exr', '**/*.ktx2', '**/*.bin'],
-  // Files in public/ (draco decoders, large models) are copied verbatim to dist/.
+  // Files in public/ (models, CV, favicon) are copied verbatim to dist/.
   publicDir: 'public',
   appType: 'spa', // dev/preview server falls back to index.html for all 5 routes
   server: {
