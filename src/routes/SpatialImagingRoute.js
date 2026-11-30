@@ -1351,11 +1351,15 @@ export default {
     });
 
     const onKey = (e) => {
-      if (e.target.tagName === 'INPUT') return;
-      e.type === 'keydown' ? state.keys.add(e.code) : state.keys.delete(e.code);
+      // Releases are always honoured, even when focus has moved to a slider.
+      if (e.type === 'keyup') state.keys.delete(e.code);
+      else if (e.target.tagName !== 'INPUT') state.keys.add(e.code);
     };
+    // keyup never arrives once the window loses focus.
+    const onBlur = () => state.keys.clear();
     addEventListener('keydown', onKey);
     addEventListener('keyup', onKey);
+    addEventListener('blur', onBlur);
 
     const syncSceneTheme = (theme) => {
       const dark = theme === 'dark';
@@ -1393,7 +1397,7 @@ export default {
     const offTheme = onThemeChange(syncSceneTheme);
 
     ctx = {
-      scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, droneSurfaceMaps, onKey, offTheme, drone, camera, calPlane, state,
+      scene, envRT, composer, composerRT, controls, rt, dMat, rotorBlurTex, calloutTex, droneSurfaceMaps, onKey, onBlur, offTheme, drone, camera, calPlane, state,
       draco, sectorMixers, disposeAlive: () => { alive = false; },
       restoreShadows: () => {
         renderer.shadowMap.enabled = prevShadowEnabled;
@@ -1467,6 +1471,7 @@ export default {
     gsap.killTweensOf([ctx.drone.position, ctx.camera.position, ctx.controls.target, ctx.calPlane.rotation, ctx.state]);
     removeEventListener('keydown', ctx.onKey);
     removeEventListener('keyup', ctx.onKey);
+    removeEventListener('blur', ctx.onBlur);
     ctx.controls.dispose();
     ctx.restoreShadows?.();
     ctx.composer?.dispose();

@@ -690,6 +690,9 @@ export default {
     };
     const onKeyDown = (e) => state.keys.add(e.code);
     const onKeyUp = (e) => state.keys.delete(e.code);
+    // keyup never arrives once the window loses focus.
+    const onBlur = () => state.keys.clear();
+    window.addEventListener('blur', onBlur);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -780,7 +783,7 @@ export default {
     const move = new THREE.Vector3();
     ctx = {
       scene, camera, renderer, prevLocalClipping, prevXrEnabled, cove, controls, lightmaps, clays, originals, draco,
-      scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp,
+      scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp, onBlur,
       xrControllers, onXrSessionStart, onXrSessionEnd, ctrlRayGeo, ctrlRayMat,
       getActiveXrSession: () => activeXrSession,
       cancelLoad: () => { alive = false; },
@@ -834,6 +837,7 @@ export default {
     ctx.renderer?.domElement?.removeEventListener('pointerup', ctx.onPointerUp);
     window.removeEventListener('keydown', ctx.onKeyDown);
     window.removeEventListener('keyup', ctx.onKeyUp);
+    window.removeEventListener('blur', ctx.onBlur);
     ctx.controls.dispose();
     for (const m of ctx.clays.values()) m.dispose();
     Object.values(ctx.lightmaps).forEach((t) => t.dispose());
