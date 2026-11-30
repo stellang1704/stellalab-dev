@@ -5,6 +5,7 @@ import { CAL_RANGE, SECTOR_LIST } from './constants.js';
 export function spatialMarkup() {
   return caseStudy({
     kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
+    name: 'Spatial Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 maquette test dioramas.',
     controls: `

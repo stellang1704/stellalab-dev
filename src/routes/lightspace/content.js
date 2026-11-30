@@ -47,6 +47,7 @@ export function lightspaceMarkup() {
 
   return caseStudy({
     kicker: 'Pillar 01 // Real-Time Lighting & Spatial Illumination',
+    name: 'Lightspace',
     title: 'Hybrid Architectural Lighting',
     subtitle: 'Architectural Lightspace (rooftop duplex penthouse) — 4-state time-of-day lighting, 3-mode &amp; WebXR interactive tour, and GPU radiometric validation.',
     controls: controlsHTML,
