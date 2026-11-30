@@ -14,7 +14,17 @@ if (typeof window !== 'undefined') {
   window.__STELLALAB_LOADER__ = loader;
 }
 
-const sm = new SceneManager(document.getElementById('gl'));
+function createSceneManager(canvas) {
+  try {
+    return new SceneManager(canvas);
+  } catch (err) {
+    // No WebGL: text pages still work, 3D routes explain why they cannot render.
+    console.warn('WebGL is unavailable:', err);
+    return { renderer: null, setView() {}, clearView() {} };
+  }
+}
+
+const sm = createSceneManager(document.getElementById('gl'));
 
 const router = new Router({
   root: document.getElementById('app'),
@@ -62,6 +72,8 @@ if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathna
     }
   })();
 } else {
+  // index.html hides unknown paths before first paint; the router's verdict wins.
+  document.documentElement?.classList?.remove('is-404-boot');
   loader.runInitialBoot(router.start(), undefined, () => {
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     router.current?.onReveal?.(reducedMotion);
