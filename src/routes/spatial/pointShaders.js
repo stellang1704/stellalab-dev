@@ -37,17 +37,33 @@ export function makePointCloudMaterial() {
       uGlow: { value: 0.0 },
       uInk: { value: 0.0 },
       uTint: { value: new THREE.Color(0xffffff) },
+      uThroughTarget: { value: 0.0 },
+      uTargetCenter: { value: new THREE.Vector3() },
+      uTargetNormal: { value: new THREE.Vector3(0, 0, 1) },
     },
     vertexShader: /* glsl */ `
       attribute vec3 color;
       uniform float uSize;
       uniform float uScale;
+      uniform float uThroughTarget;
+      uniform vec3 uTargetCenter;
+      uniform vec3 uTargetNormal;
       varying vec3 vColor;
       void main() {
         vColor = color;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         gl_PointSize = clamp(uSize * (uScale / max(-mvPosition.z, 0.2)), 1.5, 54.0);
+        if (uThroughTarget > 0.5) {
+          // A point behind the target is depth-tested as if it sat on it: the target cannot hide it,
+          // while anything in front of the target (the drone) still does.
+          vec3 world = (modelMatrix * vec4(position, 1.0)).xyz;
+          float t = dot(uTargetCenter - cameraPosition, uTargetNormal) / dot(world - cameraPosition, uTargetNormal);
+          if (t > 0.0 && t < 1.0) {
+            vec4 onTarget = projectionMatrix * viewMatrix * vec4(mix(cameraPosition, world, t * 0.999), 1.0);
+            gl_Position.z = onTarget.z / onTarget.w * gl_Position.w;
+          }
+        }
       }
     `,
     fragmentShader: /* glsl */ `

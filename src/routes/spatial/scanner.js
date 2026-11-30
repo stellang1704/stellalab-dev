@@ -64,8 +64,8 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     cloudMat.uniforms.uInk.value = dark ? 0.0 : 1.0; // deeper dots stay legible on light backdrops
     cloudMat.uniforms.uOpacity.value = glowScan ? 0.48 : 0.96;
     cloudMat.uniforms.uTint.value.setHex(0xffffff);
-    // A wrong-depth cloud bends behind the solid target, so it is drawn over it.
-    cloudMat.depthTest = !state.wrongDepth;
+    // A wrong-depth cloud bends behind the solid target and must stay visible.
+    cloudMat.uniforms.uThroughTarget.value = state.wrongDepth ? 1.0 : 0.0;
   };
   const setSensorResolution = (resIdx) => {
     const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
@@ -155,8 +155,10 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     calPlane.updateMatrixWorld(true);
     setTargetLabel(state.calDist, tiltDeg);
     setCalibrationPose();
-    const { count } = scan();
     const plane = makeCalibrationPlane({ width: 4, height: 3, center, tiltDeg });
+    cloudMat.uniforms.uTargetCenter.value.fromArray(center);
+    cloudMat.uniforms.uTargetNormal.value.fromArray(plane.normal);
+    const { count } = scan();
     const ev = evaluateCalibration(ptBuf, count, plane, K, state.calDist, state.stride);
     state.calib.live = ev;
     // The exported 0° and 30° references are only updated by correct runs at the reference distance.

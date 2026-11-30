@@ -40,3 +40,7 @@ GEMINI.md
 *Master Project Plan*.md
 implementation_plan.md
 walkthrough.md
+
+.claude/
+CLAUDE.md
+.mcp.json
