@@ -52,7 +52,6 @@ if (copyrightYearEl) {
 
 if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathname)) {
   loader.isVisible = false;
-  loader.renderer?.stop?.();
   if (loader.overlayEl) {
     loader.overlayEl.setAttribute('aria-busy', 'false');
     loader.overlayEl.classList.add('is-hidden');

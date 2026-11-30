@@ -28,7 +28,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
   - Calculations strictly evaluated in **Linear sRGB** (`ColorManagement.enabled = true`).
   - Output display: `outputColorSpace = SRGBColorSpace` with `ACESFilmicToneMapping`.
   - All radiometric and depth readbacks use `WebGLRenderTarget` with `FloatType` in linear space prior to tone mapping.
-- **Asset Pipeline:** Draco compressed meshes (`DRACOLoader` self-hosted under `/draco/` for standalone, zero-CDN operation).
+- **Asset Pipeline:** Draco compressed meshes (the decoder bundled with Three.js ships with the build, so no CDN is involved).
 - **Architecture:** Zero-framework Single Page Application (SPA) built with native ES Modules, History API routing, and a unified WebGL scene lifecycle manager.
 - **Deployment:** Fully configured for high-performance SPA hosting on Vercel with deep link rewrites and immutable asset caching (`vercel.json`).
 
@@ -39,16 +39,14 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 ```text
 ├── index.html                   # Entry HTML canvas and navigation header
 ├── vercel.json                  # SPA fallback rewrites & asset caching headers
-├── vite.config.js               # Vite build configuration (3D assets, Draco)
+├── vite.config.js               # Vite build configuration (3D assets)
 ├── package.json                 # Project dependencies & verification scripts
 ├── public/
-│   ├── draco/                   # Self-hosted Three.js Draco decoders & WASM
 │   ├── images/cgi/              # Curated CGI gallery drop-zone per project slug
 │   ├── models/                  # Draco-compressed .glb 3D assets (spatial, robotic)
 │   ├── Stella-Nguyen-CV.pdf     # Downloadable CV linked from hero CTA
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
-│   ├── copy-draco.mjs           # Automated script copying Draco assets on install
 │   ├── run-blender.mjs          # Headless Blender runner for asset build/export
 │   └── verify-math.mjs          # Numerical checks behind `npm run verify:math`
 ├── tools/
@@ -61,11 +59,8 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     │   ├── LoaderController.js  # Boot choreography & debounced route task tracking
     │   ├── loaderFormatters.js  # Preloader status & HUD progress formatters
     │   ├── notFoundView.js      # Shared 404 markup renderer
-    │   ├── PixelCatRenderer.js  # Animated pixel-cat squad renderer
-    │   ├── pixelCatSprites.js   # Pixel-cat sprite frames & palettes
     │   ├── Router.js            # History API SPA router with GSAP transitions
     │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle, DPR sync & loop
-    │   ├── svgCatTemplate.js    # SVG markup template for pixel-cat preloader
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
     │   ├── theme.js             # Light/dark theme state, persistence & view transitions
     │   ├── ui.js                # Reusable case-study layout & collapsible HUD helpers
@@ -104,7 +99,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 git clone https://github.com/stellang1704/stellalab-dev.git
 cd stellalab-dev
 
-# Install dependencies and sync Draco decoder binaries
+# Install dependencies
 npm install
 ```
 

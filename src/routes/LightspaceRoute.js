@@ -361,7 +361,7 @@ export default {
       ? window.__STELLALAB_LIGHTSPACE_CITY_GLB__
       : `${DEFAULT_CITY_GLB}${bust}`;
 
-    const draco = (penthouseUrl || cityUrl) ? new DRACOLoader().setDecoderPath('/draco/') : null;
+    const draco = (penthouseUrl || cityUrl) ? new DRACOLoader() : null;
     const gltfLoader = draco ? new GLTFLoader(loadingManager).setDRACOLoader(draco) : null;
     const loadPromises = [];
 

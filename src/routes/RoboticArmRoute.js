@@ -37,7 +37,6 @@ import {
  * real lever-arm telemetry.
  */
 const D2R = Math.PI / 180;
-const CLIP_OFF = 2.4;
 const TRAJ_MAX_PTS = 256;
 const POSE_LABELS = { Home: 'Home', Reach: 'Optics', Pick: 'Gauge', Inspect: 'Sensor' };
 const POSE_TIPS = {
@@ -517,33 +516,6 @@ function buildKinematicOverlays(scene) {
   };
 }
 
-function createSectionCapTexture(size = 256) {
-  // Balanced machined aluminum micro-grain (~0.48 mm/texel on 5.2 x 3.2 m cap)
-  const data = new Uint8Array(size * size * 4);
-  let seed = 4242;
-  for (let i = 0; i < size * size; i++) {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    const micro = ((seed >>> 24) % 44) - 22;
-    const v = 166 + micro;
-    const o = i * 4;
-    data[o] = v - 4;
-    data[o + 1] = v + 2;
-    data[o + 2] = Math.min(255, v + 11);
-    data[o + 3] = 255;
-  }
-  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.LinearFilter;
-  tex.minFilter = THREE.LinearMipmapLinearFilter;
-  tex.generateMipmaps = true;
-  tex.anisotropy = 16;
-  tex.repeat.set(42, 26);
-  tex.needsUpdate = true;
-  return tex;
-}
-
 /** Fresnel ghost glass (violet rim, no depth write) shared by every X-Ray arm mesh. */
 let ghostMatsCache = null;
 function getGhostMats() {
@@ -569,44 +541,6 @@ function getGhostMats() {
     });
   ghostMatsCache = { shell: make(0.10, 0.55), inner: make(0.03, 0.22) };
   return ghostMatsCache;
-}
-
-function createStencilMaterials(clipPlane) {
-  const base = {
-    depthWrite: false,
-    depthTest: false,
-    colorWrite: false,
-    clippingPlanes: [clipPlane],
-    stencilWrite: true,
-    stencilFunc: THREE.AlwaysStencilFunc,
-  };
-  return {
-    back: new THREE.MeshBasicMaterial({
-      ...base,
-      side: THREE.BackSide,
-      stencilFail: THREE.IncrementWrapStencilOp,
-      stencilZFail: THREE.IncrementWrapStencilOp,
-      stencilZPass: THREE.IncrementWrapStencilOp,
-    }),
-    front: new THREE.MeshBasicMaterial({
-      ...base,
-      side: THREE.FrontSide,
-      stencilFail: THREE.DecrementWrapStencilOp,
-      stencilZFail: THREE.DecrementWrapStencilOp,
-      stencilZPass: THREE.DecrementWrapStencilOp,
-    }),
-  };
-}
-
-function attachStencilPair(mesh, stencilMats) {
-  if (!mesh.isMesh || !mesh.geometry) return;
-  const back = new THREE.Mesh(mesh.geometry, stencilMats.back);
-  const front = new THREE.Mesh(mesh.geometry, stencilMats.front);
-  back.renderOrder = 1;
-  front.renderOrder = 1;
-  back.frustumCulled = false;
-  front.frustumCulled = false;
-  mesh.add(back, front);
 }
 
 function createFloorGrid() {
@@ -654,97 +588,6 @@ function createFloorGrid() {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.position.y = -0.74;
   return mesh;
-}
-
-function createClipFrame(clipPlane) {
-  const S = 4.6;
-  const group = new THREE.Group();
-  group.rotation.y = Math.PI / 2;
-  group.position.set(clipPlane.constant, 1.35, 0);
-
-  // Translucent CAD laser-grid glass shader (stronger at perimeter, subtle in center)
-  const glassMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uColor: { value: new THREE.Color(0x38bdf8) },
-      uAccent: { value: new THREE.Color(0x8b5cf6) },
-    },
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      uniform vec3 uAccent;
-      varying vec2 vUv;
-      void main() {
-        vec2 p = vUv * vec2(12.0, 12.0);
-        vec2 g = abs(fract(p - 0.5) - 0.5) / fwidth(p);
-        float grid = 1.0 - min(min(g.x, g.y), 1.0);
-        float edgeX = min(vUv.x, 1.0 - vUv.x);
-        float edgeY = min(vUv.y, 1.0 - vUv.y);
-        float borderGlow = smoothstep(0.08, 0.0, min(edgeX, edgeY));
-        vec3 col = mix(uAccent, uColor, 0.65 + 0.35 * borderGlow);
-        float alpha = 0.025 + grid * 0.055 + borderGlow * 0.11;
-        gl_FragColor = vec4(col, alpha);
-      }
-    `,
-    transparent: true,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(S, S), glassMat);
-  glass.renderOrder = 1;
-
-  // Crisp 2.2px cyan border around the fixed square section frame
-  const edgesGeo = new THREE.EdgesGeometry(glass.geometry);
-  const borderGeo = new LineSegmentsGeometry().fromEdgesGeometry(edgesGeo);
-  edgesGeo.dispose();
-  const borderMat = new LineMaterial({
-    color: 0x38bdf8,
-    linewidth: 2.2,
-    transparent: true,
-    opacity: 0.78,
-    depthWrite: false,
-  });
-  borderMat.resolution.set(window.innerWidth, window.innerHeight);
-  const border = new LineSegments2(borderGeo, borderMat);
-  border.renderOrder = 2;
-
-  // Corner tick brackets + cutaway normal chevrons pointing toward the kept (-X world / -Z local) side
-  const tickPts = [];
-  const cLen = 0.18;
-  for (const sx of [-1, 1]) {
-    for (const sy of [-1, 1]) {
-      const x = sx * S * 0.5;
-      const y = sy * S * 0.5;
-      tickPts.push(x, y, 0.004, x - sx * cLen, y, 0.004);
-      tickPts.push(x, y, 0.004, x, y - sy * cLen, 0.004);
-    }
-  }
-  for (const cx of [-0.75, 0.75]) {
-    const cy = S * 0.5;
-    tickPts.push(cx, cy, 0, cx, cy, -0.14);
-    tickPts.push(cx - 0.045, cy, -0.08, cx, cy, -0.14);
-    tickPts.push(cx + 0.045, cy, -0.08, cx, cy, -0.14);
-  }
-  const tickGeo = new LineSegmentsGeometry().setPositions(tickPts);
-  const tickMat = new LineMaterial({
-    color: 0xc4b5fd,
-    linewidth: 2.6,
-    transparent: true,
-    opacity: 0.9,
-    depthWrite: false,
-  });
-  tickMat.resolution.set(window.innerWidth, window.innerHeight);
-  const ticks = new LineSegments2(tickGeo, tickMat);
-  ticks.renderOrder = 3;
-
-  group.userData = { lineMats: [borderMat, tickMat] };
-  group.add(glass, border, ticks);
-  return group;
 }
 
 const DEFAULT_ARM_GLB = '/models/robotic/robotic_arm.glb';
@@ -1102,7 +945,7 @@ export default {
     };
 
     // Decoders live until unmount so that Retry can still decode.
-    const draco = new DRACOLoader().setDecoderPath('/draco/');
+    const draco = new DRACOLoader();
     const loader = new GLTFLoader(loadingManager).setDRACOLoader(draco);
     // Runs asynchronously, after the rest of mount has defined these helpers.
     const onArmLoaded = () => {

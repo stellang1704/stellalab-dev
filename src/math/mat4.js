@@ -11,10 +11,6 @@ export function identity() {
   return m;
 }
 
-export function fromArray(arr) {
-  return Float64Array.from(arr);
-}
-
 /** out = a · b */
 export function multiply(a, b, out = new Float64Array(16)) {
   const r = new Float64Array(16);
@@ -27,10 +23,6 @@ export function multiply(a, b, out = new Float64Array(16)) {
   }
   out.set(r);
   return out;
-}
-
-export function multiplyChain(...ms) {
-  return ms.reduce((acc, m) => multiply(acc, m), identity());
 }
 
 export function translation(x, y, z) {

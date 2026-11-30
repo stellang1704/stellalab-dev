@@ -1607,30 +1607,6 @@ body[data-route="home"] #app {
   color: var(--accent-secondary);
 }
 
-.cgi-thumb-overlay {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 50%, rgba(20, 20, 22, 0.85) 100%);
-  display: flex;
-  align-items: flex-end;
-  padding: 16px;
-  opacity: 0;
-  transition: opacity 0.25s ease;
-}
-
-.cgi-card:hover .cgi-thumb-overlay {
-  opacity: 1;
-}
-
-.cgi-thumb-view {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: #FFFFFF;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .cgi-card-body {
   padding: 24px;
   display: flex;
@@ -2044,21 +2020,6 @@ body[data-route="home"] #app {
   height: 100%;
   display: block;
   object-fit: cover;
-}
-
-.cgi-gallery-badge {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  padding: 3px 8px;
-  background: rgba(18, 18, 22, 0.82);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  border: var(--border-hairline);
-  border-radius: var(--radius-sm);
-  color: var(--accent-secondary);
 }
 
 .cgi-gallery-info {
@@ -3259,10 +3220,7 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .metrics td:last-child,
 :root:not([data-theme="dark"]) .loader-status,
 :root:not([data-theme="dark"]) .site-footer-meta,
-:root:not([data-theme="dark"]) .cgi-card-id,
-:root:not([data-theme="dark"]) .cgi-meta-item .label,
-:root:not([data-theme="dark"]) .about-eyebrow,
-:root:not([data-theme="dark"]) .about-item-meta {
+:root:not([data-theme="dark"]) .cgi-meta-item .label {
   color: var(--text-muted);
 }
 
@@ -3385,15 +3343,6 @@ html.is-theme-switching *::after {
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .cgi-thumb-overlay {
-  background: linear-gradient(180deg, transparent 52%, rgba(255, 255, 255, 0.90) 100%);
-}
-
-:root:not([data-theme="dark"]) .cgi-thumb-view {
-  color: var(--accent-primary);
-  font-weight: 600;
-}
-
 :root:not([data-theme="dark"]) .cgi-tag {
   background: #F4F4F6;
   border: 1px solid rgba(17, 17, 17, 0.10);
@@ -3449,12 +3398,6 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .cgi-gallery-media {
   background: #F4F4F6;
   border-bottom: var(--border-hairline);
-}
-
-:root:not([data-theme="dark"]) .cgi-gallery-badge {
-  background: rgba(255, 255, 255, 0.86);
-  border-color: rgba(17, 17, 17, 0.08);
-  color: var(--text-primary);
 }
 
 :root:not([data-theme="dark"]) .nav nav a:hover,
@@ -3617,7 +3560,6 @@ html.is-theme-switching *::after {
 
 :root:not([data-theme="dark"]) .cgi-card,
 :root:not([data-theme="dark"]) .cgi-meta-item,
-:root:not([data-theme="dark"]) .about-tag,
 :root:not([data-theme="dark"]) .tag {
   background: #FFFFFF;
   border-color: rgba(17, 17, 17, 0.10);
