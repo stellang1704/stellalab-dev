@@ -17,9 +17,11 @@ export async function loadGlbWithRetry(loader, url, { retries = 1, delayMs = 350
 export function showAssetRetryBanner(root, label, onRetry) {
   const controls = root?.querySelector('.controls');
   if (!controls) return;
-  controls.querySelector('.hud-asset-error')?.remove();
+  // One banner per asset, so two failed files can both be retried.
+  controls.querySelector(`.hud-asset-error[data-label="${label}"]`)?.remove();
   const banner = document.createElement('div');
   banner.className = 'hud-asset-error';
+  banner.dataset.label = label;
   banner.innerHTML = `<span>Failed to load ${label}</span><button type="button">Retry</button>`;
   banner.querySelector('button').addEventListener('click', () => {
     banner.remove();

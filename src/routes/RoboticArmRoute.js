@@ -763,13 +763,10 @@ function resolveGlbMaterial(name, mats) {
  * onto the ARM_SPEC kinematic nodes, classifies Shell/Gear/Core/Gripper parts,
  * and hides the procedural placeholder once loaded.
  */
-function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables) {
+function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loader, onLoaded }, mats, pickables) {
   if (!url) return Promise.resolve();
-  proceduralParts.forEach((p) => (p.visible = false));
-  const draco = new DRACOLoader();
-  draco.setDecoderPath('/draco/');
-  const loader = new GLTFLoader(loadingManager);
-  loader.setDRACOLoader(draco);
+  const showProcedural = (visible) => proceduralParts.forEach((p) => (p.visible = visible));
+  showProcedural(false);
   const runLoad = () =>
     loadGlbWithRetry(loader, url, { isAlive })
       .then((gltf) => {
@@ -809,6 +806,7 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
           target.add(part);
           attached++;
         });
+        showProcedural(attached === 0);
         if (attached > 0) {
           glbGearDrives.length = 0;
           glbGearDrives.push(...newGears);
@@ -830,22 +828,20 @@ function attachOptionalGlb(url, { root, rootNode, jointNodes, glbGearDrives, pro
             gripperRefs.dirL = dirL;
             gripperRefs.restInnerHalfGap = Math.max(0.0, innerGap * 0.5);
           }
+          onLoaded?.();
         }
       })
       .catch(() => {
-        if (isAlive()) showAssetRetryBanner(root, 'robotic_arm.glb', runLoad);
-      })
-      .finally(() => draco.dispose());
+        if (!isAlive()) return;
+        showProcedural(true);
+        showAssetRetryBanner(root, 'robotic_arm.glb', runLoad);
+      });
   return runLoad();
 }
 
-function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive, loadingManager, onWorkcellLoaded }, mats) {
+function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive, loader, onWorkcellLoaded }, mats) {
   if (!url) return Promise.resolve();
-  if (proceduralWorkcell) proceduralWorkcell.visible = false;
-  const draco = new DRACOLoader();
-  draco.setDecoderPath('/draco/');
-  const loader = new GLTFLoader(loadingManager);
-  loader.setDRACOLoader(draco);
+  proceduralWorkcell.visible = false;
   const runLoad = () =>
     loadGlbWithRetry(loader, url, { isAlive })
       .then((gltf) => {
@@ -874,13 +870,15 @@ function attachOptionalWorkcell(url, { root, scene, proceduralWorkcell, isAlive,
           child.castShadow = !/Holes|Ruler/i.test(child.name);
           child.receiveShadow = true;
         });
+        proceduralWorkcell.visible = false;
         scene.add(wc);
         onWorkcellLoaded?.(wc);
       })
       .catch(() => {
-        if (isAlive()) showAssetRetryBanner(root, 'workcell.glb', runLoad);
-      })
-      .finally(() => draco.dispose());
+        if (!isAlive()) return;
+        proceduralWorkcell.visible = true;
+        showAssetRetryBanner(root, 'workcell.glb', runLoad);
+      });
   return runLoad();
 }
 
@@ -1102,8 +1100,18 @@ export default {
       }
     };
 
-    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loadingManager }, mats, pickables);
-    const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loadingManager, onWorkcellLoaded }, mats);
+    // Decoders live until unmount so that Retry can still decode.
+    const draco = new DRACOLoader().setDecoderPath('/draco/');
+    const loader = new GLTFLoader(loadingManager).setDRACOLoader(draco);
+    // Runs asynchronously, after the rest of mount has defined these helpers.
+    const onArmLoaded = () => {
+      clearHighlight();
+      lastPick = null;
+      applyXray();
+      update(false);
+    };
+    const armGlbPromise = attachOptionalGlb(armGlbUrl, { root, rootNode, jointNodes, glbGearDrives, proceduralParts, gripperRefs, isAlive, loader, onLoaded: onArmLoaded }, mats, pickables);
+    const workcellGlbPromise = attachOptionalWorkcell(workcellGlbUrl, { root, scene, proceduralWorkcell, isAlive, loader, onWorkcellLoaded }, mats);
 
     const overlays = buildKinematicOverlays(scene);
     const angles = ARM_SPEC.joints.map(() => 0);
@@ -1298,9 +1306,9 @@ export default {
     });
 
     // X-Ray: ghost every arm mesh except the gripper (no depth write) and reveal the kinematic overlay.
-    overlays.overlay.visible = false;
-    root.querySelector('#ra-vec-toggle').addEventListener('click', (e) => {
-      const on = e.currentTarget.classList.toggle('on');
+    const xrayBtn = root.querySelector('#ra-vec-toggle');
+    const applyXray = () => {
+      const on = xrayBtn.classList.contains('on');
       overlays.overlay.visible = on;
       const ghost = getGhostMats();
       rootNode.traverse((m) => {
@@ -1315,6 +1323,11 @@ export default {
           delete m.userData.solidMat;
         }
       });
+    };
+    applyXray();
+    xrayBtn.addEventListener('click', () => {
+      xrayBtn.classList.toggle('on');
+      applyXray();
     });
     root.querySelector('#ra-traj-toggle').addEventListener('click', (e) => {
       const on = e.currentTarget.classList.toggle('on');
@@ -1505,7 +1518,7 @@ export default {
     };
 
     update(false);
-    ctx = { scene, envRT, controls, onDown, onMove, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
+    ctx = { scene, envRT, draco, controls, onDown, onMove, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
     sm.setView({
       scene,
       camera,
@@ -1524,6 +1537,7 @@ export default {
   unmount() {
     if (!ctx) return;
     ctx.cancelLoad?.();
+    ctx.draco.dispose();
     ctx.offTheme?.();
     ctx.poseTween?.kill();
     ctx.gripTween?.kill();

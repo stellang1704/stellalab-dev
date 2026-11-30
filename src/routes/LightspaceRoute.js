@@ -302,6 +302,9 @@ export default {
     const clays = new Map();
 
     const registerMeshes = (list, { fromGlb = false } = {}) => {
+      // A retry re-registers meshes: drop the previous overlay materials first.
+      for (const [m, original] of originals) m.material = original;
+      for (const m of clays.values()) m.dispose();
       meshes.length = 0;
       originals.clear();
       clays.clear();
@@ -333,6 +336,8 @@ export default {
       }
     };
 
+    // Re-applies scenario, heatmap, ceiling and section cut; assigned once those controls exist.
+    let refreshViewState = () => {};
     let alive = true;
     const bust = import.meta.env?.DEV ? `?t=${Date.now()}` : '';
     const penthouseUrl = typeof window !== 'undefined' && window.__STELLALAB_LIGHTSPACE_GLB__ !== undefined
@@ -370,11 +375,13 @@ export default {
             gltf.scene.traverse((c) => { if (c.isMesh) glbMeshes.push(c); });
             registerMeshes(glbMeshes, { fromGlb: true });
             scene.add(gltf.scene);
+            refreshViewState();
           })
           .catch(() => {
             if (!alive) return;
             fallback.group.visible = true;
             registerMeshes(fallback.meshes);
+            refreshViewState();
             showAssetRetryBanner(root, 'penthouse.glb', loadPenthouse);
           });
       loadPromises.push(loadPenthouse());
@@ -410,7 +417,6 @@ export default {
 
     if (loadPromises.length) {
       await Promise.all(loadPromises);
-      draco?.dispose();
       if (!alive) return;
     }
 
@@ -457,13 +463,16 @@ export default {
       azOut.textContent = `${Math.round(state.az)}°`;
       elOut.textContent = `${Math.round(state.el)}°`;
     };
+    const applyLightmaps = () => {
+      for (const m of meshes) {
+        originals.get(m).lightMap = lightmaps[state.scenario];
+        clays.get(m).lightMap = lightmaps[state.scenario];
+      }
+    };
     const setScenario = (id, animate = true) => {
       const s = LIGHTING_SCENARIOS[id];
       state.scenario = id;
-      for (const m of meshes) {
-        originals.get(m).lightMap = lightmaps[id];
-        clays.get(m).lightMap = lightmaps[id];
-      }
+      applyLightmaps();
       const bg = new THREE.Color(id === 'night' ? 0x0b0f1a : id === 'golden' ? 0xd99a6c : id === 'midday' ? 0xaec6de : 0x9fb6cc);
       sun.color.set(id === 'golden' ? 0xffb070 : id === 'midday' ? 0xfff8ef : 0xfff1dd);
       scene.fog.color = scene.background;
@@ -586,6 +595,13 @@ export default {
         <tr><td>cos θ sweep max |Δ| (GPU)</td><td>${fmt(test.angleMaxAbsError)}</td></tr>
         <tr><td>fitted exponent k (expect −2)</td><td>${fmt(test.exponent, 5)}</td></tr>
         <tr><td>measured / (albedo/π·I/d²)</td><td>${fmt(test.absoluteRatio, 5)}</td></tr>`;
+    };
+
+    refreshViewState = () => {
+      applyLightmaps();
+      setHeat(state.heat);
+      ceiling.visible = state.navMode !== 'dollhouse';
+      applyFloorCut();
     };
 
     // UI wiring
@@ -762,7 +778,7 @@ export default {
     const right = new THREE.Vector3();
     const move = new THREE.Vector3();
     ctx = {
-      scene, camera, renderer, prevLocalClipping, prevXrEnabled, cove, controls, lightmaps, clays, originals,
+      scene, camera, renderer, prevLocalClipping, prevXrEnabled, cove, controls, lightmaps, clays, originals, draco,
       scenTween: null, onPointerMove, onPointerDown, onPointerUp, onKeyDown, onKeyUp,
       xrControllers, onXrSessionStart, onXrSessionEnd, ctrlRayGeo, ctrlRayMat,
       getActiveXrSession: () => activeXrSession,
@@ -799,6 +815,7 @@ export default {
   unmount() {
     if (!ctx) return;
     ctx.cancelLoad?.();
+    ctx.draco?.dispose();
     ctx.getActiveXrSession?.()?.end?.().catch(() => {});
     if (ctx.renderer) {
       ctx.renderer.localClippingEnabled = ctx.prevLocalClipping;
