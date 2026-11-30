@@ -21,7 +21,7 @@
     "export:spatial": "node scripts/run-blender.mjs tools/blender/export_spatial_glb.py",
     "build:robotic": "node scripts/run-blender.mjs tools/blender/build_robotic_assets.py",
     "export:robotic": "node scripts/run-blender.mjs tools/blender/export_robotic_glb.py",
-    "verify:math": "node .agents/skills/verify-3d-math/scripts/verify-math.mjs",
+    "verify:math": "node scripts/verify-math.mjs",
     "test:loader": "node --test tests/loader.test.js",
     "test": "node --test tests/**/*.test.js"
   },

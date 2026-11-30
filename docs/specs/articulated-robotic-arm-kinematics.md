@@ -111,7 +111,7 @@ Upgrade Pillar 03 into a **Studio-Lit Industrial Robotic Arm & Optical Breadboar
      - Verify `travelRatio` scales accurately between `0` at `0°` and `1` at `limitsDeg`.
   3. **Kinematic Trajectory Sampling (`samplePoseTrajectory`):**
      - Verify `samplePoseTrajectory(fromDeg, toDeg, steps)` returns `(steps + 1) * 3` finite coordinates whose start point equals `endEffectorPosition(fromRad)` and whose end point equals `endEffectorPosition(toRad)` within `1e-6 m`.
-- **Prior Art:** `tests/loader.test.js` (`node --test`) and `.agents/skills/verify-3d-math/scripts/verify-math.mjs`.
+- **Prior Art:** `tests/loader.test.js` (`node --test`) and `scripts/verify-math.mjs`.
 
 ## Out of Scope
 
