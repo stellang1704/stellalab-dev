@@ -1,7 +1,7 @@
 /** Shared HTML helpers for the 6-stage case-study layout. */
 export const STAGES = ['Problem', 'Objective', 'Technical Approach', 'Implementation', 'Evaluation', 'Limitations'];
 
-export function caseStudy({ kicker, title, subtitle, stages, controls = '' }) {
+export function caseStudy({ name, kicker, title, subtitle, stages, controls = '' }) {
   return `
   <div class="hud-shell">
     <button type="button" class="hud-toggle" aria-expanded="true" aria-label="Minimize HUD">
@@ -12,6 +12,7 @@ export function caseStudy({ kicker, title, subtitle, stages, controls = '' }) {
         <path d="M9.5 6.5L13.5 2.5M9.5 2.5h4v4" />
         <path d="M6.5 9.5L2.5 13.5M6.5 13.5h-4v-4" />
       </svg>
+      <span class="hud-toggle-label" aria-hidden="true">${name} · Controls</span>
       <span class="hud-toggle-tip" aria-hidden="true">Minimize HUD</span>
     </button>
     <section class="panel case">
@@ -34,7 +35,8 @@ export function setHudCollapsed(shell, collapsed) {
   shell.classList.toggle('is-collapsed', next);
   const toggle = shell.querySelector('.hud-toggle');
   if (toggle) {
-    const label = next ? 'Expand HUD' : 'Minimize HUD';
+    // The accessible name repeats the visible pill text while collapsed.
+    const label = next ? toggle.querySelector('.hud-toggle-label')?.textContent ?? 'Expand HUD' : 'Minimize HUD';
     toggle.setAttribute('aria-expanded', String(!next));
     toggle.setAttribute('aria-label', label);
     const tip = toggle.querySelector('.hud-toggle-tip');

@@ -6,6 +6,7 @@ import { POSE_LABELS, POSE_TIPS } from './constants.js';
 export function roboticMarkup() {
   return caseStudy({
     kicker: 'Pillar 03 // Forward &amp; Inverse Kinematics &middot; X-Ray Visualizer',
+    name: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
     subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, X-ray shell view, and horizontal reach &amp; nominal static-moment telemetry.',
     controls: `

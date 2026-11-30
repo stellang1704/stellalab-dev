@@ -18,7 +18,7 @@
 
   --text-primary: #111111;
   --text-muted: #55555A;
-  --text-subtle: #82828A;
+  --text-subtle: #6A6A72;
 
   --border-hairline: 1px solid rgba(17, 17, 17, 0.10);
   --border-glass: 1px solid rgba(17, 17, 17, 0.12);
@@ -31,7 +31,7 @@
   --icon-highlight: #111111;
   --icon-fill: #F2F2F5;
 
-  --status-pass: #059669;
+  --status-pass: #047857;
   --status-fail: #DC2626;
 
   /* Typography Tokens */
@@ -62,7 +62,7 @@
 
   --text-primary: #F4F4F6;
   --text-muted: #9A9AA2;
-  --text-subtle: #6D6D78;
+  --text-subtle: #8C8C97;
 
   --border-hairline: 1px solid rgba(255, 255, 255, 0.10);
   --border-glass: 1px solid rgba(255, 255, 255, 0.12);
@@ -786,6 +786,28 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   display: none;
 }
 
+.hud-toggle-label {
+  display: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.hud-shell.is-collapsed button.hud-toggle {
+  width: auto;
+  gap: 9px;
+  padding: 0 14px;
+}
+
+.hud-shell.is-collapsed .hud-toggle-label {
+  display: inline;
+}
+
+.hud-shell.is-collapsed .hud-toggle-tip {
+  display: none;
+}
+
 .stages details {
   border-top: var(--border-hairline);
   padding: 12px 0;
@@ -968,6 +990,17 @@ button.on, .btn.on {
   border-color: rgba(17, 17, 17, 0.14);
   color: var(--text-primary);
   box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.14);
+}
+
+/* Small violet text and white-on-violet need the lighter and darker accent on dark surfaces */
+:root[data-theme="dark"] .card .alloc,
+:root[data-theme="dark"] .cgi-card-meta {
+  color: var(--accent-secondary);
+}
+
+:root[data-theme="dark"] .not-found-actions .btn.on {
+  background: #6D56E8;
+  border-color: #6D56E8;
 }
 
 /* Technical Sliders (2px track, crisp vertical tick thumb) */
@@ -1391,6 +1424,7 @@ body[data-route="home"] #app {
   gap: 52px 24px;
   margin-top: auto;
   width: 100%;
+  padding-top: 40px; /* the .card-icon overhang, so it never covers the hero links */
 }
 
 .card {
@@ -2350,22 +2384,9 @@ button.back-to-top:focus-visible .back-to-top-tip {
 }
 
 /* ==========================================================================
-   Fixed-Viewport Routes (only /about and /cgi scroll at page level;
-   /home unlocks scroll on short laptops < 780px height)
+   Fixed-Viewport Routes (the 3D routes and 404; the other pages fill the
+   window and scroll only when their content is taller)
    ========================================================================== */
-@media (min-width: 901px) and (min-height: 780px) {
-  body[data-route="home"] {
-    height: 100vh;
-    height: 100dvh;
-    overflow: hidden;
-  }
-
-  body[data-route="home"] #app {
-    flex: 1 1 0;
-    min-height: 0;
-  }
-}
-
 @media (min-width: 901px) {
   body[data-route="lightspace"],
   body[data-route="spatial-imaging"],
@@ -2571,7 +2592,8 @@ body[data-route="robotic-arm"] .site-footer {
 
   .pillars {
     gap: 56px 28px;
-    margin-top: 84px;
+    margin-top: 40px;
+    padding-top: 44px;
   }
 
   .card {
