@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { clampJointSweep, computeGripHalfWidth, endEffectorPosition, planStationPose, samplePoseTrajectory } from '../../math/roboticArmFK.js';
+import { clampJointSweep, computeGripHalfWidth, endEffectorPosition, motionTiming, planStationPose, samplePoseTrajectory } from '../../math/roboticArmFK.js';
 import { D2R, labelStations, TRAJ_MAX_PTS } from './constants.js';
 
 /** Joint sliders, pose buttons, station reset and the animated, collision-checked motion between poses. */
@@ -68,22 +68,23 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
       : gripperRefs.restInnerHalfGap;
     const openHalfW = Math.min(0.145, targetHalfW + 0.030);
 
-    const prog = { u: 0 };
+    const prog = { t: 0 };
     poseTween?.kill();
     gripTween?.kill();
-    // Constant joint speed (smoothMotion resamples at 1 deg of largest-joint travel per sample).
-    const totalDur = Math.min(6, Math.max(0.7, (motion.length - 1) / 70));
+    // The same speed limits apply to every move, so longer paths simply take longer.
+    const timing = motionTiming(motion);
     gripTween = gsap.timeline()
       .to(gripperState, { halfWidth: openHalfW, duration: 0.25, ease: 'power2.out', onUpdate: syncGripper })
-      .to(gripperState, { halfWidth: targetHalfW, duration: 0.3, ease: 'power2.inOut', onUpdate: syncGripper }, totalDur - 0.3);
+      .to(gripperState, { halfWidth: targetHalfW, duration: 0.3, ease: 'power2.inOut', onUpdate: syncGripper }, Math.max(0.25, timing.duration - 0.3));
 
     poseTween = gsap.to(prog, {
-      u: motion.length - 1,
-      duration: totalDur,
-      ease: 'sine.inOut',
+      t: timing.duration,
+      duration: timing.duration,
+      ease: 'none',
       onUpdate: () => {
-        const i = Math.min(motion.length - 2, Math.floor(prog.u));
-        const f = prog.u - i;
+        const u = timing.indexAt(prog.t);
+        const i = Math.min(motion.length - 2, Math.floor(u));
+        const f = u - i;
         const a = motion[i];
         const b = motion[i + 1] ?? a;
         a.forEach((v, k) => (angles[k] = v + (b[k] - v) * f));

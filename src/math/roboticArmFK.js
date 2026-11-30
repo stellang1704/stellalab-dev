@@ -185,18 +185,36 @@ function distSegToSegSq(a0, a1, b0, b1) {
 }
 
 /**
+ * World positions of [shoulder, elbow, wrist, gripper] in closed form for the ARM_SPEC layout
+ * (yaw about Y, three pitches about Z, links along +Y). Matches forwardKinematics without
+ * allocating matrices, which keeps dense collision checking fast.
+ */
+export function armPoints(anglesDeg, spec = ARM_SPEC) {
+  const yaw = (anglesDeg[0] ?? 0) * DEG2RAD;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const links = [spec.joints[2].offset[1], spec.joints[3].offset[1], spec.endEffectorOffset[1]];
+  let height = spec.joints[0].offset[1] + spec.joints[1].offset[1];
+  let radial = 0;
+  let pitch = 0;
+  const points = [[0, height, 0]];
+  for (let i = 0; i < 3; i++) {
+    pitch += (anglesDeg[i + 1] ?? 0) * DEG2RAD;
+    radial -= links[i] * Math.sin(pitch);
+    height += links[i] * Math.cos(pitch);
+    points.push([radial * cos, height, -radial * sin]);
+  }
+  return points;
+}
+
+/**
  * Checks whether a joint configuration (degrees) avoids:
  * 1) Optical breadboard table surface (y >= 0.09 m)
  * 2) Self-collision (forearm/wrist vs base/shoulder column & upper arm)
  * 3) Station pedestals (vertical cylinder clearance for non-target stations)
  */
 export function isPoseSafe(anglesDeg, { stations = [], targetStationId = null, spec = ARM_SPEC } = {}) {
-  const rad = anglesDeg.map((d) => (d ?? 0) * DEG2RAD);
-  const { T0n, frames } = forwardKinematics(rad, spec);
-  const j1 = getTranslation(frames[1]);
-  const j2 = getTranslation(frames[2]);
-  const j3 = getTranslation(frames[3]);
-  const tcp = getTranslation(T0n);
+  const [j1, j2, j3, tcp] = armPoints(anglesDeg, spec);
 
   // 1. Table surface clearance (y = 0 breadboard)
   if (j2[1] < 0.12 || j3[1] < 0.10 || tcp[1] < 0.08) {
@@ -221,12 +239,13 @@ export function isPoseSafe(anglesDeg, { stations = [], targetStationId = null, s
     const topY = isTarget ? Math.max(0.05, sy - 0.12) : sy + 0.08;
     const clearR = isTarget ? 0.13 : 0.24;
     for (const [a, b] of armSegs) {
+      if (a[1] > topY && b[1] > topY) continue;
       for (let k = 0; k <= 16; k++) {
         const u = k / 16;
-        const px = a[0] + (b[0] - a[0]) * u;
+        const dx = a[0] + (b[0] - a[0]) * u - sx;
         const py = a[1] + (b[1] - a[1]) * u;
-        const pz = a[2] + (b[2] - a[2]) * u;
-        if (py <= topY && Math.hypot(px - sx, pz - sz) < clearR) {
+        const dz = a[2] + (b[2] - a[2]) * u - sz;
+        if (py <= topY && dx * dx + dz * dz < clearR * clearR) {
           return { safe: false, reason: 'station_collision', message: `Arm collides with ${st.id ?? 'station'} pedestal` };
         }
       }
@@ -234,6 +253,22 @@ export function isPoseSafe(anglesDeg, { stations = [], targetStationId = null, s
   }
 
   return { safe: true, reason: 'ok', message: '' };
+}
+
+/** Stations whose full clearance the pose is already inside: the one being gripped, or just left. */
+function enclosingStationIds(anglesDeg, stations, spec) {
+  return stations
+    .filter((s) => isPoseSafe(anglesDeg, { stations: [s], spec }).reason === 'station_collision')
+    .map((s) => s.id);
+}
+
+/** Stations that get the relaxed clearance while a motion leaves `anglesDeg`. */
+function departingStationIds(anglesDeg, stations, spec) {
+  const tcp = armPoints(anglesDeg, spec)[3];
+  const enclosing = enclosingStationIds(anglesDeg, stations, spec);
+  return stations
+    .filter((s) => enclosing.includes(s.id) || distance3(s.pos, tcp) < 0.35)
+    .map((s) => s.id);
 }
 
 /**
@@ -247,10 +282,12 @@ export function clampJointSweep(anglesDeg, jointIndex, targetDeg, { stations = [
   const steps = Math.max(1, Math.ceil(Math.abs(delta)));
   let lastSafe = start;
   const candidate = [...anglesDeg];
+  // Without this the arm could not leave a station it is gripping.
+  const relaxed = [...[].concat(targetStationId ?? []), ...enclosingStationIds(anglesDeg, stations, spec)];
   for (let s = 1; s <= steps; s++) {
     const a = start + (delta * s) / steps;
     candidate[jointIndex] = a;
-    const check = isPoseSafe(candidate, { stations, targetStationId, spec });
+    const check = isPoseSafe(candidate, { stations, targetStationId: relaxed, spec });
     if (!check.safe) {
       return { angleDeg: lastSafe, clamped: true, reason: check.reason, message: check.message };
     }
@@ -276,12 +313,12 @@ const maxJointDelta = (a, b) => Math.max(...a.map((v, i) => Math.abs((b[i] ?? 0)
 const COLLISION_STEP_DEG = 0.05;
 
 /** Checks the joint-space curve between two poses (excluding `fromDeg`) at <= COLLISION_STEP_DEG spacing. */
-function isSegmentSafe(fromDeg, toDeg, controlDeg, opts) {
+function isSegmentSafe(fromDeg, toDeg, controlDeg, opts, stepDeg = COLLISION_STEP_DEG) {
   // A quadratic Bezier never moves faster than twice its longest control-polygon edge.
   const span = controlDeg
     ? 2 * Math.max(maxJointDelta(fromDeg, controlDeg), maxJointDelta(controlDeg, toDeg))
     : maxJointDelta(fromDeg, toDeg);
-  const n = Math.max(1, Math.ceil(span / COLLISION_STEP_DEG));
+  const n = Math.max(1, Math.ceil(span / stepDeg));
   for (let s = 1; s <= n; s++) {
     if (!isPoseSafe(evalSmoothJoints(fromDeg, toDeg, s / n, controlDeg), opts).safe) return false;
   }
@@ -360,24 +397,15 @@ export function planSafeTrajectory(fromDeg, toDeg, { stations = [], targetStatio
   return null;
 }
 
-/**
- * Plans a verified collision-free motion as a list of legs `{ from, ctrl, to }`.
- * 1. Depart: lift vertically off the starting station (if any) so the gripper clears the object.
- * 2. Transit: smooth joint-space curve (or minimal partial fold toward Home if obstructed),
- *    keeping all pedestals/objects clear.
- * 3. Approach: descend vertically onto the target station (if any) from above.
- * Returns null only when no verified path exists.
- */
-export function planSafePath(fromDeg, toDeg, rawOpts = {}) {
+/** Builds the shared parts of one move: vertical depart/descend legs and the transit planners. */
+function prepareMove(fromDeg, toDeg, rawOpts = {}) {
   const spec = rawOpts.spec ?? ARM_SPEC;
   const stations = rawOpts.stations ?? [];
-  const fk = (deg) => endEffectorPosition(deg.map((d) => (d ?? 0) * DEG2RAD), spec);
+  const fk = (deg) => armPoints(deg, spec)[3];
   const tcp0 = fk(fromDeg);
-  // Stations near the gripper at the start are being "held" (or were just nudged under it):
+  // Stations near the arm at the start are being "held" (or were just nudged under it):
   // they are exempt while departing and the lift starts from the current TCP position.
-  const nearIds = stations
-    .filter((s) => Math.hypot(s.pos[0] - tcp0[0], s.pos[1] - tcp0[1], s.pos[2] - tcp0[2]) < 0.35)
-    .map((s) => s.id);
+  const nearIds = departingStationIds(fromDeg, stations, spec);
   const toSt = rawOpts.targetStationId ? stations.find((s) => s.id === rawOpts.targetStationId) ?? null : null;
 
   const exempt = new Set(nearIds);
@@ -473,20 +501,23 @@ export function planSafePath(fromDeg, toDeg, rawOpts = {}) {
     ])];
     for (const H of cruiseHeights) {
       const wps = [pA, [pA[0], H, pA[2]], [pB[0], H, pB[2]], pB];
-      const legs = [];
-      let prev = qA;
-      let ok = true;
-      for (let s = 0; s < wps.length - 1 && ok; s++) {
-        const [a, b] = [wps[s], wps[s + 1]];
+      // Drop empty segments first, so the final sample of the last real one lands exactly on qB.
+      const segments = wps.slice(1).map((b, i) => {
+        const a = wps[i];
         const ra = Math.hypot(a[0], a[2]);
         const rb = Math.hypot(b[0], b[2]);
         const ja = Math.atan2(a[2], -a[0]);
         const dt = Math.atan2(b[2], -b[0]) - ja;
-        const arcLen = Math.hypot(rb - ra, (ra + rb) * 0.5 * dt, b[1] - a[1]);
-        if (arcLen < 1e-6) continue;
+        return { a, b, ra, rb, ja, dt, arcLen: Math.hypot(rb - ra, (ra + rb) * 0.5 * dt, b[1] - a[1]) };
+      }).filter((seg) => seg.arcLen >= 1e-6);
+      const legs = [];
+      let prev = qA;
+      let ok = true;
+      for (let s = 0; s < segments.length && ok; s++) {
+        const { a, b, ra, rb, ja, dt, arcLen } = segments[s];
         const n = Math.max(1, Math.ceil(arcLen / 0.1));
         for (let k = 1; k <= n; k++) {
-          const last = s === wps.length - 2 && k === n;
+          const last = s === segments.length - 1 && k === n;
           let q = qB;
           if (!last) {
             const f = k / n;
@@ -510,22 +541,160 @@ export function planSafePath(fromDeg, toDeg, rawOpts = {}) {
     return null;
   };
 
-  if ((!nearIds.length || departLegs) && (!toSt || descendLegs)) {
-    const qStart = departLegs ? hFrom.deg : fromDeg;
-    const qEnd = descendLegs ? hTo.deg : toDeg;
-    const pStart = departLegs ? hFrom.p : tcp0;
-    // During transit at hover height, all stations are protected (nothing is exempted).
-    const transit = (descendLegs && cartesianTransit(pStart, qStart, hTo.p, qEnd)) || planTransit(qStart, qEnd, null);
-    if (transit) {
-      return [...(departLegs ?? []), ...transit, ...(descendLegs ?? [])];
-    }
-  }
-
-  return planTransit(fromDeg, toDeg, exemptOpt);
+  const qStart = departLegs ? hFrom.deg : fromDeg;
+  const qEnd = descendLegs ? hTo.deg : toDeg;
+  const arc = () => (descendLegs ? cartesianTransit(departLegs ? hFrom.p : tcp0, qStart, hTo.p, qEnd) : null);
+  return { nearIds, toSt, departLegs, descendLegs, qStart, qEnd, arc, planTransit, exemptOpt };
 }
 
 /**
- * Turns verified legs into one continuous constant-joint-speed profile: samples every leg densely,
+ * Plans a verified collision-free motion to one pose as a list of legs `{ from, ctrl, to }`.
+ * 1. Depart: lift vertically off the starting station (if any) so the gripper clears the object.
+ * 2. Transit: cruise arc, smooth joint-space curve, or partial fold toward Home if obstructed,
+ *    keeping all pedestals/objects clear.
+ * 3. Approach: descend vertically onto the target station (if any) from above.
+ * Returns the first path that works, or null when none is found. planShortestMotion compares paths.
+ */
+export function planSafePath(fromDeg, toDeg, opts = {}) {
+  const move = prepareMove(fromDeg, toDeg, opts);
+  if ((!move.nearIds.length || move.departLegs) && (!move.toSt || move.descendLegs)) {
+    // During transit at hover height, all stations are protected (nothing is exempted).
+    const transit = move.arc() || move.planTransit(move.qStart, move.qEnd, null);
+    if (transit) {
+      return [...(move.departLegs ?? []), ...transit, ...(move.descendLegs ?? [])];
+    }
+  }
+
+  return move.planTransit(fromDeg, toDeg, move.exemptOpt);
+}
+
+/** Straight, single-curve and two-leg transits, including ones that swing over or near the upright pose. */
+function transitCandidates(a, b, spec) {
+  const clampToLimits = (q) => q.map((v, i) => Math.max(spec.joints[i].limitsDeg[0], Math.min(spec.joints[i].limitsDeg[1], v)));
+  const mid = a.map((v, i) => (v + b[i]) / 2);
+  const list = [[{ from: a, ctrl: null, to: b }]];
+  for (const fold of [0, 0.25, 0.5, 0.75, 1]) {
+    for (const bend of [0, -45, 45, -90, 90]) {
+      const apex = [mid[0], mid[1] * (1 - fold), mid[2] * (1 - fold) + bend, mid[3] * (1 - fold)];
+      list.push([{ from: a, ctrl: clampToLimits(apex.map((v, i) => 2 * v - mid[i])), to: b }]);
+    }
+  }
+  for (const yaw of [a[0], mid[0], b[0]]) {
+    for (const shoulder of [-30, -15, 0, 15, 30]) {
+      for (const elbow of [-90, -60, -30, 0, 30, 60, 90]) {
+        const via = [yaw, shoulder, elbow, 0];
+        list.push([{ from: a, ctrl: null, to: via }, { from: via, ctrl: null, to: b }]);
+      }
+    }
+  }
+  return list;
+}
+
+/** Distance travelled by the gripper (m) along a list of legs. */
+export function gripperPathLength(legs, spec = ARM_SPEC, samples = 24) {
+  let length = 0;
+  for (const leg of legs) {
+    let prev = armPoints(leg.from, spec)[3];
+    for (let s = 1; s <= samples; s++) {
+      const next = armPoints(evalSmoothJoints(leg.from, leg.to, s / samples, leg.ctrl), spec)[3];
+      length += distance3(prev, next);
+      prev = next;
+    }
+  }
+  return length;
+}
+
+const MAX_SMOOTHING_ATTEMPTS = 25;
+
+/**
+ * Returns the smoothed motion with the shortest gripper path to any of the `goals` poses, or null.
+ * Paths that lift off and approach from above always beat paths that cannot.
+ */
+// shortcut: best of a fixed candidate family, not a global optimum; add a joint-space search if long moves remain.
+export function planShortestMotion(fromDeg, goals, { stations = [], targetStationId = null, spec = ARM_SPEC } = {}) {
+  const opts = { stations, targetStationId, spec };
+  const candidates = [];
+  for (const goal of goals) {
+    const move = prepareMove(fromDeg, goal, opts);
+    const head = move.departLegs ?? [];
+    const tail = move.descendLegs ?? [];
+    // An end without its vertical leg has to be reached by the transit itself, with relaxed clearance.
+    const relaxed = [
+      ...(move.departLegs ? [] : move.nearIds),
+      ...(move.toSt && !move.descendLegs ? [move.toSt.id] : []),
+    ];
+    const skipped = (move.nearIds.length && !move.departLegs ? 1 : 0) + (move.toSt && !move.descendLegs ? 1 : 0);
+    const fixed = gripperPathLength([...head, ...tail], spec);
+    const arc = move.arc();
+    for (const transit of [...transitCandidates(move.qStart, move.qEnd, spec), ...(arc ? [arc] : [])]) {
+      const length = fixed + gripperPathLength(transit, spec, arc === transit ? 4 : 24);
+      candidates.push({ legs: [...head, ...transit, ...tail], transit, relaxed, skipped, length });
+    }
+  }
+  candidates.sort((a, b) => a.skipped - b.skipped || a.length - b.length);
+
+  let attempts = 0;
+  for (const c of candidates) {
+    const check = { stations, targetStationId: c.relaxed, spec };
+    // Coarse pass first: most blocked candidates fail it, and the dense pass is much more expensive.
+    const safe = (step) => c.transit.every((l) => isSegmentSafe(l.from, l.to, l.ctrl, check, step));
+    if (!safe(1) || !safe(COLLISION_STEP_DEG)) continue;
+    const motion = smoothMotion(c.legs, opts);
+    if (motion) return motion;
+    if (++attempts >= MAX_SMOOTHING_ATTEMPTS) break;
+  }
+  // The wider fallback search in planSafePath covers layouts none of the candidates solve.
+  for (const goal of goals) {
+    const legs = planSafePath(fromDeg, goal, opts);
+    const motion = legs && smoothMotion(legs, opts);
+    if (motion) return motion;
+  }
+  return null;
+}
+
+/** Speed limits for playing a motion: gripper cruise speed, fastest joint, and ramp-up time. */
+export const MOTION_LIMITS = Object.freeze({ tcpSpeed: 1.4, jointSpeed: 100, rampSec: 0.35 });
+
+/**
+ * Times a sampled motion so the gripper cruises at `tcpSpeed` unless a joint would exceed `jointSpeed`,
+ * ramping linearly at both ends. Returns { duration, indexAt(seconds) } with a fractional sample index.
+ */
+export function motionTiming(motion, { tcpSpeed, jointSpeed, rampSec } = MOTION_LIMITS, spec = ARM_SPEC) {
+  // cum[i] is the time needed to reach sample i at cruise speed.
+  const cum = [0];
+  let prev = armPoints(motion[0], spec)[3];
+  for (let i = 1; i < motion.length; i++) {
+    const next = armPoints(motion[i], spec)[3];
+    cum.push(cum[i - 1] + Math.max(distance3(prev, next) / tcpSpeed, maxJointDelta(motion[i - 1], motion[i]) / jointSpeed));
+    prev = next;
+  }
+  const last = motion.length - 1;
+  const total = cum[last];
+  if (total <= 1e-9) return { duration: 0, indexAt: () => last };
+  // Short motions never reach cruise speed: the ramps meet at a lower peak.
+  const ramp = Math.min(rampSec, Math.sqrt(total * rampSec));
+  const peak = ramp / rampSec;
+  const duration = total / peak + ramp;
+  const indexAt = (seconds) => {
+    const t = Math.max(0, Math.min(duration, seconds));
+    let s = peak * (t - ramp / 2);
+    if (t < ramp) s = (t * t) / (2 * rampSec);
+    else if (t > duration - ramp) s = total - (duration - t) ** 2 / (2 * rampSec);
+    let lo = 1;
+    let hi = last;
+    while (lo < hi) {
+      const m = (lo + hi) >> 1;
+      if (cum[m] < s) lo = m + 1;
+      else hi = m;
+    }
+    const span = cum[lo] - cum[lo - 1];
+    return lo - 1 + (span > 0 ? Math.max(0, Math.min(1, (s - cum[lo - 1]) / span)) : 1);
+  };
+  return { duration, indexAt };
+}
+
+/**
+ * Turns verified legs into one continuous, evenly sampled joint curve: samples every leg densely,
  * resamples at `stepDeg` of largest-joint travel, then low-pass filters the joint curve (endpoints
  * pinned) so lift, transit and descent blend without corners. The result is re-checked between samples
  * because callers interpolate linearly; unsafe curves are retried with a narrower filter, down to none.
@@ -571,13 +740,8 @@ export function smoothMotion(legs, { stations = [], targetStationId = null, spec
     return smooth;
   };
 
-  // Same exemptions as planSafePath: the target pedestal and the one currently being gripped.
-  const tcp0 = endEffectorPosition(legs[0].from.map((d) => (d ?? 0) * DEG2RAD), spec);
-  const exempt = [];
-  if (targetStationId) exempt.push(...[].concat(targetStationId));
-  for (const st of stations) {
-    if (st.id && Math.hypot(st.pos[0] - tcp0[0], st.pos[1] - tcp0[1], st.pos[2] - tcp0[2]) < 0.35) exempt.push(st.id);
-  }
+  // Same exemptions as the planners: the target pedestal and the one currently being gripped.
+  const exempt = [...[].concat(targetStationId ?? []), ...departingStationIds(legs[0].from, stations, spec)];
   const opts = { stations, targetStationId: exempt.length ? exempt : null, spec };
   for (let w = window; ; w = Math.floor(w / 2)) {
     const motion = filtered(w);
@@ -594,19 +758,18 @@ export function smoothMotion(legs, { stations = [], targetStationId = null, spec
  */
 export function planStationPose(pose, fromDeg, stations) {
   const targetStationId = pose === 'Home' ? null : pose;
-  let targetDeg = ARM_POSES_DEG.Home;
+  let goals = [ARM_POSES_DEG.Home];
   if (targetStationId) {
     const station = stations.find((s) => s.id === targetStationId);
     const ik = solveArmIK(station.pos, { referenceDeg: fromDeg, stations, targetStationId });
     if (!ik.reachable) {
       return { motion: null, targetStationId, message: ik.message || `Station ${pose} is outside 4-DOF arm reach.` };
     }
-    targetDeg = ik.anglesDeg;
+    goals = ik.alternatives;
   }
-  const legs = planSafePath(fromDeg, targetDeg, { stations, targetStationId });
-  const motion = legs && smoothMotion(legs, { stations, targetStationId });
+  const motion = planShortestMotion(fromDeg, goals, { stations, targetStationId });
   return {
-    motion: motion || null,
+    motion,
     targetStationId,
     message: motion ? '' : 'No collision-free path to this station: the arm would hit another pedestal.',
   };
@@ -614,7 +777,9 @@ export function planStationPose(pose, fromDeg, stations) {
 
 /**
  * Closed-form analytic 4-DOF inverse kinematics for ARM_SPEC.
- * Returns { reachable, reason, anglesDeg, pFK, positionError }.
+ * Returns { reachable, reason, anglesDeg, pFK, positionError, alternatives }. `alternatives` holds one
+ * pose per shoulder side and elbow direction (the preferred `anglesDeg` first), each about as top-down
+ * as the best one, so a planner can pick whichever is closest to travel to.
  */
 export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stations = [], targetStationId = null, spec = ARM_SPEC, goalDeg = null } = {}) {
   const [tx, ty, tz] = targetXYZ;
@@ -646,6 +811,7 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   ];
   let best = null;
   let bestScore = Infinity;
+  const groups = new Map();
   let sawJointLimit = false;
   let blockedReason = null;
   let blockedMessage = '';
@@ -693,11 +859,17 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
           blockedMessage = safety.message;
           continue;
         }
-        const pFK = endEffectorPosition(clamped.map((d) => d * DEG2RAD), spec);
+        const pFK = armPoints(clamped, spec)[3];
         const err = distance3(pFK, targetXYZ);
         if (err > 1e-5) continue;
 
         const travel = clamped.reduce((acc, d, i) => acc + Math.abs(d - (referenceDeg[i] ?? 0)), 0);
+        const key = `${yb.u >= 0}${sign}`;
+        const offTopDown = Math.abs(180 - pitchDeg);
+        const held = groups.get(key);
+        if (!held || offTopDown < held.offTopDown || (offTopDown === held.offTopDown && travel < held.travel)) {
+          groups.set(key, { anglesDeg: clamped, offTopDown, travel });
+        }
         const flipPenalty = yb.u < 0 ? 45 : 0;
         // Path sampling (goalDeg set) favours continuity with the previous pose and the goal pose
         // instead of the top-down preference, so consecutive IK samples stay on one branch.
@@ -712,13 +884,24 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
     }
   }
 
-  return best ?? {
+  if (best) {
+    const others = [...groups.values()];
+    // Never trade a top-down grasp for a much flatter one just to shorten the path.
+    const limit = Math.min(...others.map((g) => g.offTopDown)) + 30;
+    best.alternatives = [
+      best.anglesDeg,
+      ...others.filter((g) => g.offTopDown <= limit && maxJointDelta(g.anglesDeg, best.anglesDeg) > 1).map((g) => g.anglesDeg),
+    ];
+    return best;
+  }
+  return {
     reachable: false,
     reason: blockedReason || (sawJointLimit ? 'joint_limit' : 'out_of_reach'),
     message: blockedMessage || (sawJointLimit ? 'Target exceeds 4-DOF joint limits' : 'Target is outside 4-DOF spherical reach'),
     anglesDeg: null,
     pFK: null,
     positionError: Infinity,
+    alternatives: [],
   };
 }
 
