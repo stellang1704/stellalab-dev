@@ -1,7 +1,7 @@
 # STELLALAB.DEV
 
 **Interactive 3D · Real-Time Graphics · Computational Imaging · Spatial Computing**  
-An independent graphics engineering and technical R&D lab by Stella ([@stellang1704](https://github.com/stellang1704)).
+The personal technical R&D lab and portfolio of Stella Nguyen ([@stellang1704](https://github.com/stellang1704)), 3D/CG generalist.
 
 Live site: [stellalab.dev](https://stellalab.dev)  
 Repository: [github.com/stellang1704/stellalab-dev](https://github.com/stellang1704/stellalab-dev)
@@ -14,9 +14,9 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 
 | No. | Project | Domain | Core Technical Highlights |
 | :--- | :--- | :--- | :--- |
-| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | `uv1` lightmap switching across 4 curated lighting states (`High Noon`, `Natural Daylight`, `Golden Hour`, `Night Gathering`), runtime direct solar irradiance (`PCFSoftShadowMap`) + smooth horizon fade, 3-mode interactive tour (`Cutaway`, `Raycast`, `FPS`) + WebXR `immersive-vr` teleportation, relative illumination false-color heatmap (visualization proxy, clay override, `aoMap = null`), and linear-space $1/d^2 \cdot \cos\theta$ validation |
-| **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | Real-time `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector holographic X-ray dioramas, live 2D Z-depth sensor feed, OpenGL pixel-center (`+0.5`) back-projection ($-Z$ fwd, $+Y$ up) with preallocated scan buffers, and `FloatType` calibration-plane invertibility ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
-| **03** | **Articulated Robotic Arm** | Forward & Inverse Kinematics | Studio-lit 4-DOF optical breadboard digital twin, Float64 $4 \times 4$ FK chain ($T_0^n$) & closed-form 4-DOF positional IK cross-checked against analytic poses & `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), toggleable X-ray kinematic skeleton & trajectory trail overlays, rotatable `Shell_*` cutaway clipping plane, and click-to-inspect horizontal reach & nominal static-moment HUD |
+| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | `uv1` lightmap switching across 4 curated lighting states (`High Noon`, `Natural Daylight`, `Golden Hour`, `Night Gathering`), runtime direct solar irradiance (`PCFSoftShadowMap`) + smooth horizon fade, 3-mode interactive tour (`Cutaway`, `Raycast`, `FPS`) + WebXR `immersive-vr` teleportation, relative illuminance false-color heatmap (visualization proxy, clay override, `aoMap = null`), and linear-space $1/d^2 \cdot \cos\theta$ validation |
+| **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | Real-time `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector matte maquette dioramas, live 2D Z-depth sensor feed, OpenGL pixel-center (`+0.5`) back-projection ($-Z$ fwd, $+Y$ up) with preallocated scan buffers, and `FloatType` calibration-plane invertibility ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
+| **03** | **Articulated Robotic Arm** | Forward & Inverse Kinematics | Studio-lit 4-DOF optical breadboard arm visualizer, Float64 $4 \times 4$ FK chain ($T_0^n$) & closed-form 4-DOF positional IK cross-checked against analytic poses & `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), toggleable X-ray ghost-shell view with kinematic skeleton, trajectory trail overlay, and click-to-inspect horizontal reach & nominal static-moment HUD |
 | **04** | **CGI & LookDev Portfolio** | CGI Portfolio · Archviz · Mixed-Reality | Curated 6-project production archive (`Core Axis` game environments, `The Glass Horizon` interior archviz, `Echoes of Nature` exterior archviz, `Synthetic Visions` commercial TVCs, `Between Worlds` mixed-reality VFX, and `Prism Synesthesia` spectral LookDev) with YouTube reels & horizontal lightbox gallery |
 
 ---
@@ -49,7 +49,8 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
 │   ├── copy-draco.mjs           # Automated script copying Draco assets on install
-│   └── run-blender.mjs          # Headless Blender runner for asset build/export
+│   ├── run-blender.mjs          # Headless Blender runner for asset build/export
+│   └── verify-math.mjs          # Numerical checks behind `npm run verify:math`
 ├── tools/
 │   └── blender/                 # Parametric bpy builders & GLB exporters (02 & 03)
 └── src/
@@ -83,7 +84,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
         ├── RoboticArmRoute.js   # /robotic-arm (03 · Robotic Kinematics)
         ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Portfolio)
         ├── CgiDetailRoute.js    # /cgi/:slug (04 · Case Study, YouTube Reel & Lightbox Gallery)
-        ├── AboutRoute.js        # /about (Background & engineering focus)
+        ├── AboutRoute.js        # /about (Profile, skills, experience & education)
         └── NotFoundRoute.js     # 404 fallback route
 ```
 
