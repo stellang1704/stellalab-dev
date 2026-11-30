@@ -1741,6 +1741,66 @@ body[data-route="home"] #app {
   background: var(--bg-accent-tint);
 }
 
+/* Previous / next project links below the case study */
+.cgi-pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 40px;
+}
+
+.cgi-pager-link,
+.cgi-pager-off {
+  padding: 9px 16px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  border: var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+.cgi-pager-link {
+  color: var(--text-muted);
+  background: var(--bg-surface);
+  transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+a.cgi-pager-link:hover,
+a.cgi-pager-link:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--accent-primary);
+  background: var(--bg-accent-tint);
+}
+
+/* Project title: the shared HUD tooltip look, positioned next to the cursor by the route */
+.cgi-pager-tip {
+  white-space: nowrap;
+  transform: none;
+}
+
+/* First and last project: the side with nowhere to go stays quieter than a real button */
+.cgi-pager-off {
+  color: #55555C;
+  background: #18181B;
+  border-color: #212126;
+  pointer-events: none;
+  user-select: none;
+}
+
+:root:not([data-theme="dark"]) .cgi-pager-off {
+  color: #B2B2BA;
+  background: #F0F0F2;
+  border-color: #E8E8EB;
+}
+
+@media (max-width: 480px) {
+  .cgi-pager-link,
+  .cgi-pager-off {
+    padding: 9px 12px;
+    font-size: 11px;
+  }
+}
+
 .cgi-detail-header {
   margin-bottom: 32px;
 }
@@ -1797,12 +1857,73 @@ body[data-route="home"] #app {
   margin-bottom: 44px;
 }
 
-.cgi-viewport-canvas,
+.cgi-viewport-image,
 .cgi-viewport-video {
   width: 100%;
   height: 100%;
   display: block;
   border: 0;
+}
+
+.cgi-viewport-image {
+  object-fit: cover;
+}
+
+/* Asset budget table of the real-time breakdown */
+.cgi-budget-wrap {
+  overflow-x: auto;
+}
+
+.cgi-budget {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cgi-budget th,
+.cgi-budget td {
+  padding: 9px 8px;
+  border-bottom: var(--border-hairline);
+  text-align: right;
+}
+
+.cgi-budget th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.cgi-budget thead th {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+
+.cgi-budget tbody th {
+  font-weight: 500;
+}
+
+.cgi-budget tfoot th,
+.cgi-budget tfoot td {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+@media (max-width: 480px) {
+  .cgi-budget {
+    font-size: 12px;
+  }
+
+  .cgi-budget th,
+  .cgi-budget td {
+    padding: 8px 4px;
+  }
+
+  .cgi-budget thead th {
+    font-size: 9.5px;
+  }
 }
 
 /* Breakdown Grid */
@@ -2021,13 +2142,6 @@ body[data-route="home"] #app {
   object-fit: contain;
 }
 
-.cgi-lightbox-caption {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: #D4D4DC;
-  text-align: center;
-}
-
 .cgi-lightbox-close {
   position: fixed;
   top: 20px;
@@ -2052,37 +2166,11 @@ body[data-route="home"] #app {
   border-bottom: var(--border-hairline);
 }
 
-.cgi-gallery-media canvas,
 .cgi-gallery-media img {
   width: 100%;
   height: 100%;
   display: block;
   object-fit: cover;
-}
-
-.cgi-gallery-info {
-  padding: 12px 16px;
-}
-
-.cgi-gallery-info h4 {
-  font-size: 14px;
-  margin-bottom: 0;
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.cgi-gallery-num {
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--accent-primary);
-}
-
-.cgi-gallery-info p {
-  font-size: 13px;
-  color: var(--text-muted);
-  line-height: 1.5;
 }
 
 /* ==========================================================================
@@ -3376,13 +3464,15 @@ html.is-theme-switching *::after {
 }
 
 /* Light Theme CGI Detail (/cgi/:slug) Polish */
-:root:not([data-theme="dark"]) .cgi-back-btn {
+:root:not([data-theme="dark"]) .cgi-back-btn,
+:root:not([data-theme="dark"]) .cgi-pager-link {
   background: #FFFFFF;
   border-color: rgba(17, 17, 17, 0.13);
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .cgi-back-btn:hover {
+:root:not([data-theme="dark"]) .cgi-back-btn:hover,
+:root:not([data-theme="dark"]) a.cgi-pager-link:hover {
   background: #FFFFFF;
   border-color: var(--accent-primary);
   color: var(--accent-primary);

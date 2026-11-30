@@ -206,59 +206,40 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
     ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.ellipse(0, -28, 92, 34, -Math.PI / 8, 0, Math.PI * 2); ctx.stroke();
   } else {
-    // LookDev & Experimental: optical dispersion prism + spectral ray fan + connected shader-node blocks (distinct angular silhouette)
-    const pTop = [0, -78];
-    const pLeft = [-76, 54];
-    const pRight = [76, 54];
-
-    // Incoming collimated light beam
-    ctx.strokeStyle = inkStrong;
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.moveTo(-220, 18);
-    ctx.lineTo(-34, -14);
-    ctx.stroke();
-
-    // Refracted spectral fan exiting right face
-    const fanCols = [dark ? '#6FD3FF' : '#6346E8', accent, dark ? '#6EE7B7' : '#161822'];
-    fanCols.forEach((col, idx) => {
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 2.1;
+    // Beneath the surface: a smooth tile lifted off the triangle mesh underneath it
+    const iso = (u, v, z) => [(u - v) * 140, (u + v) * 70 - z];
+    const trace = (points) => {
       ctx.beginPath();
-      ctx.moveTo(30, -18 + idx * 14);
-      ctx.lineTo(220, -48 + idx * 46);
-      ctx.stroke();
-    });
-
-    // Crisp triangular optical prism
-    ctx.fillStyle = fillSoft;
-    ctx.strokeStyle = inkStrong;
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(...pTop);
-    ctx.lineTo(...pRight);
-    ctx.lineTo(...pLeft);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    // Connected shader-node graph blocks & bezier links along bottom
-    const nodes = [[-155, 76, 48, 24], [-24, 82, 52, 24], [110, 76, 48, 24]];
+      points.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+      ctx.closePath();
+    };
+    const corners = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+    const cells = 4;
+    // Mesh vertices rise gently towards the middle and stay flat along the edges.
+    const vertex = (i, j) => iso(i / cells - 0.5, j / cells - 0.5, -46 + 26 * Math.sin((Math.PI * i) / cells) * Math.sin((Math.PI * j) / cells));
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 1.3;
+    for (let i = 0; i < cells; i++) {
+      for (let j = 0; j < cells; j++) {
+        trace([vertex(i, j), vertex(i + 1, j), vertex(i + 1, j + 1)]);
+        ctx.stroke();
+        trace([vertex(i, j), vertex(i + 1, j + 1), vertex(i, j + 1)]);
+        ctx.stroke();
+      }
+    }
+    // Guides showing where the surface was lifted from
     ctx.strokeStyle = ink;
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    ctx.moveTo(-107, 88);
-    ctx.bezierCurveTo(-70, 88, -60, 94, -24, 94);
-    ctx.moveTo(28, 94);
-    ctx.bezierCurveTo(64, 94, 74, 88, 110, 88);
-    ctx.stroke();
-    nodes.forEach(([nx, ny, nw, nh], i) => {
-      ctx.fillStyle = i === 1 ? fillSoft : (dark ? 'rgba(255,255,255,0.04)' : 'rgba(17,17,17,0.04)');
-      ctx.strokeStyle = i === 1 ? accent : ink;
-      ctx.lineWidth = 1.5;
-      ctx.fillRect(nx, ny, nw, nh);
-      ctx.strokeRect(nx, ny, nw, nh);
+    ctx.setLineDash([4, 6]);
+    corners.forEach(([u, v]) => {
+      ctx.beginPath(); ctx.moveTo(...iso(u, v, -46)); ctx.lineTo(...iso(u, v, 58)); ctx.stroke();
     });
+    ctx.setLineDash([]);
+    trace(corners.map(([u, v]) => iso(u, v, 58)));
+    ctx.fillStyle = fillSoft;
+    ctx.fill();
+    ctx.strokeStyle = inkStrong;
+    ctx.lineWidth = 2;
+    ctx.stroke();
   }
 
   ctx.restore();
@@ -317,7 +298,7 @@ export default {
         <header class="cgi-header">
           <p class="kicker">Pillar 04 // CGI Portfolio · Archviz · Mixed-Reality</p>
           <h1>CGI &amp; LookDev Portfolio</h1>
-          <p class="subtitle">A curated archive of production CGI, real-time environments, architectural visualization, commercial TVCs, mixed-reality integration, and experimental look development.</p>
+          <p class="subtitle">A curated archive of production CGI, real-time environments, architectural visualization, commercial TVCs, mixed-reality integration, and real-time asset breakdowns.</p>
         </header>
 
         <div class="filter-bar" id="cgi-filters">

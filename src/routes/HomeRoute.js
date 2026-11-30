@@ -64,7 +64,7 @@ const PROJECTS = [
     no: '04',
     domain: 'CGI Portfolio',
     title: 'CGI & LookDev Portfolio',
-    text: 'Curated production archive spanning real-time game environments, interior & exterior archviz, commercial TVCs, mixed-reality VFX, and LookDev studies.',
+    text: 'Curated production archive spanning real-time game environments, interior & exterior archviz, commercial TVCs, mixed-reality VFX, and real-time asset breakdowns.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 24v2.5c0 .8-.8 1.5-2 1.5h10c-1.2 0-2-.7-2-1.5V24" fill="var(--bg-surface)" />
       <rect x="3" y="8" width="26" height="16" rx="1.5" fill="var(--bg-surface)" stroke="none" />
