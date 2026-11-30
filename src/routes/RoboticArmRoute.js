@@ -1368,6 +1368,8 @@ export default {
         dragStartPos = [...draggingStation.pos];
         dragPathCache = { key: '', ok: false };
         controls.enabled = false;
+        // Keeps move and release events coming when the pointer leaves the canvas.
+        renderer.domElement.setPointerCapture(e.pointerId);
         renderer.domElement.style.cursor = 'grabbing';
         stationRing.position.set(draggingStation.pos[0], 0.006, draggingStation.pos[2]);
         stationRing.material.color.setHex(0x6ee7b7);
@@ -1495,6 +1497,10 @@ export default {
     renderer.domElement.addEventListener('pointermove', onMove);
     renderer.domElement.addEventListener('pointerup', onUp);
     renderer.domElement.addEventListener('pointercancel', onUp);
+    const onBlur = () => {
+      if (draggingStation) onUp();
+    };
+    window.addEventListener('blur', onBlur);
 
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     const portrait = innerHeight > innerWidth;
@@ -1519,7 +1525,7 @@ export default {
     };
 
     update(false);
-    ctx = { scene, envRT, draco, controls, onDown, onMove, onUp, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
+    ctx = { scene, envRT, draco, controls, onDown, onMove, onUp, onBlur, offTheme, renderer, camera, clearHighlight, cancelLoad: () => { alive = false; } };
     sm.setView({
       scene,
       camera,
@@ -1548,6 +1554,7 @@ export default {
     ctx.renderer.domElement.removeEventListener('pointermove', ctx.onMove);
     ctx.renderer.domElement.removeEventListener('pointerup', ctx.onUp);
     ctx.renderer.domElement.removeEventListener('pointercancel', ctx.onUp);
+    window.removeEventListener('blur', ctx.onBlur);
     ctx.controls.dispose();
     ctx.scene.environment = null;
     ctx.envRT.dispose();
