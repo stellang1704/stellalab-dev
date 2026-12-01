@@ -6,7 +6,8 @@
    ========================================================================== */
 
 :root {
-  color-scheme: light;
+  /* `only` stops browsers from force-darkening the light theme; the site ships its own dark theme. */
+  color-scheme: only light;
 
   /* Light Theme Tokens (Default — Pure Monochrome Greyscale + Violet Hover/Underline Accent) */
   --bg-primary: #F8F8F8;
