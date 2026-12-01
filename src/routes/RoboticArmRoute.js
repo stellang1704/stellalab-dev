@@ -22,7 +22,7 @@ import { bindOverlayToggles } from './robotic/toggles.js';
  * Project 03 — Articulated Industrial Robotic Arm & Kinematics Visualizer. This file wires the
  * modules in ./robotic/ together and owns the route lifecycle.
  * Pure-JS Float64 forward kinematics (T0n = T01·T12·T23·T34·Tee) verified against Three.js
- * endEffector.matrixWorld, with an X-ray ghost-shell view, kinematic overlays, and
+ * endEffector.matrixWorld, with a cutaway view, kinematic overlays, and
  * real lever-arm telemetry.
  */
 
@@ -48,7 +48,6 @@ export default {
       disposeObject(scene);
     });
     applyTheme(getTheme());
-    cleanup.push(onThemeChange(applyTheme));
 
     const { group: breadboard, replaceable: proceduralWorkcell } = buildOpticalBreadboard(mats);
     scene.add(breadboard);
@@ -58,21 +57,27 @@ export default {
     overlays.overlay.visible = false;
 
     const angles = ARM_SPEC.joints.map(() => 0);
-    const inspector = createInspector({ root, angles });
+    const inspector = createInspector({ root, angles, arm });
     cleanup.push(() => inspector.deselect());
+    // A highlight is a copy of the themed material, so it is rebuilt after the materials change.
+    cleanup.push(onThemeChange((theme) => {
+      applyTheme(theme);
+      inspector.retint();
+    }));
     const update = createReadout({ arm, angles, overlays, inspector });
     const motion = createMotion({ root, angles, arm, stations, overlays, update });
     cleanup.push(() => motion.dispose());
-    const applyXray = bindOverlayToggles({ root, rootNode: arm.rootNode, overlays });
+    bindOverlayToggles({ root, arm, overlays });
 
     const view = {};
     const pointer = createPointerControls({ root, renderer, view, angles, arm, stations, motion, inspector });
     cleanup.push(() => pointer.dispose());
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     const portrait = innerHeight > innerWidth;
-    camera.position.set(portrait ? 3.7 : 3.1, portrait ? 2.65 : 2.35, portrait ? 4.05 : 3.4);
+    // The default view looks into the open face of the starting pose, over the whole table.
+    camera.position.set(portrait ? 8.0 : 6.3, portrait ? 3.9 : 3.1, portrait ? 2.15 : 1.7);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.05, 0);
+    controls.target.set(0, 0.44, 0);
     controls.enableDamping = true;
     controls.minDistance = 0.45;
     controls.maxDistance = 12;
@@ -90,10 +95,14 @@ export default {
     cleanup.push(() => draco.dispose());
     const modelsReady = loadRobotModels({
       root, scene, arm, proceduralWorkcell, mats, loader, isAlive,
-      onWorkcellLoaded: stations.onWorkcellLoaded,
+      anisotropy: renderer.capabilities.getMaxAnisotropy(),
+      onWorkcellLoaded: (workcell) => {
+        stations.onWorkcellLoaded(workcell);
+        applyTheme(getTheme());
+      },
       onArmLoaded: () => {
-        inspector.deselect();
-        applyXray();
+        inspector.clear();
+        applyTheme(getTheme());
         update(false);
       },
     });
@@ -107,7 +116,6 @@ export default {
         controls.update();
       },
       resize: (w, h) => {
-        inspector.resize(w, h);
         applyHudViewOffset(camera, root, w, h);
       },
     });

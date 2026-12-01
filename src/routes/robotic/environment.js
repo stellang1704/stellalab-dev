@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { disposeObject } from '../../core/SceneManager.js';
 import { createFloorGrid } from '../../three/floorGrid.js';
 import { createNoiseSurfaceMaps } from '../../three/surfaceMaps.js';
-import { createPbrMaterials, createStudioEnvScene } from './materials.js';
+import { ARM_THEMES, createPbrMaterials, createStudioEnvScene } from './materials.js';
 
 /** Studio scene: environment map, lights, floor grid, shared PBR materials and their theme colours. */
 export function createEnvironment(renderer) {
@@ -21,10 +21,11 @@ export function createEnvironment(renderer) {
   key.position.set(3.4, 5.8, 3.8);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
-  key.shadow.camera.left = -2.8;
-  key.shadow.camera.right = 2.8;
-  key.shadow.camera.top = 2.8;
-  key.shadow.camera.bottom = -2.8;
+  // The table corners lie 2.83 m from the centre.
+  key.shadow.camera.left = -3;
+  key.shadow.camera.right = 3;
+  key.shadow.camera.top = 3;
+  key.shadow.camera.bottom = -3;
   key.shadow.camera.near = 0.5;
   key.shadow.camera.far = 14;
   key.shadow.bias = -0.0003;
@@ -48,7 +49,8 @@ export function createEnvironment(renderer) {
     seed: 1337, octaves: [[32, 0.22], [64, 0.16]], grain: 0.14, scratches: 220, scratchLength: [10, 26],
     roughness: [198, 32], normalStrength: 0.65, repeat: 6,
   });
-  const mats = createPbrMaterials(metalMaps);
+  // `arm` and `breadboard` collect the loaded models' materials so that theme changes reach them.
+  const mats = { ...createPbrMaterials(metalMaps), arm: new Set(), breadboard: new Set() };
 
   const applyTheme = (theme) => {
     const dark = theme === 'dark';
@@ -73,7 +75,15 @@ export function createEnvironment(renderer) {
     mats.chrome.envMapIntensity = dark ? 1.05 : 0.95;
     mats.copper.color.setHex(dark ? 0xc46d3b : 0xd97d45);
     mats.table.color.setHex(dark ? 0x262e3c : 0x1b202a);
-    mats.ruler.color.setHex(dark ? 0x94a2b8 : 0x7c8799);
+    // The studio environment lifts the textured tabletop far above its graphite colour.
+    for (const material of mats.breadboard) material.color.setScalar(dark ? 0.26 : 0.42);
+    for (const material of mats.arm) {
+      const surface = ARM_THEMES[dark ? 'dark' : 'light'][material.name];
+      if (!surface) continue;
+      material.color.setRGB(...surface.color);
+      material.metalness = surface.metalness;
+      material.roughness = surface.roughness;
+    }
   };
 
   return { scene, envRT, mats, applyTheme };

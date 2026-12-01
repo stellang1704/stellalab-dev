@@ -3,8 +3,14 @@ import { clientToNdc } from '../../core/viewport.js';
 import { snapToBreadboardGrid, STATION_CONSTRAINTS, validateStationPlacement } from '../../math/roboticArmFK.js';
 import { labelStations } from './constants.js';
 
+/** Three.js raycasts hidden objects too: covers taken off, and fallback parts behind a loaded model. */
+function isShown(object) {
+  for (let node = object; node; node = node.parent) if (!node.visible) return false;
+  return true;
+}
+
 /**
- * Station drag-to-snap plus through-shell part picking on a clean left click.
+ * Station drag-to-snap plus arm link picking on a clean left click.
  * Create it before OrbitControls so that grabbing a pedestal can disable orbiting first;
  * `view.camera` and `view.controls` are filled in afterwards.
  */
@@ -14,7 +20,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     snapEnabled = e.currentTarget.classList.toggle('on');
   });
 
-  // Station drag-to-snap + Through-shell Raycaster picking on clean left-click release
+  // Station drag-to-snap + raycast picking on clean left-click release
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   const tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -37,6 +43,8 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       draggingStation = stations.byId[stHit.object.userData.stationId];
       dragLastValid = [...draggingStation.pos];
       dragStartPos = [...draggingStation.pos];
+      // The jaws let go before the station moves out from between them.
+      if (motion.activePose === draggingStation.id) motion.releaseJaws();
       view.controls.enabled = false;
       // Keeps move and release events coming when the pointer leaves the canvas.
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -71,7 +79,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     const cz = Math.max(minZ, Math.min(maxZ, hitPt.z));
     const [nx, nz] = snapEnabled ? snapToBreadboardGrid(cx, cz) : [cx, cz];
     const candPos = [nx, draggingStation.pos[1], nz];
-    draggingStation.obj.position.set(...candPos);
+    stations.show(draggingStation, candPos);
     stations.ring.position.set(nx, 0.006, nz);
 
     // Cheap placement and reach check only; the path is planned once, on release (see onUp).
@@ -99,14 +107,14 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       renderer.domElement.style.cursor = '';
       stations.ring.visible = false;
       st.pos = [...dragLastValid];
-      st.obj?.position.set(...dragLastValid);
+      stations.show(st, dragLastValid);
       motion.setWarning('');
       if (motion.activePose === st.id) {
-      const error = motion.animateToPose(st.id);
+        const error = motion.animateToPose(st.id);
         if (error) {
           // Never leave the tracked station in a spot the arm cannot reach: put it back.
           st.pos = [...dragStartPos];
-          st.obj?.position.set(...dragStartPos);
+          stations.show(st, dragStartPos);
           motion.setWarning(`${error.replace(/\.$/, '')} — station moved back.`);
         }
       }
@@ -119,7 +127,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
     ndc.set(p.x, p.y);
     raycaster.setFromCamera(ndc, view.camera);
-    const hit = raycaster.intersectObjects(arm.pickables, false)[0];
+    const hit = raycaster.intersectObjects(arm.pickables, false).find((h) => isShown(h.object));
     if (hit) inspector.select(hit.object);
     else inspector.clear();
   };

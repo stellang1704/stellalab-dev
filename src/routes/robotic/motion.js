@@ -1,10 +1,14 @@
 import { gsap } from 'gsap';
-import { clampJointSweep, computeGripHalfWidth, endEffectorPosition, motionTiming, planStationPose, samplePoseTrajectory } from '../../math/roboticArmFK.js';
-import { D2R, labelStations, TRAJ_MAX_PTS } from './constants.js';
+import { clampJointSweep, computeGripHalfWidth, endEffectorPosition, GRIP_HALF_GAP, motionTiming, planStationPose, samplePoseTrajectory } from '../../math/roboticArmFK.js';
+import { D2R, labelStations, PAYLOAD_GRIP, TRAJ_MAX_PTS } from './constants.js';
+
+/** Extra half gap (m) that takes the jaws clear of a payload. */
+const JAW_CLEARANCE = 0.025;
+/** Half gap (m) while the arm waits above a station. */
+const OPEN_HALF_GAP = 0.062;
 
 /** Joint sliders, pose buttons, station reset and the animated, collision-checked motion between poses. */
 export function createMotion({ root, angles, arm, stations, overlays, update }) {
-  const { gripperRefs } = arm;
   let poseTween = null;
   let gripTween = null;
 
@@ -15,10 +19,29 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
     warnEl.style.display = msg ? 'block' : 'none';
   };
 
+  // The arm starts above a station with open jaws, in no named pose.
+  const gripperState = { halfWidth: OPEN_HALF_GAP };
+  const syncGripper = () => arm.setGripper(gripperState.halfWidth);
+  syncGripper();
+  let activePose = null;
+  let holding = false;
+
+  /** Opens the jaws if they are closed on a payload. */
+  const releaseJaws = () => {
+    if (!holding) return;
+    holding = false;
+    gripTween?.kill();
+    const halfWidth = Math.min(GRIP_HALF_GAP.max, gripperState.halfWidth + JAW_CLEARANCE);
+    gripTween = gsap.to(gripperState, { halfWidth, duration: 0.2, ease: 'power2.out', onUpdate: syncGripper });
+  };
+
   const sliders = [...root.querySelectorAll('input[data-j]')];
   const syncSliders = () => sliders.forEach((s, i) => (s.value = angles[i]));
   sliders.forEach((s) => s.addEventListener('input', () => {
     poseTween?.kill();
+    releaseJaws();
+    // A hand-moved arm is no longer at a station, so dragging one must not treat it as held.
+    activePose = null;
     root.querySelectorAll('#ra-poses button').forEach((btn) => btn.classList.remove('on'));
     const jIdx = +s.dataset.j;
     const res = clampJointSweep(angles, jIdx, +s.value, { stations: stations.list() });
@@ -42,16 +65,6 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
     }
   }));
 
-  const gripperState = { halfWidth: gripperRefs.restInnerHalfGap };
-  const syncGripper = () => {
-    const delta = gripperState.halfWidth - gripperRefs.restInnerHalfGap;
-    const d = gripperRefs.dirL ?? -1;
-    if (gripperRefs.left) gripperRefs.left.position.z = gripperRefs.baseLeftZ + d * delta;
-    if (gripperRefs.right) gripperRefs.right.position.z = gripperRefs.baseRightZ - d * delta;
-  };
-
-  let activePose = 'Home';
-
   /** Starts the motion to a pose. Returns null, or the reason the pose cannot be reached. */
   const animateToPose = (pose) => {
     const { motion, targetStationId, message } = planStationPose(pose, [...angles], stations.list());
@@ -63,10 +76,13 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
     trailPts.forEach((q, i) => trail.set(endEffectorPosition(q.map((d) => d * D2R)), i * 3));
     overlays.setTrajectory(trail);
 
-    const targetHalfW = targetStationId && stations.byId[targetStationId]?.payloadHalfExtents
-      ? computeGripHalfWidth(destDeg, stations.byId[targetStationId].payloadHalfExtents) + 0.002
-      : gripperRefs.restInnerHalfGap;
-    const openHalfW = Math.min(0.145, targetHalfW + 0.030);
+    const grip = targetStationId ? PAYLOAD_GRIP[targetStationId] : null;
+    const targetHalfW = grip
+      ? (grip.radius ?? computeGripHalfWidth(destDeg, grip.halfExtents)) + 0.002
+      : GRIP_HALF_GAP.rest;
+    // Open clear of whatever is held now and of whatever comes next, then close on arrival.
+    const openHalfW = Math.min(GRIP_HALF_GAP.max, Math.max(holding ? gripperState.halfWidth : 0, targetHalfW) + JAW_CLEARANCE);
+    holding = Boolean(grip);
 
     const prog = { t: 0 };
     poseTween?.kill();
@@ -108,8 +124,9 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
   });
 
   root.querySelector('#ra-reset-stations').addEventListener('click', () => {
+    releaseJaws();
     stations.reset();
-    setWarning(activePose === 'Home' ? '' : animateToPose(activePose));
+    setWarning(activePose && activePose !== 'Home' ? animateToPose(activePose) : '');
   });
 
   return {
@@ -117,6 +134,7 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
       return activePose;
     },
     animateToPose,
+    releaseJaws,
     setWarning,
     dispose() {
       poseTween?.kill();

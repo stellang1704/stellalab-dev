@@ -6,17 +6,25 @@
  * scene graph built from ARM_SPEC must reproduce exactly the same end-effector position.
  */
 import { identity, multiply, translation, rotationAxis, getTranslation, distance3 } from './mat4.js';
+import { findCollision } from './armCollision.js';
 
 /** Single source of truth for both the pure-JS chain and the Three.js hierarchy (metres). */
 export const ARM_SPEC = Object.freeze({
   joints: [
     { name: 'Base yaw (θ0)', id: 'base', axis: 'y', offset: [0, 0.2, 0], limitsDeg: [-170, 170] },
-    { name: 'Shoulder (θ1)', id: 'shoulder', axis: 'z', offset: [0, 0.35, 0], limitsDeg: [-90, 90] },
-    { name: 'Elbow (θ2)', id: 'elbow', axis: 'z', offset: [0, 0.9, 0], limitsDeg: [-135, 135] },
-    { name: 'Wrist (θ3)', id: 'wrist', axis: 'z', offset: [0, 0.75, 0], limitsDeg: [-120, 120] },
+    // The shoulder sits behind the yaw axis: at θ0 = 0 the arm reaches towards −X.
+    { name: 'Shoulder (θ1)', id: 'shoulder', axis: 'z', offset: [0.3, 0.39, 0], limitsDeg: [-90, 90] },
+    { name: 'Elbow (θ2)', id: 'elbow', axis: 'z', offset: [0, 0.73, 0], limitsDeg: [-135, 135] },
+    { name: 'Wrist (θ3)', id: 'wrist', axis: 'z', offset: [0, 0.86, 0], limitsDeg: [-120, 120] },
   ],
-  endEffectorOffset: [0, 0.22, 0],
+  endEffectorOffset: [0, 0.58, 0],
 });
+
+/** Horizontal distance from the yaw axis to the shoulder axis, along the yawed +X. */
+const shoulderSetback = (spec) => spec.joints[0].offset[0] + spec.joints[1].offset[0];
+
+/** Jaw inner half gap (m): closed around nothing, and fully open. */
+export const GRIP_HALF_GAP = Object.freeze({ rest: 0.014, max: 0.086 });
 
 export function jointTransform(joint, thetaRad) {
   return multiply(translation(...joint.offset), rotationAxis(joint.axis, thetaRad));
@@ -48,7 +56,7 @@ export function computeGripHalfWidth(anglesDeg, payloadHalfExtents = [0.035, 0.0
   const jx = T0n[8], jy = T0n[9], jz = T0n[10];
   const [hx, hy, hz] = payloadHalfExtents;
   const projected = Math.abs(hx * jx) + Math.abs(hy * jy) + Math.abs(hz * jz);
-  return Math.max(0.015, Math.min(0.120, projected));
+  return Math.max(GRIP_HALF_GAP.rest, Math.min(GRIP_HALF_GAP.max, projected));
 }
 
 /** e = ‖P_FK − P_three‖₂ */
@@ -66,12 +74,12 @@ export const VALIDATION_CONFIGS_DEG = Object.freeze([
   [45, -30, 60, 0],
 ]);
 
-/** Canonical studio pose presets (degrees). */
+/** Pose presets (degrees). Station poses are near their default grasp points and seed the IK branch choice. */
 export const ARM_POSES_DEG = Object.freeze({
   Home: Object.freeze([0, 0, 0, 0]),
-  Reach: Object.freeze([35, 55, 30, 20]),
-  Pick: Object.freeze([-60, 70, 60, 40]),
-  Inspect: Object.freeze([90, -25, -70, 60]),
+  Reach: Object.freeze([-41, 18, 104, 3]),
+  Pick: Object.freeze([93, 16, 116, 3]),
+  Inspect: Object.freeze([41, 13, -108, -85]),
 });
 
 const RAD2DEG = 180 / Math.PI;
@@ -99,8 +107,11 @@ export function computeJointTelemetry(thetasRad, spec = ARM_SPEC) {
     const leverArm = Math.hypot(rx, rz);
     // Exact 3D static moment about world joint axis: τ_i = |a_i · (r_i × F)| for F = (0, -NOMINAL_PAYLOAD_N, 0)
     const staticTorqueNm = Math.abs(ax * rz - az * rx) * NOMINAL_PAYLOAD_N;
+    // The yaw axis sees the same links as the shoulder, plus the shoulder setback.
     const maxReachFromJoint =
-      spec.joints.slice(i + 1).reduce((sum, j) => sum + j.offset[1], 0) + spec.endEffectorOffset[1];
+      spec.joints.slice(Math.max(i, 1) + 1).reduce((sum, j) => sum + j.offset[1], 0) +
+      spec.endEffectorOffset[1] +
+      (i === 0 ? Math.abs(shoulderSetback(spec)) : 0);
     const loadRatio = maxReachFromJoint > 0 ? Math.min(1, leverArm / maxReachFromJoint) : 0;
     return {
       id: joint.id,
@@ -146,13 +157,25 @@ export function samplePoseTrajectory(fromDeg, toDeg, steps = 36, spec = ARM_SPEC
   return out;
 }
 
+/** Where the route opens: gripper pointing down, 0.25 m above the default Pick station. */
+export const START_ANGLES_DEG = Object.freeze([93, 33, 63, 84]);
+
+/** Default grasp point of each station (m), matching the Blender workcell. */
+export const STATION_DEFAULTS = Object.freeze({
+  Reach: Object.freeze([-0.85, 0.5, -0.75]),
+  Pick: Object.freeze([0.05, 0.3, 0.95]),
+  Inspect: Object.freeze([0.75, 0.65, -0.65]),
+});
+
 /** Breadboard placement constraints shared by IK validation, drag-snap UI, and tests. */
 export const STATION_CONSTRAINTS = Object.freeze({
   minBaseRadius: 0.55,
-  maxReachRadius: 1.87,
-  minStationSpacing: 0.25,
-  gridPitch: 0.15,
-  tableBounds: Object.freeze({ minX: -1.65, maxX: 1.65, minZ: -1.65, maxZ: 1.65 }),
+  maxReachRadius: 1.85,
+  minStationSpacing: 0.3,
+  gridPitch: 0.1,
+  // Stations snap to the centre of a hole cell, half a pitch off the holes.
+  gridOffset: 0.05,
+  tableBounds: Object.freeze({ minX: -1.75, maxX: 1.75, minZ: -1.75, maxZ: 1.75 }),
 });
 
 function wrapPi(rad) {
@@ -160,28 +183,6 @@ function wrapPi(rad) {
   while (a > Math.PI) a -= 2 * Math.PI;
   while (a < -Math.PI) a += 2 * Math.PI;
   return a;
-}
-
-function distPointToSegSq(p, a, b) {
-  const abx = b[0] - a[0], aby = b[1] - a[1], abz = b[2] - a[2];
-  const abLenSq = abx * abx + aby * aby + abz * abz;
-  if (abLenSq < 1e-12) {
-    const dx = p[0] - a[0], dy = p[1] - a[1], dz = p[2] - a[2];
-    return dx * dx + dy * dy + dz * dz;
-  }
-  const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * abx + (p[1] - a[1]) * aby + (p[2] - a[2]) * abz) / abLenSq));
-  const cx = a[0] + abx * t - p[0], cy = a[1] + aby * t - p[1], cz = a[2] + abz * t - p[2];
-  return cx * cx + cy * cy + cz * cz;
-}
-
-function distSegToSegSq(a0, a1, b0, b1) {
-  let minSq = Infinity;
-  for (let i = 0; i <= 4; i++) {
-    const u = i / 4;
-    const p = [a0[0] + (a1[0] - a0[0]) * u, a0[1] + (a1[1] - a0[1]) * u, a0[2] + (a1[2] - a0[2]) * u];
-    minSq = Math.min(minSq, distPointToSegSq(p, b0, b1));
-  }
-  return minSq;
 }
 
 /**
@@ -195,9 +196,9 @@ export function armPoints(anglesDeg, spec = ARM_SPEC) {
   const sin = Math.sin(yaw);
   const links = [spec.joints[2].offset[1], spec.joints[3].offset[1], spec.endEffectorOffset[1]];
   let height = spec.joints[0].offset[1] + spec.joints[1].offset[1];
-  let radial = 0;
+  let radial = shoulderSetback(spec);
   let pitch = 0;
-  const points = [[0, height, 0]];
+  const points = [[radial * cos, height, -radial * sin]];
   for (let i = 0; i < 3; i++) {
     pitch += (anglesDeg[i + 1] ?? 0) * DEG2RAD;
     radial -= links[i] * Math.sin(pitch);
@@ -207,52 +208,37 @@ export function armPoints(anglesDeg, spec = ARM_SPEC) {
   return points;
 }
 
+const COLLISION_MESSAGES = {
+  table_collision: 'The arm would hit the breadboard',
+  self_collision: 'The arm would hit its own base or upper arm',
+};
+
 /**
- * Checks whether a joint configuration (degrees) avoids:
- * 1) Optical breadboard table surface (y >= 0.09 m)
- * 2) Self-collision (forearm/wrist vs base/shoulder column & upper arm)
- * 3) Station pedestals (vertical cylinder clearance for non-target stations)
+ * Checks a joint configuration (degrees) against the table, the arm's own body and the stations
+ * `{ id, pos }`. The jaws may touch the target station(s); the rest of the arm may not.
  */
 export function isPoseSafe(anglesDeg, { stations = [], targetStationId = null, spec = ARM_SPEC } = {}) {
-  const [j1, j2, j3, tcp] = armPoints(anglesDeg, spec);
-
-  // 1. Table surface clearance (y = 0 breadboard)
-  if (j2[1] < 0.12 || j3[1] < 0.10 || tcp[1] < 0.08) {
-    return { safe: false, reason: 'table_collision', message: 'Arm links must stay above optical breadboard (y >= 0.08 m)' };
+  const joints = [];
+  let h = spec.joints[0].offset[1] + spec.joints[1].offset[1];
+  let r = shoulderSetback(spec);
+  let pitch = 0;
+  for (let i = 1; i <= 3; i++) {
+    pitch += (anglesDeg[i] ?? 0) * DEG2RAD;
+    joints.push({ r, h, pitch });
+    const length = spec.joints[i + 1]?.offset[1] ?? 0;
+    r -= length * Math.sin(pitch);
+    h += length * Math.cos(pitch);
   }
-
-  // 2. Self-collision: forearm/wrist vs base+shoulder column ([0,0,0]->j1), and wrist vs upper arm
-  const baseBottom = [0, 0, 0];
-  if (distSegToSegSq(j2, tcp, baseBottom, j1) < 0.22 * 0.22) {
-    return { safe: false, reason: 'self_collision', message: 'Forearm/wrist collides with base/shoulder column' };
-  }
-  const upperMid = [(j1[0] + j2[0]) * 0.5, (j1[1] + j2[1]) * 0.5, (j1[2] + j2[2]) * 0.5];
-  if (distSegToSegSq(j3, tcp, j1, upperMid) < 0.14 * 0.14) {
-    return { safe: false, reason: 'self_collision', message: 'Wrist/gripper collides with upper arm' };
-  }
-
-  // 3. Station pedestal cylinder clearance
-  const armSegs = [[j1, j2], [j2, j3], [j3, tcp]];
-  for (const st of stations) {
-    const [sx, sy, sz] = st.pos ?? st;
-    const isTarget = Array.isArray(targetStationId) ? targetStationId.includes(st.id) : !!targetStationId && st.id === targetStationId;
-    const topY = isTarget ? Math.max(0.05, sy - 0.12) : sy + 0.08;
-    const clearR = isTarget ? 0.13 : 0.24;
-    for (const [a, b] of armSegs) {
-      if (a[1] > topY && b[1] > topY) continue;
-      for (let k = 0; k <= 16; k++) {
-        const u = k / 16;
-        const dx = a[0] + (b[0] - a[0]) * u - sx;
-        const py = a[1] + (b[1] - a[1]) * u;
-        const dz = a[2] + (b[2] - a[2]) * u - sz;
-        if (py <= topY && dx * dx + dz * dz < clearR * clearR) {
-          return { safe: false, reason: 'station_collision', message: `Arm collides with ${st.id ?? 'station'} pedestal` };
-        }
-      }
-    }
-  }
-
-  return { safe: true, reason: 'ok', message: '' };
+  const relaxed = [].concat(targetStationId ?? []);
+  // The gripper position only matters for stations the jaws are allowed to touch.
+  const tip = relaxed.length ? armPoints(anglesDeg, spec)[3] : null;
+  const hit = findCollision(joints, (anglesDeg[0] ?? 0) * DEG2RAD, stations, relaxed, tip);
+  if (!hit) return { safe: true, reason: 'ok', message: '' };
+  return {
+    safe: false,
+    reason: hit.reason,
+    message: COLLISION_MESSAGES[hit.reason] ?? `Arm collides with the ${hit.stationId} station`,
+  };
 }
 
 /** Stations whose full clearance the pose is already inside: the one being gripped, or just left. */
@@ -721,7 +707,9 @@ export function smoothMotion(legs, { stations = [], targetStationId = null, spec
     const f = span > 1e-12 ? (d - cum[seg - 1]) / span : 1;
     pts.push(dense[seg - 1].map((v, k) => v + (dense[seg][k] - v) * f));
   }
-  pts[count - 1] = [...dense[dense.length - 1]];
+  // Pinned to the leg values: sampling a leg at u = 0 or 1 can move an endpoint by rounding noise.
+  pts[0] = [...legs[0].from];
+  pts[count - 1] = [...legs[legs.length - 1].to];
 
   const filtered = (maxWindow) => {
     let smooth = pts;
@@ -794,10 +782,7 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   const L3 = spec.endEffectorOffset[1];
   const v = ty - hBase;
 
-  if (Math.hypot(rHoriz, v) > L1 + L2 + L3 + 1e-9) {
-    return { reachable: false, reason: 'out_of_reach', anglesDeg: null, pFK: null, positionError: Infinity };
-  }
-
+  const setback = shoulderSetback(spec);
   const yawBranches = rHoriz > 1e-9
     ? [
         { theta0: Math.atan2(tz, -tx), u: rHoriz },
@@ -820,7 +805,9 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
     const deg0 = yb.theta0 * RAD2DEG;
     if (deg0 < spec.joints[0].limitsDeg[0] - 1e-6 || deg0 > spec.joints[0].limitsDeg[1] + 1e-6) continue;
 
-    const radialPitch = Math.atan2(Math.abs(yb.u), v) * RAD2DEG;
+    // Horizontal distance from the shoulder: the setback lengthens forward reaches and shortens backward ones.
+    const u = yb.u + setback;
+    const radialPitch = Math.atan2(Math.abs(u), v) * RAD2DEG;
     const candidates = [
       ...pitchCandidatesDeg,
       radialPitch,
@@ -831,8 +818,8 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
     ];
 
     for (const pitchDeg of candidates) {
-      const phi = (yb.u >= 0 ? pitchDeg : -pitchDeg) * DEG2RAD;
-      const uw = yb.u - L3 * Math.sin(phi);
+      const phi = (u >= 0 ? pitchDeg : -pitchDeg) * DEG2RAD;
+      const uw = u - L3 * Math.sin(phi);
       const vw = v - L3 * Math.cos(phi);
       const d2 = uw * uw + vw * vw;
       const cos2 = (d2 - L1 * L1 - L2 * L2) / (2 * L1 * L2);
@@ -905,15 +892,12 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   };
 }
 
-/** Snaps (x, z) to the optical breadboard M6 hole grid within table bounds. */
+/** Snaps (x, z) to the nearest breadboard cell centre within table bounds. */
 export function snapToBreadboardGrid(x, z, constraints = STATION_CONSTRAINTS) {
-  const { gridPitch, tableBounds } = constraints;
-  const cx = Math.max(tableBounds.minX, Math.min(tableBounds.maxX, x));
-  const cz = Math.max(tableBounds.minZ, Math.min(tableBounds.maxZ, z));
-  return [
-    Math.round(cx / gridPitch) * gridPitch,
-    Math.round(cz / gridPitch) * gridPitch,
-  ];
+  const { gridPitch, gridOffset, tableBounds } = constraints;
+  const snap = (v, min, max) =>
+    Math.round((Math.max(min, Math.min(max, v)) - gridOffset) / gridPitch) * gridPitch + gridOffset;
+  return [snap(x, tableBounds.minX, tableBounds.maxX), snap(z, tableBounds.minZ, tableBounds.maxZ)];
 }
 
 /**
@@ -936,28 +920,16 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
   if (r > constraints.maxReachRadius) {
     return { valid: false, reason: 'out_of_reach', message: `Outside ${constraints.maxReachRadius} m reach envelope`, ik: null };
   }
-  if (armDeg && held) {
-    // Same clearance the planner gives the target, so a pose rejected here could not start a motion.
-    const start = isPoseSafe(armDeg, { stations: [{ id: stationId, pos: targetXYZ }], targetStationId: stationId, spec });
+  if (armDeg) {
+    // Same clearance the planner uses, so a pose rejected here could not start a motion.
+    const start = isPoseSafe(armDeg, { stations: [{ id: stationId, pos: targetXYZ }], targetStationId: held ? stationId : null, spec });
     if (start.reason === 'station_collision') {
       return { valid: false, reason: 'arm_collision', message: `Pedestal would clip into the arm (${stationId})`, ik: null };
     }
-  } else if (armDeg) {
-    const { frames, T0n } = forwardKinematics(armDeg.map((d) => (d ?? 0) * DEG2RAD), spec);
-    const pts = [1, 2, 3].map((i) => getTranslation(frames[i]));
-    pts.push(getTranslation(T0n));
-    for (let s = 0; s < pts.length - 1; s++) {
-      const [a, b] = [pts[s], pts[s + 1]];
-      for (let k = 0; k <= 16; k++) {
-        const u = k / 16;
-        const px = a[0] + (b[0] - a[0]) * u;
-        const py = a[1] + (b[1] - a[1]) * u;
-        const pz = a[2] + (b[2] - a[2]) * u;
-        if (py <= targetXYZ[1] + 0.08 && Math.hypot(px - x, pz - z) < 0.22) {
-          return { valid: false, reason: 'arm_collision', message: `Pedestal would clip into the arm (${stationId})`, ik: null };
-        }
-      }
-    }
+  }
+  // Home is where every session starts and always ends up, so no station may stand in it.
+  if (!isPoseSafe(ARM_POSES_DEG.Home, { stations: [{ id: stationId, pos: targetXYZ }], spec }).safe) {
+    return { valid: false, reason: 'blocks_home', message: `The arm could not stand upright with ${stationId} here`, ik: null };
   }
   // Include the candidate itself: the arm must also clear the pedestal it is reaching for.
   const stationList = Object.entries({ ...stationsMap, [stationId]: targetXYZ }).map(([id, pos]) => ({ id, pos }));

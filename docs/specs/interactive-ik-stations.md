@@ -1,5 +1,7 @@
 # Specification: Interactive Breadboard Stations, Analytic 4-DOF IK & Placement Guardrails (Pillar 03 — Robotic Arm)
 
+> The dimensions, grid pitch, bounds, spacing and reach limits below are superseded by [the rebuilt arm and workcell specification](articulated-robotic-arm-kinematics.md) once it ships.
+
 ## Problem Statement
 
 Currently, Project 03 (`Articulated Industrial Robotic Arm`) only evaluates **Forward Kinematics (FK)** against four fixed preset poses (`Home`, `Reach`, `Pick`, `Inspect`) paired with static calibration pedestals (`Station_Reach`, `Station_Pick`, `Station_Inspect`). Because the stations cannot be repositioned in the browser, visitors cannot directly observe how moving a target across the optical breadboard changes the arm's joint configuration, horizontal lever arm `L_⊥,i`, and static moment load `τ_i`, nor can they test physical workspace boundaries (base collision keep-out vs. outer `1.87 m` reach envelope at the four corners of the breadboard).

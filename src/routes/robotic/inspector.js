@@ -1,37 +1,40 @@
-import * as THREE from 'three';
-import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
-import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
-import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { computeJointTelemetry } from '../../math/roboticArmFK.js';
-import { D2R } from './constants.js';
+import { D2R, LINK_NAMES } from './constants.js';
 
-/** Click-to-inspect: highlights one arm part and shows its joint telemetry. */
-export function createInspector({ root, angles }) {
-  let lastPick = null;
-  let selectedCloneMat = null;
-  let selectedOrigMat = null;
-  let selectedOutline = null;
+/** Click-to-inspect: tints the whole link under the pointer and shows the telemetry of the joint that moves it. */
+export function createInspector({ root, angles, arm }) {
+  let link = null;
+  let tinted = []; // { mesh, material } to restore
+  const tints = new Map(); // source material -> highlighted clone
+
   const clearHighlight = () => {
-    if (lastPick && selectedOutline) {
-      lastPick.remove(selectedOutline);
-      selectedOutline.geometry?.dispose();
-      selectedOutline.material?.dispose();
-      selectedOutline = null;
-    }
-    if (lastPick && selectedOrigMat) {
-      lastPick.material = selectedOrigMat;
-      selectedCloneMat?.dispose();
-      selectedCloneMat = null;
-      selectedOrigMat = null;
+    for (const { mesh, material } of tinted) mesh.material = material;
+    for (const clone of tints.values()) clone.dispose();
+    tinted = [];
+    tints.clear();
+  };
+
+  const highlight = () => {
+    for (const mesh of arm.pickables) {
+      if (mesh.userData.link !== link) continue;
+      const material = mesh.material;
+      if (!tints.has(material)) {
+        const clone = material.clone();
+        clone.emissive.setHex(0x826df6);
+        clone.emissiveIntensity = 0.35;
+        tints.set(material, clone);
+      }
+      tinted.push({ mesh, material });
+      mesh.material = tints.get(material);
     }
   };
 
-  const showHud = (obj) => {
+  const showHud = () => {
     const tel = computeJointTelemetry(angles.map((d) => d * D2R));
-    const jIdx = obj.userData?.jointIndex ?? 0;
-    const jt = tel.joints[jIdx];
+    // The base does not move; it reports the yaw joint it carries.
+    const jt = tel.joints[Math.max(0, link - 1)];
     root.querySelector('#ra-hud').innerHTML = `
-      <tr><td>Part</td><td>${obj.name} <span class="muted">(${obj.userData?.category ?? 'Component'})</span></td></tr>
+      <tr><td>Link</td><td>${LINK_NAMES[link]}</td></tr>
       <tr><td>Joint frame</td><td>${jt.name} &middot; ${(jt.travelRatio * 100).toFixed(0)}% travel</td></tr>
       <tr><td>Origin [X, Y, Z]</td><td>${jt.position.map((v) => v.toFixed(3)).join(', ')} m</td></tr>
       <tr><td>Lever arm / Moment</td><td>${jt.leverArm.toFixed(3)} m &middot; ${jt.axis === 'y' ? '0.0 N&middot;m (yaw)' : `${jt.staticTorqueNm.toFixed(1)} N&middot;m (${(jt.loadRatio * 100).toFixed(0)}%)`}</td></tr>`;
@@ -39,46 +42,29 @@ export function createInspector({ root, angles }) {
 
   const deselect = () => {
     clearHighlight();
-    lastPick = null;
+    link = null;
   };
 
   return {
-    select(part) {
+    select(mesh) {
       clearHighlight();
-    lastPick = part;
-    selectedOrigMat = lastPick.material;
-    selectedCloneMat = selectedOrigMat.clone();
-    selectedCloneMat.emissive?.setHex(0x826df6);
-    selectedCloneMat.emissiveIntensity = 0.85;
-    lastPick.material = selectedCloneMat;
-
-    const edgesGeo = new THREE.EdgesGeometry(lastPick.geometry, 28);
-    const lineGeo = new LineSegmentsGeometry().fromEdgesGeometry(edgesGeo);
-    edgesGeo.dispose();
-    const lineMat = new LineMaterial({
-      color: 0xc4b5fd,
-      linewidth: 2.4,
-      transparent: true,
-      opacity: 0.95,
-      depthWrite: false,
-    });
-    lineMat.resolution.set(window.innerWidth, window.innerHeight);
-    selectedOutline = new LineSegments2(lineGeo, lineMat);
-    selectedOutline.renderOrder = 5;
-    lastPick.add(selectedOutline);
-
-    showHud(lastPick);
+      link = mesh.userData.link;
+      highlight();
+      showHud();
     },
     clear() {
       deselect();
-      root.querySelector('#ra-hud').innerHTML = '<tr><td class="muted">Click a shell or internal gear to inspect</td><td></td></tr>';
+      root.querySelector('#ra-hud').innerHTML = '<tr><td class="muted">Click the arm to inspect a link</td><td></td></tr>';
     },
     deselect,
-    refresh() {
-      if (lastPick) showHud(lastPick);
+    /** Rebuilds the highlight from the current materials, after a theme change. */
+    retint() {
+      if (link === null) return;
+      clearHighlight();
+      highlight();
     },
-    resize(w, h) {
-      selectedOutline?.material?.resolution?.set(w, h);
+    refresh() {
+      if (link !== null) showHud();
     },
   };
 }

@@ -178,9 +178,9 @@ function skip(project, name, why) {
     skip('P03', 'FK vs. Three.js matrixWorld', 'three not installed');
   }
 
-  // Analytic 4-DOF zero pose & +90 deg Base yaw checks (exact 4-DOF geometry from 844b136)
+  // Analytic 4-DOF zero pose & +90 deg Base yaw checks against the rebuilt arm's dimensions
   const zero = F.endEffectorPosition([0, 0, 0, 0]);
-  check('P03', 'Zero pose TCP Y = 2.42 m', Math.abs(zero[1] - 2.42), 1e-6, `TCP = [${zero.map((v) => v.toFixed(4)).join(', ')}]`);
+  check('P03', 'Zero pose TCP = (0.30, 2.76, 0) m', F.fkError(zero, [0.3, 2.76, 0]), 1e-12, `TCP = [${zero.map((v) => v.toFixed(4)).join(', ')}]`);
   const yaw90 = F.endEffectorPosition([90 * D2R, 30 * D2R, 0, 0]);
   const base0 = F.endEffectorPosition([0, 30 * D2R, 0, 0]);
   check('P03', 'Base yaw +90° rotates +X into −Z (m)', Math.abs(yaw90[2] + base0[0]), 1e-12);
