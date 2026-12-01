@@ -16,6 +16,8 @@ import {
   planSafePath,
   smoothMotion,
   computeGripHalfWidth,
+  GRIP_HALF_GAP,
+  STATION_DEFAULTS,
   clampJointSweep,
   planStationPose,
   armPoints,
@@ -30,26 +32,33 @@ const D2R = Math.PI / 180;
 
 test('ARM_POSES_DEG and analytic poses match exact expected coordinates', () => {
   const home = endEffectorPosition(ARM_POSES_DEG.Home.map((d) => d * D2R));
-  assert.ok(fkError(home, [0, 2.42, 0]) <= 1e-12);
+  assert.ok(fkError(home, [0.3, 2.76, 0]) <= 1e-12);
 
   const shoulder90 = endEffectorPosition([0, 90 * D2R, 0, 0]);
-  assert.ok(fkError(shoulder90, [-1.87, 0.55, 0]) <= 1e-12);
+  assert.ok(fkError(shoulder90, [-1.87, 0.59, 0]) <= 1e-12);
+
+  // The setback shoulder reaches 0.6 m further behind than in front.
+  const shoulderBack = endEffectorPosition([0, -90 * D2R, 0, 0]);
+  assert.ok(fkError(shoulderBack, [2.47, 0.59, 0]) <= 1e-12);
 
   // Independent yawed analytic poses (θ0 = +90° about +Y maps −X into +Z)
   const yawShoulder90 = endEffectorPosition([90 * D2R, 90 * D2R, 0, 0]);
-  assert.ok(fkError(yawShoulder90, [0, 0.55, 1.87]) <= 1e-12);
+  assert.ok(fkError(yawShoulder90, [0, 0.59, 1.87]) <= 1e-12);
 
   const yawElbow90 = endEffectorPosition([90 * D2R, 0, 90 * D2R, 0]);
-  assert.ok(fkError(yawElbow90, [0, 1.45, 0.97]) <= 1e-12);
+  assert.ok(fkError(yawElbow90, [0, 1.32, 1.14]) <= 1e-12);
 
   for (const key of ['Home', 'Reach', 'Pick', 'Inspect']) {
     assert.equal(ARM_POSES_DEG[key].length, ARM_SPEC.joints.length);
   }
 });
 
-test('computeJointTelemetry computes zero lever arm at Home and exact lever arms when horizontal', () => {
+test('computeJointTelemetry computes zero pitch lever arms at Home and exact lever arms when horizontal', () => {
   const homeTel = computeJointTelemetry([0, 0, 0, 0]);
-  for (const j of homeTel.joints) {
+  // Upright, the gripper still sits the shoulder setback away from the vertical yaw axis.
+  assert.ok(Math.abs(homeTel.joints[0].leverArm - 0.3) <= 1e-12);
+  assert.equal(homeTel.joints[0].staticTorqueNm, 0);
+  for (const j of homeTel.joints.slice(1)) {
     assert.ok(Math.abs(j.leverArm) <= 1e-12);
     assert.ok(Math.abs(j.loadRatio) <= 1e-12);
     assert.ok(Math.abs(j.staticTorqueNm) <= 1e-12);
@@ -59,11 +68,13 @@ test('computeJointTelemetry computes zero lever arm at Home and exact lever arms
   const horizTel = computeJointTelemetry([0, 90 * D2R, 0, 0]);
   assert.equal(horizTel.joints[0].staticTorqueNm, 0);
   assert.ok(horizTel.joints[1].staticTorqueNm > 0);
-  assert.ok(Math.abs(horizTel.joints[1].leverArm - 1.87) <= 1e-9);
+  assert.ok(Math.abs(horizTel.joints[1].leverArm - 2.17) <= 1e-9);
   assert.ok(Math.abs(horizTel.joints[1].loadRatio - 1.0) <= 1e-9);
-  assert.ok(Math.abs(horizTel.joints[2].leverArm - 0.97) <= 1e-9);
-  assert.ok(Math.abs(horizTel.joints[3].leverArm - 0.22) <= 1e-9);
+  assert.ok(Math.abs(horizTel.joints[2].leverArm - 1.44) <= 1e-9);
+  assert.ok(Math.abs(horizTel.joints[3].leverArm - 0.58) <= 1e-9);
   assert.equal(horizTel.joints[1].travelRatio, 1);
+  // Behind the setback shoulder is the yaw axis's longest reach, so it reads as full load.
+  assert.ok(Math.abs(computeJointTelemetry([0, -90 * D2R, 0, 0]).joints[0].loadRatio - 1) <= 1e-9);
 });
 
 test('samplePoseTrajectory returns finite coordinates matching endpoints', () => {
@@ -90,158 +101,225 @@ test('solveArmIK round-trips canonical poses and reachable breadboard targets wi
     assert.ok(fkError(endEffectorPosition(res.anglesDeg.map((d) => d * D2R)), target) <= 1e-6);
   }
   const [sx, sz] = snapToBreadboardGrid(1.12, -0.78);
-  assert.ok(Math.abs(sx - 1.05) <= 1e-9 && Math.abs(sz - -0.75) <= 1e-9);
+  assert.ok(Math.abs(sx - 1.15) <= 1e-9 && Math.abs(sz - -0.75) <= 1e-9);
+  for (const [v, snapped] of [[5, 1.75], [-5, -1.75], [0.001, 0.05], [-0.001, -0.05]]) {
+    assert.ok(Math.abs(snapToBreadboardGrid(v, 0)[0] - snapped) <= 1e-9);
+  }
   const custom = solveArmIK([sx, 0.85, sz]);
   assert.equal(custom.reachable, true);
   assert.ok(custom.positionError <= 1e-6);
+});
+
+test('solveArmIK hits targets with both the forward and the backward-reaching configuration', () => {
+  let bothSides = 0;
+  for (let r = 0.55; r <= 1.85; r += 0.13) {
+    for (let bearing = -170; bearing <= 170; bearing += 34) {
+      for (const y of [0.3, 0.5, 0.65]) {
+        const target = [r * Math.cos(bearing * D2R), y, r * Math.sin(bearing * D2R)];
+        const res = solveArmIK(target);
+        if (!res.reachable) continue;
+        for (const q of res.alternatives) {
+          assert.ok(fkError(endEffectorPosition(q.map((d) => d * D2R)), target) <= 1e-5, `${target}`);
+        }
+        const yaws = res.alternatives.map((q) => q[0]);
+        if (Math.max(...yaws) - Math.min(...yaws) > 90) bothSides++;
+      }
+    }
+  }
+  assert.ok(bothSides > 20, `only ${bothSides} targets offered both sides`);
+});
+
+test('a vertical gripper reaches about 1.26 m forwards and 1.86 m backwards at 0.3 m height', () => {
+  // On the X axis the yaw limits leave only yaw 0: -X is the forward configuration, +X the backward one.
+  const vertical = (x) => {
+    const res = solveArmIK([x, 0.3, 0]);
+    return res.reachable && res.alternatives.some((q) => Math.abs(Math.abs(q[1] + q[2] + q[3]) - 180) < 1e-6);
+  };
+  assert.equal(vertical(-1.26), true);
+  assert.equal(vertical(-1.27), false);
+  assert.equal(vertical(1.86), true);
+  assert.equal(vertical(1.87), false);
 });
 
 test('validateStationPlacement rejects too_close, out_of_reach corners, and station overlap', () => {
   const others = { Pick: [-0.75, 0.16, -1.2] };
   assert.equal(validateStationPlacement('Reach', [0.3, 0.8, 0.2], others).reason, 'too_close');
   assert.equal(validateStationPlacement('Reach', [1.65, 0.8, 1.45], others).reason, 'out_of_reach');
-  assert.equal(validateStationPlacement('Reach', [-0.75, 0.8, -1.2], others).reason, 'overlap');
+  assert.equal(validateStationPlacement('Reach', [-0.75, 0.8, -0.95], others).reason, 'overlap');
   assert.equal(validateStationPlacement('Reach', [1.05, 0.8, 0.75], others).valid, true);
-  assert.equal(STATION_CONSTRAINTS.gridPitch, 0.15);
+  assert.equal(STATION_CONSTRAINTS.gridPitch, 0.1);
 });
 
-test('isPoseSafe rejects table and station pedestal collisions and planSafeTrajectory lifts over obstacles', () => {
-  assert.equal(isPoseSafe(ARM_POSES_DEG.Home).safe, true);
+test('isPoseSafe rejects table, own-body and station collisions', () => {
+  assert.equal(isPoseSafe(ARM_POSES_DEG.Home, { stations: DEFAULT_STATIONS }).safe, true);
   assert.equal(isPoseSafe([0, 88, 60, 0]).reason, 'table_collision');
+  // Verdicts below were checked against the Blender meshes.
+  assert.equal(isPoseSafe([0, 0, 135, 0]).safe, true, 'a folded elbow alone clears the base');
+  assert.equal(isPoseSafe([0, 0, 135, 90]).reason, 'self_collision', 'gripper into the rotating column');
+  assert.equal(isPoseSafe([41.6, -16, 131.6, 117.4]).reason, 'self_collision', 'jaws into column and upper arm');
 
-  const obstacle = [{ id: 'Pick', pos: [-0.9, 1.4, 0] }];
-  assert.equal(isPoseSafe([0, 45, 45, 0], { stations: obstacle }).reason, 'station_collision');
+  const obstacle = [{ id: 'Pick', pos: endEffectorPosition([0, 45 * D2R, 45 * D2R, 20 * D2R]) }];
+  assert.equal(isPoseSafe([0, 45, 45, 20], { stations: obstacle }).reason, 'station_collision');
+  const plan = planSafeTrajectory([40, 45, 45, 20], [-40, 45, 45, 20], { stations: obstacle });
+  assert.ok(plan.length > 1, 'swings around the obstacle on a curve');
+  assert.deepEqual(plan.at(-1), [-40, 45, 45, 20]);
 
-  const plan = planSafeTrajectory([35, 55, 30, 20], [-35, 55, 30, 20], { stations: [{ id: 'Mid', pos: [-1.2, 1.5, 0] }] });
-  assert.ok(plan.length > 1);
-  assert.deepEqual(plan[plan.length - 1], [-35, 55, 30, 20]);
-
-  // Exact object grip half-width adapts to approach angle
-  const cube = [0.035, 0.035, 0.035];
-  assert.ok(Math.abs(computeGripHalfWidth([0, 0, 0, 0], cube) - 0.035) <= 1e-9);
-  assert.ok(Math.abs(computeGripHalfWidth([45, 0, 0, 0], cube) - 0.035 * Math.SQRT2) <= 1e-9);
-
-  // Swept slider clamping stops before obstacle instead of tunneling across
+  // Swept slider clamping stops before the table instead of tunnelling through it
   const sweep = clampJointSweep([0, 40, 60, 0], 1, 90);
   assert.equal(sweep.clamped, true);
   assert.ok(sweep.angleDeg < 88);
   assert.equal(isPoseSafe([0, sweep.angleDeg, 60, 0]).safe, true);
 });
 
+test('computeGripHalfWidth follows the approach angle within the jaw travel', () => {
+  const cube = [0.035, 0.035, 0.035];
+  assert.ok(Math.abs(computeGripHalfWidth([0, 0, 0, 0], cube) - 0.035) <= 1e-9);
+  assert.ok(Math.abs(computeGripHalfWidth([45, 0, 0, 0], cube) - 0.035 * Math.SQRT2) <= 1e-9);
+  assert.equal(computeGripHalfWidth([45, 0, 0, 0], [0.2, 0.2, 0.2]), GRIP_HALF_GAP.max);
+  assert.equal(computeGripHalfWidth([0, 0, 0, 0], [0, 0, 0]), GRIP_HALF_GAP.rest);
+});
+
+test('only the jaws may touch the target station, and open jaws still avoid the probe stylus', () => {
+  for (const station of DEFAULT_STATIONS) {
+    const q = solveArmIK(station.pos, { stations: DEFAULT_STATIONS, targetStationId: station.id }).anglesDeg;
+    assert.equal(isPoseSafe(q, { stations: DEFAULT_STATIONS, targetStationId: station.id }).safe, true);
+    assert.equal(isPoseSafe(q, { stations: DEFAULT_STATIONS }).reason, 'station_collision');
+  }
+  // Gripper pointing down, 0.14 m above and beside the grasp point: one open jaw would come down on the stylus.
+  const q = [23.962, -5.345, 103.826, 21.52];
+  const beside = (offset) => {
+    const [x, y, z] = endEffectorPosition(q.map((d) => d * D2R));
+    const yaw = q[0] * D2R;
+    return [x - offset * Math.sin(yaw), y - 0.115, z - offset * Math.cos(yaw)];
+  };
+  const safe = (id, offset) => isPoseSafe(q, { stations: [{ id, pos: beside(offset) }], targetStationId: id }).safe;
+  assert.equal(safe('Inspect', 0), true, 'centred jaws pass either side');
+  assert.equal(safe('Inspect', 0.075), false);
+  assert.equal(safe('Inspect', -0.075), false);
+  assert.equal(safe('Pick', 0.075), true, 'no stylus on the other stations');
+});
+
 test('planSafePath departs a gripped station and returns verified legs', () => {
-  const st = [{ id: 'Reach', pos: [-1.2, 1.07, 1.2] }, { id: 'Pick', pos: [1.2, 1.0, 0.9] }, { id: 'Inspect', pos: [0.9, 1.48, 0.0] }];
-  const a = solveArmIK(st[2].pos, { stations: st, targetStationId: 'Inspect' });
-  const b = solveArmIK(st[0].pos, { stations: st, targetStationId: 'Reach' });
-  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: st, targetStationId: 'Reach' });
+  const a = solveArmIK(STATION_DEFAULTS.Inspect, { stations: DEFAULT_STATIONS, targetStationId: 'Inspect' });
+  const b = solveArmIK(STATION_DEFAULTS.Reach, { stations: DEFAULT_STATIONS, targetStationId: 'Reach' });
+  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: DEFAULT_STATIONS, targetStationId: 'Reach' });
   assert.ok(legs && legs.length >= 1);
   assert.deepEqual(legs[0].from, a.anglesDeg);
 });
 
-test('validateStationPlacement rejects a pedestal dragged into the current arm pose', () => {
+test('validateStationPlacement rejects a pedestal dragged into the current arm pose or into Home', () => {
   const armDeg = [0, 55, 30, 20];
-  const tcp = endEffectorPosition(armDeg.map((d) => (d * Math.PI) / 180));
-  const hit = validateStationPlacement('Pick', [tcp[0], 1.0, tcp[2]], {}, undefined, { armDeg });
-  assert.equal(hit.reason, 'arm_collision');
-  const clear = validateStationPlacement('Pick', [-1.2, 1.0, 0.9], {}, undefined, { armDeg });
-  assert.notEqual(clear.reason, 'arm_collision');
+  const tcp = endEffectorPosition(armDeg.map((d) => d * D2R));
+  assert.equal(validateStationPlacement('Pick', [tcp[0], 1.0, tcp[2]], {}, undefined, { armDeg }).reason, 'arm_collision');
+  assert.equal(validateStationPlacement('Pick', [-1.2, 0.3, 0.9], {}, undefined, { armDeg }).valid, true);
+  // Behind the base, a tall pedestal this close stands where the upright upper arm is.
+  assert.equal(validateStationPlacement('Reach', [0.45, 0.5, 0.35], {}).reason, 'blocks_home');
 });
 
 test('planSafePath lifts above the taller pedestal before descending onto it', () => {
-  const st = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Pick', pos: [-0.7292, 0.1591, -1.2631] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
-  const a = solveArmIK(st[1].pos, { stations: st, targetStationId: 'Pick' });
-  const b = solveArmIK(st[2].pos, { stations: st, targetStationId: 'Inspect' });
-  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: st, targetStationId: 'Inspect' });
+  const opts = { stations: DEFAULT_STATIONS, targetStationId: 'Inspect' };
+  const a = solveArmIK(STATION_DEFAULTS.Pick, { stations: DEFAULT_STATIONS, targetStationId: 'Pick' });
+  const b = solveArmIK(STATION_DEFAULTS.Inspect, opts);
+  const legs = planSafePath(a.anglesDeg, b.anglesDeg, opts);
   assert.ok(legs && legs.length > 1);
-  const peak = Math.max(...legs.map((l) => endEffectorPosition(l.to.map((d) => (d * Math.PI) / 180))[1]));
-  assert.ok(peak >= 1.4805 + 0.1);
+  const peak = Math.max(...legs.map((l) => endEffectorPosition(l.to.map((d) => d * D2R))[1]));
+  assert.ok(peak >= STATION_DEFAULTS.Inspect[1] + 0.1);
   // Depart (first 3 legs) and descend (last 3 legs) are short vertical moves; transit legs may be smooth curves.
   for (const l of [...legs.slice(0, 3), ...legs.slice(-3)]) assert.ok(Math.max(...l.to.map((v, i) => Math.abs(v - l.from[i]))) <= 30);
   assert.deepEqual(legs.at(-1).to, b.anglesDeg);
 });
 
 test('smoothMotion yields a continuous constant-speed profile that stays collision-free', () => {
-  const st = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Pick', pos: [-0.7292, 0.1591, -1.2631] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
-  const a = solveArmIK(st[1].pos, { stations: st, targetStationId: 'Pick' });
-  const b = solveArmIK(st[2].pos, { stations: st, targetStationId: 'Inspect' });
-  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: st, targetStationId: 'Inspect' });
-  const m = smoothMotion(legs, { stations: st, targetStationId: ['Inspect', 'Pick'] });
+  const opts = { stations: DEFAULT_STATIONS, targetStationId: ['Inspect', 'Pick'] };
+  const a = solveArmIK(STATION_DEFAULTS.Pick, { stations: DEFAULT_STATIONS, targetStationId: 'Pick' });
+  const b = solveArmIK(STATION_DEFAULTS.Inspect, { stations: DEFAULT_STATIONS, targetStationId: 'Inspect' });
+  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: DEFAULT_STATIONS, targetStationId: 'Inspect' });
+  const m = smoothMotion(legs, opts);
   assert.deepEqual(m[0], a.anglesDeg);
   assert.deepEqual(m.at(-1), legs.at(-1).to);
   const steps = m.slice(1).map((q, i) => Math.max(...q.map((v, k) => Math.abs(v - m[i][k]))));
   assert.ok(Math.max(...steps) <= 1.0001);
   const turn = m.slice(2).map((q, i) => Math.max(...q.map((v, k) => Math.abs(v - 2 * m[i + 1][k] + m[i][k]))));
   assert.ok(Math.max(...turn) < 1.5, 'no sharp corners');
-  for (const q of m) assert.ok(isPoseSafe(q, { stations: st, targetStationId: ['Inspect', 'Pick'] }).safe);
+  for (const q of m) assert.ok(isPoseSafe(q, opts).safe);
 });
 
 test('planSafePath keeps a one-cell nudge of the held station short and low', () => {
-  const base = [-0.7292, 0.1591, -1.2631];
-  const others = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
-  const before = [{ id: 'Pick', pos: base }, ...others];
-  const a = solveArmIK(base, { stations: before, targetStationId: 'Pick' });
-  const moved = [base[0] + 0.15, base[1], base[2]];
-  const after = [{ id: 'Pick', pos: moved }, ...others];
-  const b = solveArmIK(moved, { referenceDeg: a.anglesDeg, stations: after, targetStationId: 'Pick' });
-  const legs = planSafePath(a.anglesDeg, b.anglesDeg, { stations: after, targetStationId: 'Pick' });
-  const motion = smoothMotion(legs, { stations: after, targetStationId: 'Pick' });
-  assert.ok(motion.length - 1 < 80, 'short joint travel');
-  const peak = Math.max(...motion.map((q) => endEffectorPosition(q.map((d) => (d * Math.PI) / 180))[1]));
-  assert.ok(peak < 0.6, 'no tall detour');
+  const base = STATION_DEFAULTS.Pick;
+  const a = solveArmIK(base, { stations: DEFAULT_STATIONS, targetStationId: 'Pick' });
+  for (const dx of [0.1, -0.1]) {
+    const moved = [base[0] + dx, base[1], base[2]];
+    const after = DEFAULT_STATIONS.map((s) => (s.id === 'Pick' ? { id: 'Pick', pos: moved } : s));
+    const opts = { stations: after, targetStationId: 'Pick' };
+    const b = solveArmIK(moved, { ...opts, referenceDeg: a.anglesDeg });
+    const motion = smoothMotion(planSafePath(a.anglesDeg, b.anglesDeg, opts), opts);
+    assert.ok(motion.length - 1 < 80, 'short joint travel');
+    const peak = Math.max(...motion.map((q) => endEffectorPosition(q.map((d) => d * D2R))[1]));
+    assert.ok(peak < 0.6, 'no tall detour');
+  }
 });
 
-// Mirrors RoboticArmRoute: arm parked at station `from`, then sent to station `to`.
-function planStationMove(stations, from, to) {
-  const pos = (id) => stations.find((s) => s.id === id).pos;
-  const a = solveArmIK(pos(from), { referenceDeg: ARM_POSES_DEG.Home, stations, targetStationId: from });
-  const b = solveArmIK(pos(to), { referenceDeg: a.anglesDeg, stations, targetStationId: to });
-  const opts = { stations, targetStationId: to };
-  const legs = planSafePath(a.anglesDeg, b.anglesDeg, opts);
-  assert.ok(legs, 'a path exists');
-  return { a: a.anglesDeg, b: b.anglesDeg, motion: smoothMotion(legs, opts) };
+/** Reproducible layouts of three validly placed, grid-snapped stations. */
+function randomLayouts(count, seed) {
+  let state = seed;
+  const rand = () => ((state = (state * 48271) % 2147483647) / 2147483647);
+  const { maxX } = STATION_CONSTRAINTS.tableBounds;
+  return Array.from({ length: count }, () => {
+    const stations = [];
+    while (stations.length < 3) {
+      const id = Object.keys(STATION_DEFAULTS)[stations.length];
+      const [x, z] = snapToBreadboardGrid((rand() * 2 - 1) * maxX, (rand() * 2 - 1) * maxX);
+      const pos = [x, STATION_DEFAULTS[id][1], z];
+      const others = Object.fromEntries(stations.map((s) => [s.id, s.pos]));
+      if (validateStationPlacement(id, pos, others).valid) stations.push({ id, pos });
+    }
+    return stations;
+  });
 }
 
-test('planned motions stay collision-free between samples, not only at them', () => {
-  const cases = [
-    // Cruise arc whose IK nodes were safe but whose joint-space chords clipped the Inspect pedestal
-    [[0.3277, 1.0746, 1.1209], [0.5748, 0.1591, -0.7246], [-0.1352, 1.4805, 0.7886]],
-    // Joint-space transits that grazed a pedestal between samples
-    [[-0.3, 1.0746, -1.05], [-0.7035, 0.1591, 1.623], [-1.038, 1.4805, -0.7571]],
-    [[-0.3872, 1.0746, 1.3514], [1.35, 0.1591, -0.9], [-0.479, 1.4805, -0.7999]],
-  ];
-  for (const [reach, pick, inspect] of cases) {
-    const st = [{ id: 'Reach', pos: reach }, { id: 'Pick', pos: pick }, { id: 'Inspect', pos: inspect }];
-    const { motion } = planStationMove(st, 'Reach', 'Pick');
-    assert.ok(motion, 'a verified motion exists');
-    for (let i = 1; i < motion.length; i++) {
-      for (let s = 0; s < 10; s++) {
-        const q = motion[i - 1].map((v, k) => v + ((motion[i][k] - v) * s) / 10);
-        assert.equal(isPoseSafe(q, { stations: st, targetStationId: ['Reach', 'Pick'] }).safe, true, `sample ${i}, step ${s}`);
+test('every move over random layouts has a path that stays collision-free between samples', () => {
+  for (const [n, st] of randomLayouts(8, 7).entries()) {
+    let from = [...ARM_POSES_DEG.Home];
+    let held = null;
+    for (const pose of ['Reach', 'Pick', 'Inspect', 'Home']) {
+      const res = planStationPose(pose, from, st);
+      assert.ok(res.motion, `layout ${n}, ${pose}: ${res.message}`);
+      const opts = { stations: st, targetStationId: [held, res.targetStationId].filter(Boolean) };
+      for (let i = 1; i < res.motion.length; i++) {
+        for (let s = 0; s <= 4; s++) {
+          const q = res.motion[i - 1].map((v, k) => v + ((res.motion[i][k] - v) * s) / 4);
+          assert.equal(isPoseSafe(q, opts).safe, true, `layout ${n}, ${pose}, sample ${i}, step ${s}`);
+        }
       }
+      from = res.motion.at(-1);
+      held = res.targetStationId;
     }
   }
 });
 
-test('planSafePath never swings the base the long way round to follow the cruise arc', () => {
-  const cases = [
-    ['Pick', [-0.3324, 1.0746, 0.9346], [0.7032, 0.1591, -0.0293], [-1.1561, 1.4805, -1.1333]],
-    ['Reach', [0.8423, 1.0746, 0.9683], [0.7345, 0.1591, 1.5178], [-1.5, 1.4805, 0.6]],
-    ['Reach', [1.35, 1.0746, -0.3], [0.6, 0.1591, -0.45], [-1.2107, 1.4805, -0.9891]],
-  ];
-  for (const [from, reach, pick, inspect] of cases) {
-    const st = [{ id: 'Reach', pos: reach }, { id: 'Pick', pos: pick }, { id: 'Inspect', pos: inspect }];
-    const { a, b, motion } = planStationMove(st, from, 'Inspect');
+test('planSafePath joins its legs end to end and never swings the base the long way round', () => {
+  let planned = 0;
+  for (const [n, st] of randomLayouts(10, 11).entries()) {
+    const from = planStationPose('Reach', [...ARM_POSES_DEG.Home], st).motion.at(-1);
+    const opts = { stations: st, targetStationId: 'Inspect' };
+    const goal = solveArmIK(st[2].pos, { ...opts, referenceDeg: from }).anglesDeg;
+    const legs = planSafePath(from, goal, opts);
+    if (!legs) continue;
+    planned++;
+    for (let i = 1; i < legs.length; i++) assert.deepEqual(legs[i].from, legs[i - 1].to, `layout ${n}: gap before leg ${i}`);
+    const motion = smoothMotion(legs, opts);
     const yawTravel = motion.slice(1).reduce((sum, q, i) => sum + Math.abs(q[0] - motion[i][0]), 0);
-    assert.ok(yawTravel <= Math.abs(b[0] - a[0]) + 30, `yaw travel ${yawTravel.toFixed(0)} deg`);
+    assert.ok(yawTravel <= Math.abs(goal[0] - from[0]) + 30, `layout ${n}: yaw travel ${yawTravel.toFixed(0)} deg`);
   }
+  assert.ok(planned >= 8, `only ${planned} layouts planned`);
 });
 
 test('planStationPose brings the arm back to a reset station without stalling', () => {
-  const home = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Pick', pos: [-0.7292, 0.1591, -1.2631] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
-  for (const { id } of home) {
-    const held = planStationPose(id, [...ARM_POSES_DEG.Home], home);
+  for (const { id } of DEFAULT_STATIONS) {
+    const held = planStationPose(id, [...ARM_POSES_DEG.Home], DEFAULT_STATIONS);
     assert.ok(held.motion, `${id}: ${held.message}`);
     const started = performance.now();
-    const back = planStationPose(id, held.motion.at(-1), home);
+    const back = planStationPose(id, held.motion.at(-1), DEFAULT_STATIONS);
     assert.ok(back.motion, `${id}: ${back.message}`);
     assert.equal(back.targetStationId, id);
     // The regression took 13 to 18 s; the budget is generous so slow CI runners do not flake.
@@ -249,39 +327,26 @@ test('planStationPose brings the arm back to a reset station without stalling', 
   }
 });
 
-test('a dragged station is checked against its own pedestal and unsafe goals fail fast', () => {
-  const others = { Reach: [-1.39, 1.0746, 0.9733], Pick: [-0.7292, 0.1591, -1.2631] };
-  for (const pos of [[1.5, 1.4805, 0.15], [1.597, 1.4805, 0.214]]) {
-    const st = [...Object.entries(others).map(([id, p]) => ({ id, pos: p })), { id: 'Inspect', pos }];
-    const opts = { stations: st, targetStationId: 'Inspect' };
-    const check = validateStationPlacement('Inspect', pos, others);
-    assert.equal(check.valid, true);
-    assert.equal(isPoseSafe(check.ik.anglesDeg, opts).safe, true, 'placement pose clears its own pedestal');
-
-    // Ignoring the dragged pedestal picks a goal inside it; the planner used to search 10 to 18 s for a path there.
-    const badGoal = solveArmIK(pos, { stations: st.slice(0, 2), targetStationId: 'Inspect' }).anglesDeg;
-    assert.equal(isPoseSafe(badGoal, opts).safe, false);
-    const started = performance.now();
-    assert.equal(planSafePath([...ARM_POSES_DEG.Home], badGoal, opts), null);
-    assert.ok(performance.now() - started < 2000, 'unsafe goals are rejected without a search');
-  }
+test('unsafe goals fail fast', () => {
+  const started = performance.now();
+  assert.equal(planSafePath([...ARM_POSES_DEG.Home], [0, 88, 60, 0], { stations: DEFAULT_STATIONS }), null);
+  assert.ok(performance.now() - started < 2000, 'unsafe goals are rejected without a search');
 });
 
 test('validateStationPlacement rejects a held station dropped onto the arm or hiding another station', () => {
-  const others = { Reach: [-1.39, 1.0746, 0.9733], Pick: [-0.7292, 0.1591, -1.2631] };
-  const armDeg = [21.8, -55.4, -8.7, -0.9];
-  // The arm is gripping this station, so its current spot stays valid, but not one under the arm links.
-  const tcp = endEffectorPosition(armDeg.map((d) => d * D2R));
-  assert.equal(validateStationPlacement('Inspect', tcp, others, undefined, { armDeg, held: true }).valid, true);
-  const onArm = validateStationPlacement('Inspect', [0.9663, 1.4805, -0.3302], others, undefined, { armDeg, held: true });
+  const others = { Reach: STATION_DEFAULTS.Reach, Pick: STATION_DEFAULTS.Pick };
+  const armDeg = planStationPose('Inspect', [...ARM_POSES_DEG.Home], DEFAULT_STATIONS).motion.at(-1);
+  // The arm is gripping this station, so its current spot stays valid, but not one under the wrist.
+  assert.equal(validateStationPlacement('Inspect', STATION_DEFAULTS.Inspect, others, undefined, { armDeg, held: true }).valid, true);
+  const onArm = validateStationPlacement('Inspect', [0.55, 0.65, -0.05], others, undefined, { armDeg, held: true });
   assert.equal(onArm.reason, 'arm_collision');
 
-  const hides = validateStationPlacement('Inspect', [-1.2, 1.4805, 0.6], others);
+  const hides = validateStationPlacement('Reach', [-1.35, 0.5, -0.05], { Pick: [-1.75, 0.3, -0.15] });
   assert.equal(hides.reason, 'blocks_station');
-  assert.match(hides.message, /Reach/);
+  assert.match(hides.message, /Pick/);
 });
 
-const DEFAULT_STATIONS = [{ id: 'Reach', pos: [-1.39, 1.0746, 0.9733] }, { id: 'Pick', pos: [-0.7292, 0.1591, -1.2631] }, { id: 'Inspect', pos: [1.4274, 1.4805, 0.3839] }];
+const DEFAULT_STATIONS = Object.entries(STATION_DEFAULTS).map(([id, pos]) => ({ id, pos }));
 
 test('armPoints matches the matrix forward kinematics', () => {
   for (const cfg of [...VALIDATION_CONFIGS_DEG, [170, -90, 135, -120]]) {
@@ -315,34 +380,14 @@ test('joint sliders can leave a gripped station and still stop before pushing in
 });
 
 test('planStationPose takes the short way over the top instead of swinging the base around', () => {
-  const st = [{ id: 'Reach', pos: [0.6, 1.075, -0.45] }, { id: 'Pick', pos: [-0.6, 0.159, 1.5] }, { id: 'Inspect', pos: [-1.2, 1.48, -1.05] }];
+  const st = [{ id: 'Reach', pos: [0.75, 0.5, -0.25] }, { id: 'Pick', pos: [1.15, 0.3, 1.15] }, { id: 'Inspect', pos: [0.65, 0.65, 0.35] }];
   const from = planStationPose('Reach', [...ARM_POSES_DEG.Home], st).motion.at(-1);
   const { motion } = planStationPose('Inspect', from, st);
   assert.ok(motion);
-  // The first-feasible planner needed about 7 m of gripper travel here.
+  // The first-feasible planner needs about 3.4 m of gripper travel here.
   const length = gripperPathLength(motion.slice(1).map((to, i) => ({ from: motion[i], ctrl: null, to })), undefined, 1);
-  assert.ok(length < 3.5, `gripper travels ${length.toFixed(2)} m`);
+  assert.ok(length < 2.2, `gripper travels ${length.toFixed(2)} m`);
   for (const q of motion) assert.ok(isPoseSafe(q, { stations: st, targetStationId: ['Inspect', 'Reach'] }).safe);
-});
-
-test('planned legs join end to end, so a cruise arc cannot hide a long jump', () => {
-  const layouts = [
-    ['Pick', 'Reach', [-0.249, 1.075, -1.251], [-0.356, 0.159, -0.916], [-1.2, 1.48, 0.6]],
-    ['Reach', 'Inspect', [0.416, 1.075, 0.467], [-0.6, 0.159, 1.05], [0.75, 1.48, 0.3]],
-  ];
-  for (const [first, second, reach, pick, inspect] of layouts) {
-    const st = [{ id: 'Reach', pos: reach }, { id: 'Pick', pos: pick }, { id: 'Inspect', pos: inspect }];
-    const from = planStationPose(first, [...ARM_POSES_DEG.Home], st).motion.at(-1);
-    const target = st.find((s) => s.id === second).pos;
-    for (const goal of solveArmIK(target, { referenceDeg: from, stations: st, targetStationId: second }).alternatives) {
-      const legs = planSafePath(from, goal, { stations: st, targetStationId: second });
-      if (!legs) continue;
-      for (let i = 1; i < legs.length; i++) assert.deepEqual(legs[i].from, legs[i - 1].to, `${second}: gap before leg ${i}`);
-    }
-    const { motion } = planStationPose(second, from, st);
-    const length = gripperPathLength(motion.slice(1).map((to, i) => ({ from: motion[i], ctrl: null, to })), undefined, 1);
-    assert.ok(length < 2.5, `${first}->${second}: gripper travels ${length.toFixed(2)} m`);
-  }
 });
 
 test('motionTiming caps gripper and joint speed and reaches the same cruise speed on long moves', () => {

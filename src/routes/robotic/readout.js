@@ -1,6 +1,6 @@
 import { setRouteMetrics } from '../../core/telemetry.js';
 import { fmt } from '../../core/ui.js';
-import { ARM_SPEC, VALIDATION_CONFIGS_DEG } from '../../math/roboticArmFK.js';
+import { ARM_SPEC, START_ANGLES_DEG, VALIDATION_CONFIGS_DEG } from '../../math/roboticArmFK.js';
 
 /**
  * Runs the FK-vs-scene-graph validation once, then returns `update()`, which applies the current
@@ -13,7 +13,7 @@ export function createReadout({ arm, angles, overlays, inspector }) {
     arm.setAngles(angles);
     validationMax = Math.max(validationMax, arm.measure(cfg).e);
   }
-  angles.fill(0);
+  START_ANGLES_DEG.forEach((d, i) => (angles[i] = d));
   arm.setAngles(angles);
 
   const update = (pushTrail = false) => {

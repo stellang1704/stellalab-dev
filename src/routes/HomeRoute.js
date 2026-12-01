@@ -44,7 +44,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK/IK skeleton & trajectory, X-ray shell view, and static-moment HUD.',
+    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK/IK skeleton & trajectory, cutaway view, and static-moment HUD.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />

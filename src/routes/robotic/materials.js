@@ -1,5 +1,26 @@
 import * as THREE from 'three';
 
+/**
+ * Surface of each arm model material per theme (linear colour): a graphite shell on the light page,
+ * a silver shell on the dark one, with the mechanical parts contrasting either way.
+ */
+export const ARM_THEMES = {
+  light: {
+    M_Shell: { color: [0.045, 0.052, 0.066], metalness: 0.6, roughness: 0.38 },
+    M_Metal: { color: [0.6, 0.61, 0.64], metalness: 0.96, roughness: 0.33 },
+    M_Fixed: { color: [1, 1, 1], metalness: 0.65, roughness: 0.4 },
+    M_Tool_Shell: { color: [0.045, 0.052, 0.066], metalness: 0.6, roughness: 0.38 },
+    M_Tool_Jaw: { color: [0.45, 0.47, 0.5], metalness: 1, roughness: 0.3 },
+  },
+  dark: {
+    M_Shell: { color: [0.57, 0.59, 0.62], metalness: 0.7, roughness: 0.38 },
+    M_Metal: { color: [0.24, 0.25, 0.27], metalness: 0.96, roughness: 0.33 },
+    M_Fixed: { color: [1, 1, 1], metalness: 0.65, roughness: 0.4 },
+    M_Tool_Shell: { color: [0.022, 0.024, 0.03], metalness: 0.5, roughness: 0.45 },
+    M_Tool_Jaw: { color: [0.022, 0.024, 0.03], metalness: 0.5, roughness: 0.45 },
+  },
+};
+
 export function createStudioEnvScene() {
   const env = new THREE.Scene();
   // Soft mid-slate studio cyclorama prevents harsh dark-band reflections on curved chrome
@@ -66,7 +87,6 @@ export function createPbrMaterials({ normalMap, roughnessMap }) {
       normalScale: new THREE.Vector2(0.045, 0.045),
       envMapIntensity: 1.35,
     }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x1b1e24, metalness: 0.08, roughness: 0.76 }),
     table: new THREE.MeshPhysicalMaterial({
       color: 0x202631,
       metalness: 0.48,
@@ -77,44 +97,6 @@ export function createPbrMaterials({ normalMap, roughnessMap }) {
       clearcoat: 0.1,
       clearcoatRoughness: 0.35,
       envMapIntensity: 1.25,
-      polygonOffset: true,
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 2,
-    }),
-    hole: new THREE.MeshBasicMaterial({ color: 0x06080b }),
-    ruler: new THREE.MeshStandardMaterial({
-      color: 0xa4b0c4,
-      metalness: 0.55,
-      roughness: 0.3,
-      envMapIntensity: 1.2,
     }),
   };
-}
-
-/** Fresnel ghost glass (violet rim, no depth write) shared by every X-Ray arm mesh. */
-let ghostMatsCache = null;
-
-export function getGhostMats() {
-  if (ghostMatsCache) return ghostMatsCache;
-  const make = (base, rim) =>
-    new THREE.ShaderMaterial({
-      transparent: true,
-      depthWrite: false,
-      uniforms: { uColor: { value: new THREE.Color(0x826df6) }, uBase: { value: base }, uRim: { value: rim } },
-      vertexShader: `varying vec3 vN; varying vec3 vV;
-        void main() {
-          vec4 mv = modelViewMatrix * vec4(position, 1.0);
-          vN = normalize(normalMatrix * normal);
-          vV = -mv.xyz;
-          gl_Position = projectionMatrix * mv;
-        }`,
-      fragmentShader: `uniform vec3 uColor; uniform float uBase; uniform float uRim;
-        varying vec3 vN; varying vec3 vV;
-        void main() {
-          float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.5);
-          gl_FragColor = vec4(mix(vec3(0.05, 0.06, 0.09), uColor, f), uBase + uRim * f);
-        }`,
-    });
-  ghostMatsCache = { shell: make(0.10, 0.55), inner: make(0.03, 0.22) };
-  return ghostMatsCache;
 }
