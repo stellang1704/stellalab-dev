@@ -1,5 +1,5 @@
 import { SCAN_SECTORS, sampleSpectralColormap } from '../../math/spatialImagingMath.js';
-import { RES_PRESETS, SENSOR } from './constants.js';
+import { SENSOR } from './constants.js';
 
 /** Floating 2D Z-depth feed and the traffic animation toggle in the bottom-left corner. */
 export function createMonitor(root) {
@@ -15,24 +15,23 @@ export function createMonitor(root) {
   pip.className = 'si-depth-pip';
   pip.innerHTML = `
     <div class="si-pip-head">
-      <span class="si-pip-title">SENSOR // 2D Z-DEPTH</span>
+      <span class="si-pip-title">Z-DEPTH · <span id="si-pip-sector">TEST</span></span>
       <button id="si-pip-close" class="si-pip-close" type="button" aria-label="Hide Z-Depth Feed">&times;</button>
     </div>
-    <div class="si-pip-canvas-wrap">
+    <button type="button" class="si-pip-canvas-wrap" aria-expanded="false" aria-label="Enlarge depth image">
       <canvas id="si-depth-canvas" width="160" height="120"></canvas>
-    </div>
-    <div class="si-pip-meta">
-      <span id="si-pip-range">D: 0.0–0.0 m</span>
-      <span id="si-pip-res">320×240 @ 1x</span>
-    </div>
-    <div class="si-pip-meta">
-      <span id="si-pip-rays">0 rays</span>
-      <span id="si-pip-sector">TEST // 4×3M</span>
-    </div>
-    <div class="si-pip-meta">
-      <span id="si-pip-gps" class="muted">DIST 5.0 m · 0°</span>
-    </div>
-    <div class="si-pip-bar" aria-hidden="true"></div>`;
+    </button>
+    <div class="si-pip-scale">
+      <span id="si-pip-near" title="Nearest depth">–</span>
+      <span class="si-pip-bar" aria-hidden="true"></span>
+      <span id="si-pip-far" title="Farthest depth">–</span>
+    </div>`;
+  const imageBtn = pip.querySelector('.si-pip-canvas-wrap');
+  imageBtn.addEventListener('click', () => {
+    const expanded = pip.classList.toggle('is-expanded');
+    imageBtn.setAttribute('aria-expanded', String(expanded));
+    imageBtn.setAttribute('aria-label', expanded ? 'Shrink depth image' : 'Enlarge depth image');
+  });
   pipRow.appendChild(pip);
 
   // Floating viewport toggle for Diorama traffic animation & live re-scan
@@ -89,12 +88,9 @@ export function createMonitor(root) {
     pipCtx.stroke();
 
     const meta = SCAN_SECTORS[state.sector] || SCAN_SECTORS.fr;
-    pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'TEST // 4×3M' : meta.code;
-    pip.querySelector('#si-pip-gps').textContent = state.mode === 'cal' ? `DIST ${state.calDist.toFixed(1)} m · ${state.tilt}°` : meta.gps;
-    pip.querySelector('#si-pip-range').textContent = `D: ${stats.minDepth.toFixed(1)}–${stats.maxDepth.toFixed(1)} m`;
-    const resLabel = (RES_PRESETS[state.resIndex] || RES_PRESETS[1]).label;
-    pip.querySelector('#si-pip-res').textContent = `${resLabel} @ ${state.stride}x`;
-    pip.querySelector('#si-pip-rays').textContent = `${stats.validCount.toLocaleString()} rays`;
+    pip.querySelector('#si-pip-sector').textContent = state.mode === 'cal' ? 'TEST' : meta.id.toUpperCase();
+    pip.querySelector('#si-pip-near').textContent = `${stats.minDepth.toFixed(1)} m`;
+    pip.querySelector('#si-pip-far').textContent = `${stats.maxDepth.toFixed(1)} m`;
   };
 
   return { bottomLeft, pipRow, pip, animBtn, draw };

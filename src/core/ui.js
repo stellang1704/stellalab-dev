@@ -95,13 +95,23 @@ const COMPASS_DIRS = [
   { key: 'a', label: 'A', offset: -90 },
 ];
 
-/** Top-left WASD directional compass with built-in virtual joystick for touch devices. */
+// Key caps of the vertical (flight) variant, in grid order: [key, axis it drives, direction]
+const FLIGHT_KEYS = [
+  ['q', 'elev', -1], ['w', 'forward', 1], ['e', 'elev', 1],
+  ['a', 'strafe', -1], ['s', 'forward', -1], ['d', 'strafe', 1],
+];
+
+/**
+ * WASD directional compass with a built-in virtual joystick. The `vertical` variant adds elevation:
+ * CSS shows key caps to mouse users, and the joystick with two elevation buttons to touch users.
+ */
 export function createWasdCompass({ vertical = false, bottom = false } = {}) {
   const el = document.createElement('div');
   el.className = bottom ? 'wasd-compass wasd-compass--bottom' : 'wasd-compass';
   el.setAttribute('aria-hidden', 'true');
   el.hidden = true;
   el.innerHTML = `
+    ${vertical ? `<div class="wasd-keys">${FLIGHT_KEYS.map(([k]) => `<span data-key="${k}">${k.toUpperCase()}${k === 'q' ? '▼' : k === 'e' ? '▲' : ''}</span>`).join('')}</div>` : ''}
     <svg class="wasd-compass-svg" viewBox="0 0 92 92" width="92" height="92">
       <circle class="wasd-ring" cx="46" cy="46" r="40" />
       <circle class="wasd-inner" cx="46" cy="46" r="16" />
@@ -113,12 +123,13 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
       ${COMPASS_DIRS.map((d) => `<text class="wasd-lbl" data-dir="${d.key}" x="46" y="46" text-anchor="middle" dominant-baseline="central">${d.label}</text>`).join('')}
       <circle class="wasd-knob" cx="46" cy="46" r="9" />
     </svg>
-    ${vertical ? '<div class="wasd-elev"><span data-dir="q">Q ▼</span><span data-dir="e">E ▲</span></div>' : ''}
+    ${vertical ? '<div class="wasd-elev"><span data-dir="e">▲</span><span data-dir="q">▼</span></div>' : ''}
   `;
   const svg = el.querySelector('.wasd-compass-svg');
   const needle = el.querySelector('.wasd-needle');
   const knob = el.querySelector('.wasd-knob');
   const lbls = Object.fromEntries([...el.querySelectorAll('[data-dir]')].map((n) => [n.dataset.dir, n]));
+  const caps = Object.fromEntries([...el.querySelectorAll('[data-key]')].map((n) => [n.dataset.key, n]));
   const axis = { forward: 0, strafe: 0, elev: 0 };
   let lastAngle = 0;
   let renderedAngle = null;
@@ -174,20 +185,22 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
   });
 
   if (vertical) {
-    const bindElev = (btn, dir) => {
+    /** Press and hold: drives one axis until the pointer lifts or leaves. */
+    const bindHold = (node, name, value) => {
       const stop = () => {
-        if (axis.elev === dir) axis.elev = 0;
+        if (axis[name] === value) axis[name] = 0;
       };
-      btn.addEventListener('pointerdown', (e) => {
+      node.addEventListener('pointerdown', (e) => {
         e.stopPropagation();
-        axis.elev = dir;
+        axis[name] = value;
       });
-      btn.addEventListener('pointerup', stop);
-      btn.addEventListener('pointercancel', stop);
-      btn.addEventListener('pointerleave', stop);
+      node.addEventListener('pointerup', stop);
+      node.addEventListener('pointercancel', stop);
+      node.addEventListener('pointerleave', stop);
     };
-    bindElev(lbls.q, -1);
-    bindElev(lbls.e, 1);
+    bindHold(lbls.q, 'elev', -1);
+    bindHold(lbls.e, 'elev', 1);
+    for (const [key, name, value] of FLIGHT_KEYS) bindHold(caps[key], name, value);
   }
 
   return {
@@ -234,6 +247,8 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
         if (vertical) {
           lbls.e.classList.toggle('is-active', eOn);
           lbls.q.classList.toggle('is-active', qOn);
+          const held = { w: wOn, a: aOn, s: sOn, d: dOn, q: qOn, e: eOn };
+          for (const [key] of FLIGHT_KEYS) caps[key].classList.toggle('is-active', held[key]);
         }
       }
     },
