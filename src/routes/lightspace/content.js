@@ -30,7 +30,7 @@ export function lightspaceMarkup() {
     </div>
     <div class="hud-cta-row">
       <span class="hud-cta-label">Waypoints</span>
-      <div class="hud-cta-grid-4" id="ls-view">
+      <div class="hud-cta-grid-2" id="ls-view">
         ${Object.entries(WAYPOINTS).map(([k, w]) => `<button data-v="${k}" data-tip="Glide camera to ${k}">${w.label}</button>`).join('')}
       </div>
     </div>

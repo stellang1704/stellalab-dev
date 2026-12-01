@@ -46,7 +46,7 @@ export function spatialMarkup() {
       <label data-mode-only="scan" hidden>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
       <label data-mode-only="scan" hidden>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
       <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
-      <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · WASD/QE: fly</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag compass stick to fly</span></p>
+      <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom<span data-mode-only="scan" hidden> · WASD/QE: fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass stick to fly</span></span></p>
       <div class="hud-section-divider" data-mode-only="cal">// GEOMETRIC ACCURACY</div>
       <table class="metrics" id="si-metrics" data-mode-only="cal"></table>`,
     stages: {
