@@ -16,6 +16,9 @@ export const CAL_RANGE = { minDist: 4.5, maxDist: 12, maxTilt: 60 };
 
 export const CAL_CENTER_Y = 1.85; // Lifts 4x3 m target bottom edge to y=0.35 m above world grid (prevents Z-fighting)
 
+export const CAL_CAM_POS = [-6.9, 4.2, 7.65];
+export const CAL_CAM_TARGET = [-0.3, CAL_CENTER_Y, 1.95];
+
 export const LAYER_CAL = 1;
 
 export const SECTOR_LIST = Object.values(SCAN_SECTORS);

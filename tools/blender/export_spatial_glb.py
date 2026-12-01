@@ -73,7 +73,7 @@ def count_hierarchy_tris(root_obj):
     return total
 
 
-def export_selected_glb(out_path, tris=0, max_tris=None, animations=False):
+def export_selected_glb(out_path, tris=0, max_tris=None, animations=False, position_bits=16):
     os.makedirs(os.path.dirname(out_path), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=out_path,
@@ -86,6 +86,8 @@ def export_selected_glb(out_path, tris=0, max_tris=None, animations=False):
         export_animations=animations,
         export_draco_mesh_compression_enable=True,
         export_draco_mesh_compression_level=6,
+        # The default 14 bits round a 73 m map to 4 mm steps, which merges faces kept apart against z-fighting.
+        export_draco_position_quantization=position_bits,
     )
     size_kb = os.path.getsize(out_path) / 1024.0
     warn = f" [WARN: exceeds {max_tris:,} tris budget!]" if max_tris and tris > max_tris else ""
@@ -95,7 +97,7 @@ def export_selected_glb(out_path, tris=0, max_tris=None, animations=False):
 def export_dioramas():
     blend_path = os.path.join(SRC_DIR, "spatial_dioramas.blend")
     if not os.path.exists(blend_path):
-        raise FileNotFoundError(f"Missing {blend_path}. Run build_spatial_assets.py first.")
+        raise FileNotFoundError(f"Missing {blend_path}. Run build_spatial_dioramas.py first.")
     bpy.ops.wm.open_mainfile(filepath=blend_path)
     print(f"[export_spatial_glb] Validating & exporting dioramas from {blend_path}")
 
@@ -137,7 +139,7 @@ def export_drone():
 
     root = bpy.data.objects["Drone_Root"]
     select_hierarchy(root)
-    export_selected_glb(os.path.join(PUB_DIR, "drone.glb"), tris=count_hierarchy_tris(root), max_tris=60000)
+    export_selected_glb(os.path.join(PUB_DIR, "drone.glb"), tris=count_hierarchy_tris(root), max_tris=60000, position_bits=14)
 
 
 if __name__ == "__main__":

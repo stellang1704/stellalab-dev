@@ -25,7 +25,11 @@ function createSensorFrustum(fovDeg, aspect) {
   }
   const lineGeo = new THREE.BufferGeometry().setFromPoints(rayPts);
   const lineMat = new THREE.LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.28 });
-  group.add(new THREE.LineSegments(lineGeo, lineMat));
+  // Drawn after the hologram's glass and edges (orders 11, 12): they would otherwise paint over the beam. The
+  // beam still depth-tests, so buildings in front of it hide it.
+  const rays = new THREE.LineSegments(lineGeo, lineMat);
+  rays.renderOrder = 13;
+  group.add(rays);
 
   const pyrPos = new Float32Array([
     0, 0, 0, corners[0].x, corners[0].y, -1, corners[1].x, corners[1].y, -1,
@@ -65,7 +69,9 @@ function createSensorFrustum(fovDeg, aspect) {
     depthWrite: false,
     blending: THREE.AdditiveBlending,
   });
-  group.add(new THREE.Mesh(pyrGeo, pyrMat));
+  const cone = new THREE.Mesh(pyrGeo, pyrMat);
+  cone.renderOrder = 13;
+  group.add(cone);
   return { group, lineMat, pyrMat };
 }
 
@@ -90,10 +96,10 @@ export function createDroneRig(scene) {
   let glbGimbalYaw = null;
   let glbGimbalPitch = null;
 
+  // The whole airframe turns to the heading, so the nose points where W flies; the gimbal only pitches.
   const applyGimbal = (state) => {
-    yawNode.rotation.y = state.yaw * DEG2RAD;
+    drone.rotation.y = state.yaw * DEG2RAD;
     pitchNode.rotation.x = state.pitch * DEG2RAD;
-    if (glbGimbalYaw) glbGimbalYaw.rotation.y = yawNode.rotation.y;
     if (glbGimbalPitch) glbGimbalPitch.rotation.x = pitchNode.rotation.x;
   };
 

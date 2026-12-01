@@ -15,7 +15,7 @@
     "preview": "vite preview",
     "build:lightspace": "node scripts/run-blender.mjs tools/blender/build_lightspace_assets.py",
     "export:lightspace": "node scripts/run-blender.mjs tools/blender/export_lightspace_glb.py",
-    "build:spatial": "node scripts/run-blender.mjs tools/blender/build_spatial_assets.py",
+    "build:spatial": "node scripts/run-blender.mjs tools/blender/build_spatial_dioramas.py",
     "export:spatial": "node scripts/run-blender.mjs tools/blender/export_spatial_glb.py",
     "build:robotic": "node scripts/run-blender.mjs tools/blender/build_robotic_assets.py",
     "export:robotic": "node scripts/run-blender.mjs tools/blender/export_robotic_glb.py",

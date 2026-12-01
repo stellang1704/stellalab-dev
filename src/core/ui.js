@@ -95,44 +95,39 @@ const COMPASS_DIRS = [
   { key: 'a', label: 'A', offset: -90 },
 ];
 
-// Key caps of the vertical (flight) variant, in grid order: [key, axis it drives, direction]
-const FLIGHT_KEYS = [
-  ['q', 'elev', -1], ['w', 'forward', 1], ['e', 'elev', 1],
-  ['a', 'strafe', -1], ['s', 'forward', -1], ['d', 'strafe', 1],
-];
-
 /**
- * WASD directional compass with a built-in virtual joystick. The `vertical` variant adds elevation:
- * CSS shows key caps to mouse users, and the joystick with two elevation buttons to touch users.
+ * WASD directional compass with a built-in virtual joystick: the letters turn with the view, so they
+ * show where each key flies on screen. The `vertical` (flight) variant adds two elevation buttons with
+ * an altitude readout, and its centre arrow points where the drone is actually moving.
  */
 export function createWasdCompass({ vertical = false, bottom = false } = {}) {
   const el = document.createElement('div');
-  el.className = bottom ? 'wasd-compass wasd-compass--bottom' : 'wasd-compass';
+  el.className = ['wasd-compass', bottom && 'wasd-compass--bottom', vertical && 'wasd-compass--flight'].filter(Boolean).join(' ');
   el.setAttribute('aria-hidden', 'true');
   el.hidden = true;
   el.innerHTML = `
-    ${vertical ? `<div class="wasd-keys">${FLIGHT_KEYS.map(([k]) => `<span data-key="${k}">${k.toUpperCase()}${k === 'q' ? '▼' : k === 'e' ? '▲' : ''}</span>`).join('')}</div>` : ''}
     <svg class="wasd-compass-svg" viewBox="0 0 92 92" width="92" height="92">
       <circle class="wasd-ring" cx="46" cy="46" r="40" />
       <circle class="wasd-inner" cx="46" cy="46" r="16" />
       <g class="wasd-needle">
-        <line x1="46" y1="30" x2="46" y2="62" class="wasd-axis" />
+        ${vertical ? '<polygon points="46,29 55,56 46,50 37,56" class="wasd-heading" />' : `<line x1="46" y1="30" x2="46" y2="62" class="wasd-axis" />
         <line x1="30" y1="46" x2="62" y2="46" class="wasd-axis" />
-        <polygon points="46,18 41,28 51,28" class="wasd-arrow" />
+        <polygon points="46,18 41,28 51,28" class="wasd-arrow" />`}
       </g>
       ${COMPASS_DIRS.map((d) => `<text class="wasd-lbl" data-dir="${d.key}" x="46" y="46" text-anchor="middle" dominant-baseline="central">${d.label}</text>`).join('')}
       <circle class="wasd-knob" cx="46" cy="46" r="9" />
     </svg>
-    ${vertical ? '<div class="wasd-elev"><span data-dir="e">▲</span><span data-dir="q">▼</span></div>' : ''}
+    ${vertical ? '<div class="wasd-elev"><span data-dir="q">Q ▼</span><output></output><span data-dir="e">▲ E</span></div>' : ''}
   `;
   const svg = el.querySelector('.wasd-compass-svg');
   const needle = el.querySelector('.wasd-needle');
   const knob = el.querySelector('.wasd-knob');
   const lbls = Object.fromEntries([...el.querySelectorAll('[data-dir]')].map((n) => [n.dataset.dir, n]));
-  const caps = Object.fromEntries([...el.querySelectorAll('[data-key]')].map((n) => [n.dataset.key, n]));
+  const altitudeOut = el.querySelector('output');
   const axis = { forward: 0, strafe: 0, elev: 0 };
   let lastAngle = 0;
   let renderedAngle = null;
+  let renderedHeading = null;
   let lastMask = -1;
   let stickId = null;
   let stickX = 0;
@@ -200,7 +195,6 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
     };
     bindHold(lbls.q, 'elev', -1);
     bindHold(lbls.e, 'elev', 1);
-    for (const [key, name, value] of FLIGHT_KEYS) bindHold(caps[key], name, value);
   }
 
   return {
@@ -213,7 +207,7 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
         axis.elev = 0;
       }
     },
-    update(camera, fwdX, fwdZ, keys) {
+    update(camera, fwdX, fwdZ, keys, altitude) {
       if (el.hidden) return;
       const deg = Math.round(computeCompassAngle(camera.matrixWorld.elements, fwdX, fwdZ) * 2) / 2;
       lastAngle = deg;
@@ -224,7 +218,6 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
       }
       if (deg !== renderedAngle) {
         renderedAngle = deg;
-        needle.style.transform = `rotate(${deg}deg)`;
         for (const d of COMPASS_DIRS) {
           const rad = ((deg + d.offset) * Math.PI) / 180;
           lbls[d.key].setAttribute('x', (46 + 30 * Math.sin(rad)).toFixed(1));
@@ -237,6 +230,21 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
       const aOn = keys.has('KeyA') || (!vertical && keys.has('ArrowLeft')) || axis.strafe < -0.25;
       const eOn = vertical && (keys.has('KeyE') || axis.elev > 0);
       const qOn = vertical && (keys.has('KeyQ') || axis.elev < 0);
+      // The flight arrow follows the combined input (W + D points diagonally); at rest it shows forward.
+      let heading = deg;
+      if (vertical) {
+        const forward = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0) + axis.forward;
+        const strafe = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + axis.strafe;
+        const moving = Math.hypot(forward, strafe) > 0.12;
+        if (moving) heading += Math.atan2(strafe, forward) * (180 / Math.PI);
+        el.classList.toggle('is-moving', moving);
+        const text = `${altitude.toFixed(1)} m`;
+        if (altitudeOut.textContent !== text) altitudeOut.textContent = text;
+      }
+      if (heading !== renderedHeading) {
+        renderedHeading = heading;
+        needle.style.transform = `rotate(${heading}deg)`;
+      }
       const mask = (wOn ? 1 : 0) | (dOn ? 2 : 0) | (sOn ? 4 : 0) | (aOn ? 8 : 0) | (eOn ? 16 : 0) | (qOn ? 32 : 0);
       if (mask !== lastMask) {
         lastMask = mask;
@@ -247,8 +255,6 @@ export function createWasdCompass({ vertical = false, bottom = false } = {}) {
         if (vertical) {
           lbls.e.classList.toggle('is-active', eOn);
           lbls.q.classList.toggle('is-active', qOn);
-          const held = { w: wOn, a: aOn, s: sOn, d: dOn, q: qOn, e: eOn };
-          for (const [key] of FLIGHT_KEYS) caps[key].classList.toggle('is-active', held[key]);
         }
       }
     },

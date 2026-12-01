@@ -1,7 +1,8 @@
 import { gsap } from 'gsap';
 import { DEG2RAD, SCAN_SECTORS } from '../../math/spatialImagingMath.js';
 import { getTheme } from '../../core/theme.js';
-import { CAL_CENTER_Y, CAL_DIST } from './constants.js';
+import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../../core/viewport.js';
+import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_DIST } from './constants.js';
 
 /** Switches between the calibration board and the diorama sectors, including the camera moves. */
 export function createModes({ root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas, animBtn, compass, hud, isAlive }) {
@@ -20,15 +21,18 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
   };
 
   const syncOrbitLimits = () => {
+    const aspectPull = responsiveCameraDistanceScale(camera.aspect);
     if (isModeTransitioning) {
       controls.minDistance = 2.2;
-      controls.maxDistance = 130;
+      controls.maxDistance = Math.round(130 * Math.min(aspectPull, 2.1));
       controls.maxPolarAngle = Math.PI * 0.55;
       return;
     }
     const inScan = state.mode === 'scan';
     controls.minDistance = inScan ? 12 : 2.2;
-    controls.maxDistance = inScan ? 130 : 20;
+    controls.maxDistance = inScan
+      ? Math.round(130 * Math.min(aspectPull, 2.1))
+      : Math.max(20, Math.ceil(20 * aspectPull));
     controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
   };
 
@@ -81,9 +85,10 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
     gsap.to(drone.position, { ...rig.calibrationPosition(), duration: 0.75, ease: 'power2.inOut' });
     gsap.to(state, { pitch: 0, yaw: 0, duration: 0.75, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
-    gsap.to(controls.target, { x: -0.3, y: CAL_CENTER_Y, z: 1.95, duration: 0.85, ease: 'power2.inOut' });
+    const calEye = scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, responsiveCameraDistanceScale(camera.aspect));
+    gsap.to(controls.target, { x: CAL_CAM_TARGET[0], y: CAL_CAM_TARGET[1], z: CAL_CAM_TARGET[2], duration: 0.85, ease: 'power2.inOut' });
     gsap.to(camera.position, {
-      x: -6.9, y: 4.2, z: 7.65, duration: 0.85, ease: 'power2.inOut',
+      x: calEye[0], y: calEye[1], z: calEye[2], duration: 0.85, ease: 'power2.inOut',
       onComplete: () => {
         endTransition();
         scanner.calibrate(); // reads the current state, so changes made during the move are kept
@@ -118,9 +123,10 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     });
     gsap.to(state, { pitch: dp.pitch, yaw: dp.yaw, duration: 1.0, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
     const { pos, target } = meta.camPose;
-    // The hologram is framed as a whole block; the matte maquette keeps its closer pose.
-    const pull = state.hologram ? 1.75 : 1;
-    const eye = pos.map((v, i) => target[i] + (v - target[i]) * pull);
+    // The hologram is framed as a whole block; narrow viewports pull back to keep horizontal framing intact.
+    const aspectPull = responsiveCameraDistanceScale(camera.aspect, { refAspect: 1.15, maxPull: state.hologram ? 1.45 : 2.1 });
+    const pull = (state.hologram ? 1.75 : 1) * aspectPull;
+    const eye = scaleCameraFromTarget(pos, target, pull);
     gsap.to(controls.target, { x: target[0], y: target[1], z: target[2], duration: 1.15, ease: 'power2.inOut' });
     gsap.to(camera.position, {
       x: eye[0], y: eye[1], z: eye[2], duration: 1.15, ease: 'power2.inOut',
@@ -135,6 +141,7 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     get isTransitioning() {
       return isModeTransitioning;
     },
+    syncOrbitLimits,
     syncSectorVisibility,
     syncHologram,
     transitionToCal,

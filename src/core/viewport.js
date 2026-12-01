@@ -20,3 +20,19 @@ export function clientToNdc(clientX, clientY, rect) {
     y: -((clientY - rect.top) / rect.height) * 2 + 1,
   };
 }
+
+/** Pulls a fixed-vertical-FOV perspective camera back on narrow viewports to preserve horizontal framing. */
+export function responsiveCameraDistanceScale(aspect, { refAspect = 1.2, maxPull = 2.4 } = {}) {
+  const a = Number(aspect);
+  if (!Number.isFinite(a) || a <= 0 || a >= refAspect) return 1;
+  return Math.min(maxPull, refAspect / a);
+}
+
+/** Scales a camera eye position along the ray away from target by `scale`. */
+export function scaleCameraFromTarget(pos, target, scale = 1) {
+  return [
+    target[0] + (pos[0] - target[0]) * scale,
+    target[1] + (pos[1] - target[1]) * scale,
+    target[2] + (pos[2] - target[2]) * scale,
+  ];
+}

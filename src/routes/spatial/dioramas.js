@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { disposeObject } from '../../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../../core/assets.js';
+import { collectTriangles, moveWithCollision, surfaceBelow } from './collision.js';
 import { DIORAMA_CLIP_PLANES, SECTOR_LIST } from './constants.js';
 import { createHologramLayer } from './hologram.js';
 
@@ -20,8 +21,8 @@ function makeMaquetteMaterial(colorHex, { roughness = 0.88, metalness = 0.04, en
 }
 
 /**
- * The four sector maquettes: loading, matte materials, traffic mixers and which meshes take part
- * in the depth pass (`occluders`) or are hidden from it (appended to `excluded`).
+ * The four sector maquettes: loading, matte materials, traffic mixers, drone collision and which
+ * meshes take part in the depth pass (`occluders`) or are hidden from it (appended to `excluded`).
  */
 export function createDioramas(scene, excluded) {
   const dioramaRoot = new THREE.Group();
@@ -39,6 +40,7 @@ export function createDioramas(scene, excluded) {
   const visuals = [];
   const groups = new Map();
   const mixers = new Map();
+  const solids = new Map(); // static triangles per sector; moving traffic is not an obstacle
   const hologram = createHologramLayer(excluded);
   let hologramLook = [false, true]; // [on, dark], re-applied to sectors that finish loading later
 
@@ -52,8 +54,9 @@ export function createDioramas(scene, excluded) {
   ];
   const defaultLayerRule = { mat: sectorMats.struct, occlude: true };
 
-  const applyHologramGroundTruth = (group) => {
+  const applyHologramGroundTruth = (group, sectorId) => {
     const meshes = [];
+    const obstacles = [];
     group.traverse((c) => { if (c.isMesh) meshes.push(c); });
     for (const m of meshes) {
       const name = m.name;
@@ -69,15 +72,17 @@ export function createDioramas(scene, excluded) {
       m.userData.castsShadow = m.castShadow;
       (rule.occlude ? occluders : excluded).push(m);
       visuals.push(m);
+      if (!name.startsWith('Anim_')) obstacles.push(m);
       hologram.add(m);
     }
+    solids.set(sectorId, collectTriangles(obstacles));
   };
 
   const loadSector = (meta, deps) =>
     loadGlbWithRetry(deps.loader, meta.url, { isAlive: deps.isAlive })
       .then((gltf) => {
         if (!deps.isAlive()) { disposeObject(gltf.scene); return; }
-        applyHologramGroundTruth(gltf.scene);
+        applyHologramGroundTruth(gltf.scene, meta.id);
         hologram.set(...hologramLook);
         if (gltf.animations?.length) {
           const mixer = new THREE.AnimationMixer(gltf.scene);
@@ -96,6 +101,11 @@ export function createDioramas(scene, excluded) {
     materials: sectorMats,
     occluders,
     mixer: (sectorId) => mixers.get(sectorId),
+    /** Moves the drone by `delta`, stopping at the sector's geometry. */
+    moveDrone(sectorId, position, delta) {
+      moveWithCollision(position, delta, solids.get(sectorId) || []);
+    },
+    surfaceBelow: (sectorId, point, normal) => surfaceBelow(point, solids.get(sectorId) || [], normal),
     loadAll(deps) {
       for (const meta of SECTOR_LIST) loadSector(meta, deps);
     },

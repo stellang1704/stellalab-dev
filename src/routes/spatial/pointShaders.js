@@ -109,9 +109,11 @@ export function makePointCloudMaterial() {
           vec3 col = mix(inkCol, inkCol * 0.42, smoothstep(0.42, 0.92, r2));
           // On paper the sweep darkens: a white flash would vanish
           col = mix(col, vec3(0.04, 0.01, 0.16), vSweep * 0.75);
+          if (disc < 0.35) discard; // these dots write depth: a faint rim would cut holes in the dots behind
           gl_FragColor = vec4(col, disc * uOpacity);
         } else {
           float disc = 1.0 - smoothstep(0.55, 1.0, r2);
+          if (disc < 0.35) discard;
           gl_FragColor = vec4(vColor * uTint, disc * uOpacity);
         }
         #include <colorspace_fragment>

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /** Returns a function that recolours the whole scene for the light or dark theme. */
-export function createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas }) {
+export function createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas, marker }) {
   return (theme) => {
     const dark = theme === 'dark';
     const bg = dark ? 0x060912 : 0xf2f3f6;
@@ -17,6 +17,7 @@ export function createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBor
     dioramas.materials.landmark.color.setHex(dark ? 0x323844 : 0xa5b0bf);
     dioramas.materials.anim.color.setHex(dark ? 0xc48b3b : 0xd97706);
     scanner.syncCloudAppearance(theme);
+    marker.setColor(dark ? 0xf4f7ff : 0x4c2fd6); // white stands out from the cyan sensor beam
     // The drone contrasts with the backdrop: soft silver on dark, near-black neutral greys on light.
     const drone = rig.materials;
     const paint = dark

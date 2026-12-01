@@ -600,6 +600,8 @@ button.nav-toggle .icon-close {
   display: flex;
   align-items: flex-start;
   gap: 0.48em;
+  /* A wrapped kicker breaks into two even lines instead of leaving a word or a dot alone. */
+  text-wrap: balance;
 }
 
 .kicker::before {
@@ -1248,6 +1250,11 @@ input[type='range'] {
 
 .metrics td:first-child:not([colspan]) {
   padding-right: 16px;
+  white-space: nowrap;
+}
+
+/* Readouts whose values are short enough to stay on one line. */
+.metrics-fit td:last-child:not([colspan]) {
   white-space: nowrap;
 }
 
@@ -3729,35 +3736,52 @@ html.is-theme-switching *::after {
 
 .wasd-compass--stacked {
   position: static;
-  padding: 8px;
 }
 
-/* Flight controls: key caps for a mouse, joystick and elevation buttons for touch */
-.wasd-keys {
-  display: grid;
-  grid-template-columns: repeat(3, 28px);
+/* Flight compass: dial on top, elevation buttons around the altitude readout */
+.wasd-compass--flight .wasd-compass-svg {
+  width: 112px;
+  height: 112px;
+}
+
+.wasd-compass--flight .wasd-knob {
+  opacity: 0;
+}
+
+.wasd-compass--flight.is-dragging .wasd-knob {
+  opacity: 0.55;
+}
+
+.wasd-heading {
+  fill: rgba(130, 109, 246, 0.3);
+  stroke: var(--accent-secondary);
+  stroke-width: 1.4;
+  stroke-linejoin: round;
+}
+
+.wasd-compass--flight.is-moving .wasd-heading {
+  fill: var(--accent-secondary);
+}
+
+.wasd-compass--flight .wasd-elev {
+  align-self: stretch;
+  align-items: center;
+  justify-content: space-between;
   gap: 4px;
 }
 
-.wasd-keys span {
-  display: grid;
-  place-items: center;
-  height: 28px;
-  border-radius: 6px;
+.wasd-compass--flight .wasd-elev span {
+  padding: 5px 6px;
   border: var(--border-hairline);
-  color: var(--text-muted);
-  font: 700 11px var(--font-mono);
-  cursor: pointer;
 }
 
-.wasd-keys span.is-active {
+.wasd-compass--flight .wasd-elev span.is-active {
   border-color: var(--accent-secondary);
-  color: var(--accent-secondary);
 }
 
-.wasd-compass--stacked .wasd-compass-svg,
-.wasd-compass--stacked .wasd-elev {
-  display: none;
+.wasd-compass--flight output {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .si-bottom-left .si-depth-pip,
@@ -3767,36 +3791,29 @@ html.is-theme-switching *::after {
   bottom: auto;
 }
 
+/* Touch: a finger needs 44 px buttons, so they stack beside the dial */
 @media (pointer: coarse) {
   .wasd-compass--stacked {
     flex-direction: row;
   }
 
-  .wasd-compass--stacked .wasd-keys,
-  .wasd-compass--stacked :is(.wasd-inner, .wasd-axis, .wasd-lbl) {
-    display: none;
+  .wasd-compass--flight .wasd-compass-svg {
+    width: 108px;
+    height: 108px;
   }
 
-  .wasd-compass--stacked .wasd-compass-svg {
-    display: block;
-    width: 100px;
-    height: 100px;
+  .wasd-compass--flight .wasd-elev {
+    flex-direction: column-reverse;
+    justify-content: center;
   }
 
-  .wasd-compass--stacked .wasd-elev {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .wasd-compass--stacked .wasd-elev span {
+  .wasd-compass--flight .wasd-elev span {
     display: grid;
     place-items: center;
-    width: 44px;
+    width: 48px;
     height: 44px;
-    border: var(--border-hairline);
+    padding: 0;
     border-radius: 10px;
-    font-size: 14px;
   }
 }
 

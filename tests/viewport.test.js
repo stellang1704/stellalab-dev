@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cappedDpr, clientToNdc } from '../src/core/viewport.js';
+import { cappedDpr, clientToNdc, responsiveCameraDistanceScale, scaleCameraFromTarget } from '../src/core/viewport.js';
 import { applyHudViewOffset, computeCompassAngle, isCompactOrPortrait, screenStickToWasd, setHudCollapsed } from '../src/core/ui.js';
 
 test('cappedDpr clamps devicePixelRatio to [1, max] and guards invalid values', () => {
@@ -118,4 +118,13 @@ test('screenStickToWasd maps screen stick drag onto WASD axes for any compass be
   // When W points down (180°), dragging down (0, -1) moves forward (+1)
   const down180 = screenStickToWasd(0, -1, 180);
   assert.ok(Math.abs(down180.forward - 1) < 1e-9 && Math.abs(down180.strafe) < 1e-9);
+});
+
+test('responsiveCameraDistanceScale pulls back on portrait viewports and preserves desktop framing', () => {
+  assert.equal(responsiveCameraDistanceScale(16 / 9), 1);
+  assert.equal(responsiveCameraDistanceScale(1.2), 1);
+  assert.equal(responsiveCameraDistanceScale(0.6), 2);
+  assert.equal(responsiveCameraDistanceScale(390 / 844), 2.4);
+  assert.equal(responsiveCameraDistanceScale(0), 1);
+  assert.deepEqual(scaleCameraFromTarget([2, 4, 6], [0, 1, 2], 2), [4, 7, 10]);
 });

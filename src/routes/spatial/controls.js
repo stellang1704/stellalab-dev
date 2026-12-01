@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { Vector3 } from 'three';
 import { assessResolutionRisk, CAL_DIST, RES_PRESETS } from './constants.js';
 
 /** Wires the HUD buttons and sliders, including the high-resolution warning dialog. */
@@ -96,7 +97,8 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
 
   altSlider.addEventListener('input', (e) => {
     gsap.killTweensOf(rig.drone.position, 'y');
-    rig.drone.position.y = +e.target.value;
+    const climb = new Vector3(0, +e.target.value - rig.drone.position.y, 0);
+    dioramas.moveDrone(state.sector, rig.drone.position, climb);
     applyScanInput();
   });
 

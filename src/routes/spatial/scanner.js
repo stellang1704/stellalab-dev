@@ -38,6 +38,24 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
   cloud.renderOrder = 3;
   cloud.frustumCulled = false;
   scene.add(cloud);
+  // The same points again, only where a hologram surface hides them, so the model reads as glass:
+  // clear in front, faint behind. Shares the cloud's uniforms and geometry.
+  const GHOST_OPACITY = 0.3;
+  const ghostMat = new THREE.ShaderMaterial({
+    uniforms: { ...cloudMat.uniforms, uGhost: { value: GHOST_OPACITY } },
+    vertexShader: cloudMat.vertexShader,
+    fragmentShader: cloudMat.fragmentShader
+      .replace('varying float vSweep;', 'varying float vSweep;\nuniform float uGhost;')
+      .replace('#include <colorspace_fragment>', 'gl_FragColor.a *= uGhost;\n#include <colorspace_fragment>'),
+    transparent: true,
+    depthWrite: false,
+    depthFunc: THREE.GreaterDepth,
+  });
+  const ghost = new THREE.Points(cloudGeo, ghostMat);
+  ghost.renderOrder = 4;
+  ghost.frustumCulled = false;
+  ghost.visible = false;
+  scene.add(ghost);
 
   const rt = new THREE.WebGLRenderTarget(sensorW, sensorH, {
     type: THREE.FloatType,
@@ -60,6 +78,8 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
       cloudMat.blending = nextBlend;
       cloudMat.needsUpdate = true;
     }
+    // Opaque-looking dots must occlude each other by distance, not by buffer order. Additive glow is order-independent.
+    cloudMat.depthWrite = !glowScan;
     const base = state.mode === 'cal' ? 0.055 : glowScan ? 0.145 : 0.14;
     cloudMat.uniforms.uSize.value = Math.max(0.028, base * Math.pow(320 / sensorW, 0.65) * Math.pow(state.stride, 0.75));
     cloudMat.uniforms.uScale.value = renderer.domElement.height * 0.5 || 450;
@@ -77,6 +97,11 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     }
     cloudMat.uniforms.uVivid.value = holo ? 1.0 : 0.0;
     cloudMat.uniforms.uSweepOn.value = holo && !reducedMotion ? 1.0 : 0.0;
+    ghost.visible = holo;
+    if (ghostMat.blending !== nextBlend) {
+      ghostMat.blending = nextBlend;
+      ghostMat.needsUpdate = true;
+    }
   };
   const setSensorResolution = (resIdx) => {
     const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
@@ -125,7 +150,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     const prevOverride = scene.overrideMaterial;
     const prevBg = scene.background;
     const prevFog = scene.fog;
-    const hidden = [cloud, frustum.group, drone, floorGrid, ...excluded];
+    const hidden = [cloud, ghost, frustum.group, drone, floorGrid, ...excluded];
     const prevVis = hidden.map((o) => o.visible);
     hidden.forEach((o) => (o.visible = false));
     const prevGt = occluders.map((o) => o.visible);
@@ -236,6 +261,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     dispose() {
       rt.dispose();
       dMat.dispose();
+      ghostMat.dispose();
     },
   };
 }

@@ -5,9 +5,10 @@ import { createHeldKeys } from '../core/heldKeys.js';
 import { renderRouteErrorMarkup } from '../core/notFoundView.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
 import { applyHudViewOffset, createWasdCompass } from '../core/ui.js';
+import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../core/viewport.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
-import { CAL_CENTER_Y, CAL_DIST } from './spatial/constants.js';
+import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_CENTER_Y, CAL_DIST } from './spatial/constants.js';
 import { spatialMarkup } from './spatial/content.js';
 import { bindControls } from './spatial/controls.js';
 import { createDioramas } from './spatial/dioramas.js';
@@ -15,6 +16,7 @@ import { createDroneRig } from './spatial/droneRig.js';
 import { createEnvironment } from './spatial/environment.js';
 import { createFlight } from './spatial/flight.js';
 import { createFlightHud } from './spatial/flightHud.js';
+import { createHeadingMarker } from './spatial/headingMarker.js';
 import { createModes } from './spatial/modes.js';
 import { createMonitor } from './spatial/monitor.js';
 import { createBloom } from './spatial/rendering.js';
@@ -61,7 +63,8 @@ export default {
     const target = createCalibrationTarget(scene);
     const { calPlane, calBorder, calStand, calloutTex } = target;
     cleanup.push(() => calloutTex.dispose());
-    const excluded = [calBorder, calStand];
+    const marker = createHeadingMarker(scene);
+    const excluded = [calBorder, calStand, marker.object];
     const dioramas = createDioramas(scene, excluded);
     const rig = createDroneRig(scene);
     cleanup.push(() => dioramas.dispose(), () => rig.dispose());
@@ -101,13 +104,16 @@ export default {
     scanner.renderMetrics();
 
     // ── camera & controls ──
-    const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 400);
-    camera.position.set(-6.9, 4.2, 7.65);
+    // Nothing comes closer than the 2.2 m orbit limit, and a farther near plane gives 5x finer depth.
+    const initAspect = innerWidth / Math.max(innerHeight, 1);
+    const initPull = responsiveCameraDistanceScale(initAspect);
+    const camera = new THREE.PerspectiveCamera(50, initAspect, 0.5, 400);
+    camera.position.set(...scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, initPull));
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(-0.3, CAL_CENTER_Y, 1.95);
+    controls.target.set(...CAL_CAM_TARGET);
     controls.enableDamping = true;
     controls.minDistance = 2.2;
-    controls.maxDistance = 9.0;
+    controls.maxDistance = Math.max(20, Math.ceil(20 * initPull));
     controls.maxPolarAngle = Math.PI * 0.55;
     const bloom = createBloom(renderer, scene, camera);
     const modes = createModes({
@@ -140,7 +146,7 @@ export default {
     bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud });
 
     const { keys, dispose: disposeKeys } = createHeldKeys({ skipInputs: true });
-    const applyTheme = createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas });
+    const applyTheme = createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas, marker });
     applyTheme(getTheme());
     cleanup.push(disposeKeys, onThemeChange((theme) => { applyTheme(theme); modes.syncHologram(); }));
 
@@ -152,6 +158,7 @@ export default {
       camera,
       resize: (w, h) => {
         applyHudViewOffset(camera, root, w, h);
+        modes.syncOrbitLimits();
         bloom.setSize(w, h);
         scanner.syncCloudAppearance();
       },
@@ -159,7 +166,7 @@ export default {
         if (getTheme() === 'dark' && state.mode === 'scan') bloom.render();
         else renderer.render(scene, camera);
       },
-      update: createFlight({ state, camera, controls, rig, keys, compass, dioramas, scanner, modes, hud }),
+      update: createFlight({ state, camera, controls, rig, keys, compass, dioramas, scanner, modes, hud, marker }),
     });
   },
   unmount() {

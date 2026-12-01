@@ -4,7 +4,7 @@ import { CAL_RANGE, SECTOR_LIST } from './constants.js';
 /** Case-study panel markup for Pillar 02. */
 export function spatialMarkup() {
   return caseStudy({
-    kicker: 'Pillar 02 // Computational Imaging & Depth Reconstruction',
+    kicker: 'Pillar 02 // Computational Imaging',
     name: 'Spatial Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 maquette test dioramas.',
@@ -44,7 +44,7 @@ export function spatialMarkup() {
       <div class="row" data-mode-only="cal"><button id="si-wrong-depth" type="button" aria-pressed="false" data-tip="Use Euclidean ray length as depth and watch the flat target bend">Wrong depth convention</button></div>
       <label data-mode-only="scan" hidden>Drone altitude <input id="si-alt" type="range" min="1.5" max="55" step="0.5" value="1.5" /><output id="si-alt-o">1.5 m</output></label>
       <label data-mode-only="scan" hidden>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
-      <label data-mode-only="scan" hidden>Gimbal yaw <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
+      <label data-mode-only="scan" hidden>Drone heading <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
       <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
       <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom<span data-mode-only="scan" hidden> · WASD/QE: fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass stick to fly</span></span></p>
       <div class="hud-section-divider" data-mode-only="cal">// GEOMETRIC ACCURACY</div>
