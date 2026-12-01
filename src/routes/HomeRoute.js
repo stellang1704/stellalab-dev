@@ -2,6 +2,16 @@ import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
 import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
+import { CURSOR_FIELD, createCursorField, stepCursorField } from '../three/pointCursorField.js';
+
+const HOME_CURSOR_FIELD = {
+  ...CURSOR_FIELD,
+  radius: CURSOR_FIELD.radius * 0.72,
+  reachJitter: 0.68,
+  push: CURSOR_FIELD.push * 0.5,
+  swirl: CURSOR_FIELD.swirl * 0.5,
+  drag: CURSOR_FIELD.drag * 0.5,
+};
 
 let scene, camera, tl, onMove, onLeave, offTheme;
 
@@ -62,8 +72,8 @@ const PROJECTS = [
   {
     href: '/cgi',
     no: '04',
-    domain: 'CGI Portfolio',
-    title: 'CGI & LookDev Portfolio',
+    domain: 'Production CGI',
+    title: 'LookDev & Visual Archive',
     text: 'Curated production archive spanning real-time game environments, interior & exterior archviz, commercial TVCs, mixed-reality VFX, and real-time asset breakdowns.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 24v2.5c0 .8-.8 1.5-2 1.5h10c-1.2 0-2-.7-2-1.5V24" fill="var(--bg-surface)" />
@@ -142,60 +152,66 @@ export default {
     const colorAttr = new THREE.BufferAttribute(new Float32Array(lightCol), 3);
     g.setAttribute('color', colorAttr);
     g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    const field = createCursorField(N);
+    const offsetAttr = new THREE.BufferAttribute(field.offset, 3).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aOffset', offsetAttr);
+    const glowAttr = new THREE.BufferAttribute(field.glow, 1).setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('aGlow', glowAttr);
+
+    // Depth ramp for the cursor, built only from the site palette (near → far), set per theme below.
+    const depthRamp = Array.from({ length: 5 }, () => new THREE.Color());
+    const setDepthRamp = (hexes) => hexes.forEach((hex, i) => depthRamp[i].setHex(hex));
 
     const pointsUniforms = {
       uTime: { value: 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
       uBaseSize: { value: 18.0 },
       uOpacity: { value: 0.85 },
-      uCursor: { value: new THREE.Vector3(2.6, 0.45, 0) },
-      uHover: { value: 0 },
-      uAccent: { value: new THREE.Color(0x6fd3ff) },
+      uRamp: { value: depthRamp },
     };
     const pointsMat = new THREE.ShaderMaterial({
       uniforms: pointsUniforms,
       vertexShader: `
         attribute vec3 color;
         attribute float aPhase;
+        attribute vec3 aOffset;
+        attribute float aGlow;
+        uniform vec3 uRamp[5];
+        varying vec3 vDepthColor;
+        varying float vScan;
         uniform float uTime;
         uniform float uPixelRatio;
         uniform float uBaseSize;
-        uniform vec3 uCursor;
-        uniform float uHover;
         varying vec3 vColor;
-        varying float vBoost;
         void main() {
           vec4 worldPos = modelMatrix * vec4(position, 1.0);
           vec3 radialDir = normalize(position + vec3(1e-5));
           worldPos.xyz += radialDir * (sin(uTime * 0.85 + aPhase) * 0.035);
 
-          // Wide, gentle cursor repulsion with soft squared smoothstep falloff
-          vec3 toPt = worldPos.xyz - uCursor;
-          float dist = length(toPt);
-          float t = clamp(1.0 - dist / 3.6, 0.0, 1.0);
-          float sm = t * t * (3.0 - 2.0 * t);
-          float infl = sm * sm * uHover;
-          vec3 pushDir = dist > 1e-4 ? toPt / dist : vec3(0.0, 1.0, 0.0);
-          vec3 swirlDir = normalize(cross(pushDir, vec3(0.0, 1.0, 0.35)) + vec3(1e-4));
-          worldPos.xyz += (pushDir * 0.62 + swirlDir * 0.16) * infl;
+          // Pointer displacement, simulated per point in pointCursorField.js
+          worldPos.xyz += aOffset;
 
           vec4 mvPos = viewMatrix * worldPos;
           gl_Position = projectionMatrix * mvPos;
-          gl_PointSize = uBaseSize * uPixelRatio * (1.0 + infl * 0.65) / max(-mvPos.z, 1.0);
+          // Colour by depth along the optical axis, from the near to the far end of the ramp (4 to 14 units).
+          float farness = clamp((-mvPos.z - 4.0) / 10.0, 0.0, 1.0);
+          int stop = int(min(floor(farness * 4.0), 3.0));
+          vDepthColor = mix(uRamp[stop], uRamp[stop + 1], farness * 4.0 - float(stop));
+          vScan = smoothstep(0.12, 0.7, aGlow);
+          gl_PointSize = uBaseSize * uPixelRatio * (1.0 + vScan * 0.55) / max(-mvPos.z, 1.0);
           vColor = color;
-          vBoost = infl;
         }
       `,
       fragmentShader: `
         uniform float uOpacity;
-        uniform vec3 uAccent;
         varying vec3 vColor;
-        varying float vBoost;
+        varying vec3 vDepthColor;
+        varying float vScan;
         void main() {
           float d = length(gl_PointCoord - vec2(0.5));
           if (d > 0.5) discard;
-          float alpha = smoothstep(0.5, 0.14, d) * uOpacity * (1.0 + vBoost * 0.22);
-          vec3 col = mix(vColor, uAccent, vBoost * 0.65);
+          float alpha = smoothstep(0.5, 0.14, d) * mix(uOpacity, 1.0, vScan);
+          vec3 col = mix(vColor, vDepthColor, vScan);
           gl_FragColor = vec4(col, alpha);
           #include <colorspace_fragment>
         }
@@ -240,15 +256,21 @@ export default {
     ringsGroup.position.copy(stellaCore.position);
 
     points.position.set(2.6, 0.45, 0);
+    let isWideViewport = true;
+    let isDarkTheme = getTheme() === 'dark';
+    const syncPointSize = () => {
+      pointsUniforms.uBaseSize.value = (isDarkTheme ? 15.0 : 18.5) * (isWideViewport ? 1.0 : 0.84);
+    };
     const syncHeroScale = (w = window.innerWidth, h = window.innerHeight) => {
-      const isWide = w > h || w >= 900;
-      const s = isWide ? 1.5 : 1.0;
-      const x = isWide ? 3.65 : 2.6;
-      const y = isWide ? 0.78 : 0.6;
+      isWideViewport = w > h || w >= 900;
+      const s = isWideViewport ? 1.5 : 1.0;
+      const x = isWideViewport ? 3.65 : 2.6;
+      const y = isWideViewport ? 0.78 : 0.6;
       stellaCore.scale.setScalar(s);
       stellaCore.position.set(x, y, 0);
       ringsGroup.scale.setScalar(s);
       ringsGroup.position.set(x, y, 0);
+      syncPointSize();
     };
     syncHeroScale();
     scene.add(points, stellaCore, ringsGroup);
@@ -276,10 +298,14 @@ export default {
       coreMat.roughness = dark ? 0.44 : 0.52;
       wireMat.color.setHex(dark ? 0x9c88ff : 0x222226);
       wireMat.opacity = dark ? 0.56 : 0.26;
-      ringMat.color.setHex(dark ? 0xa899fa : 0x6346e8);
+      ringMat.color.setHex(dark ? 0xa899fa : 0x826df6);
       ringMat.opacity = dark ? 0.26 : 0.18;
-      pointsUniforms.uOpacity.value = dark ? 0.85 : 0.68;
-      pointsUniforms.uAccent.value.setHex(dark ? 0x6fd3ff : 0x6346e8);
+      isDarkTheme = dark;
+      syncPointSize();
+      pointsUniforms.uOpacity.value = dark ? 0.62 : 0.64;
+      // Soft lavender-violet to cyan in both themes so light mode blends gently into the bright backdrop
+      if (dark) setDepthRamp([0xd9d2ff, 0xa899fa, 0x826df6, 0x7a8ff7, 0x6fd3ff]);
+      else setDepthRamp([0xb8acff, 0x9b8bf8, 0x826df6, 0x7a96f7, 0x67c8f5]);
       hemi.color.setHex(dark ? 0xe4e4ea : 0xffffff);
       hemi.groundColor.setHex(dark ? 0x36363e : 0xd4d4d8);
       hemi.intensity = dark ? 1.35 : 1.5;
@@ -298,22 +324,39 @@ export default {
     const mouse = { x: 0, y: 0 };
     const ndc = new THREE.Vector2();
     const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
     const hitPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
-    const cursorTarget = new THREE.Vector3(2.6, 0.45, 0);
+    const cursor = new THREE.Vector3();
+    const lastCursor = new THREE.Vector3();
+    const motion = new THREE.Vector3();
+    const velocity = new THREE.Vector3();
+    let restart = true;
+    let hover = 0;
     let hoverTarget = 0;
+    // Seconds since the pointer was last over the page. The springs and the mark settle within four,
+    // after which nothing is simulated or uploaded: touch screens never leave that state.
+    const SETTLE_SECONDS = 4;
+    let awaySeconds = SETTLE_SECONDS;
 
     onMove = (e) => {
       if (e.pointerType === 'touch') return;
       mouse.x = e.clientX / window.innerWidth - 0.5;
       mouse.y = e.clientY / window.innerHeight - 0.5;
       ndc.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+      // A pointer that just arrived starts where it is, without sweeping in from its old position.
+      if (hoverTarget === 0 && hover < 0.05) {
+        pointer.copy(ndc);
+        motion.set(0, 0, 0);
+        restart = true;
+      }
       hoverTarget = 1;
     };
     onLeave = () => {
       hoverTarget = 0;
     };
     window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerleave', onLeave);
+    // pointerleave does not bubble, so leaving the window is only reported on the root element.
+    document.documentElement.addEventListener('pointerleave', onLeave);
 
     sm.setView({
       scene,
@@ -330,16 +373,31 @@ export default {
         ring1.rotation.y += dt * 0.12;
         ring2.rotation.x = 1.26 + Math.cos(t * 0.30) * 0.14;
         ring2.rotation.y -= dt * 0.10;
-        camera.position.x += (mouse.x * 1.2 - camera.position.x) * 0.04;
-        camera.position.y += (-mouse.y * 0.8 - camera.position.y) * 0.04;
+        camera.position.x += (mouse.x * 0.6 - camera.position.x) * 0.04;
+        camera.position.y += (-mouse.y * 0.4 - camera.position.y) * 0.04;
         camera.lookAt(1.2, 0, 0);
 
-        if (hoverTarget > 0) {
-          raycaster.setFromCamera(ndc, camera);
-          raycaster.ray.intersectPlane(hitPlane, cursorTarget);
+        // Exponential easing keeps the response identical at any frame rate.
+        hover += (hoverTarget - hover) * (1 - Math.exp(-dt * 5));
+        awaySeconds = hoverTarget > 0 ? 0 : awaySeconds + dt;
+        if (awaySeconds >= SETTLE_SECONDS) return;
+        pointer.lerp(ndc, 1 - Math.exp(-dt * 14));
+        camera.updateMatrixWorld();
+        raycaster.setFromCamera(pointer, camera);
+        if (dt > 0 && raycaster.ray.intersectPlane(hitPlane, cursor)) {
+          if (restart) lastCursor.copy(cursor);
+          restart = false;
+          velocity.subVectors(cursor, lastCursor).divideScalar(dt);
+          motion.lerp(velocity, 1 - Math.exp(-dt * 10));
+          lastCursor.copy(cursor);
         }
-        pointsUniforms.uCursor.value.lerp(cursorTarget, 0.09);
-        pointsUniforms.uHover.value += (hoverTarget - pointsUniforms.uHover.value) * 0.06;
+        points.updateMatrixWorld();
+        stepCursorField(field, dt, {
+          points: pos, matrix: points.matrixWorld.elements, ray: raycaster.ray, motion, hover,
+          focus: raycaster.ray.origin.distanceTo(lastCursor),
+        }, HOME_CURSOR_FIELD);
+        offsetAttr.needsUpdate = true;
+        glowAttr.needsUpdate = true;
       },
     });
   },
@@ -359,7 +417,7 @@ export default {
     offTheme?.();
     offTheme = null;
     window.removeEventListener('pointermove', onMove);
-    window.removeEventListener('pointerleave', onLeave);
+    document.documentElement.removeEventListener('pointerleave', onLeave);
     if (scene) {
       disposeObject(scene);
       scene = camera = null;

@@ -296,8 +296,8 @@ export default {
       <div class="cgi-dot-bg" aria-hidden="true"></div>
       <div class="cgi-container">
         <header class="cgi-header">
-          <p class="kicker">Pillar 04 // CGI Portfolio · Archviz · Mixed-Reality</p>
-          <h1>CGI &amp; LookDev Portfolio</h1>
+          <p class="kicker">Pillar 04 // Production CGI</p>
+          <h1>LookDev &amp; Visual Archive</h1>
           <p class="subtitle">A curated archive of production CGI, real-time environments, architectural visualization, commercial TVCs, mixed-reality integration, and real-time asset breakdowns.</p>
         </header>
 
