@@ -50,6 +50,13 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
     }
   });
 
+  root.querySelector('#si-style').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state.hologram = b.dataset.style === 'holo';
+    modes.syncHologram();
+  });
+
   animBtn.addEventListener('click', () => {
     state.animPaused = !state.animPaused;
     animBtn.classList.toggle('is-paused', state.animPaused);

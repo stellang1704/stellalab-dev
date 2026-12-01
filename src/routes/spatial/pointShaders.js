@@ -40,6 +40,10 @@ export function makePointCloudMaterial() {
       uThroughTarget: { value: 0.0 },
       uTargetCenter: { value: new THREE.Vector3() },
       uTargetNormal: { value: new THREE.Vector3(0, 0, 1) },
+      uVivid: { value: 0.0 },
+      uSweepOn: { value: 0.0 },
+      uSweep: { value: 0.0 },
+      uSensor: { value: new THREE.Vector3() },
     },
     vertexShader: /* glsl */ `
       attribute vec3 color;
@@ -48,12 +52,20 @@ export function makePointCloudMaterial() {
       uniform float uThroughTarget;
       uniform vec3 uTargetCenter;
       uniform vec3 uTargetNormal;
+      uniform float uSweepOn;
+      uniform float uSweep;
+      uniform vec3 uSensor;
       varying vec3 vColor;
+      varying float vSweep;
       void main() {
         vColor = color;
         vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
         gl_Position = projectionMatrix * mvPosition;
         gl_PointSize = clamp(uSize * (uScale / max(-mvPosition.z, 0.2)), 1.5, 54.0);
+        // Bright band just behind a front moving away from the sensor, with a short tail
+        float behind = uSweep - distance((modelMatrix * vec4(position, 1.0)).xyz, uSensor);
+        vSweep = uSweepOn * step(0.0, behind) * exp(-behind * 0.28);
+        gl_PointSize *= 1.0 + vSweep * 0.7;
         if (uThroughTarget > 0.5) {
           // A point behind the target is depth-tested as if it sat on it: the target cannot hide it,
           // while anything in front of the target (the drone) still does.
@@ -71,7 +83,9 @@ export function makePointCloudMaterial() {
       uniform float uGlow;
       uniform float uInk;
       uniform vec3 uTint;
+      uniform float uVivid;
       varying vec3 vColor;
+      varying float vSweep;
       void main() {
         vec2 uv = gl_PointCoord * 2.0 - 1.0;
         float r2 = dot(uv, uv);
@@ -81,11 +95,20 @@ export function makePointCloudMaterial() {
           float halo = exp(-r2 * 3.8);
           vec3 col = mix(vColor * 1.15, vColor * 1.55 + vec3(0.22), core * 0.68);
           float alpha = (halo * 0.42 + core * 0.52) * uOpacity;
+          if (uVivid > 0.5) {
+            // Hue-preserving version: no white lift, so the ramp stays readable against the glass
+            col = vColor * (1.15 + core * 0.35);
+            alpha = (halo * 0.3 + core * 0.7) * uOpacity;
+          }
+          col = mix(col, vec3(0.75, 0.97, 1.0), vSweep * 0.55);
+          alpha = min(alpha * (1.0 + vSweep * 1.2), 1.0);
           gl_FragColor = vec4(col, alpha);
         } else if (uInk > 0.5) {
           float disc = 1.0 - smoothstep(0.62, 1.0, r2);
           vec3 inkCol = pow(clamp(vColor, 0.0, 1.0), vec3(1.85)) * 0.78;
           vec3 col = mix(inkCol, inkCol * 0.42, smoothstep(0.42, 0.92, r2));
+          // On paper the sweep darkens: a white flash would vanish
+          col = mix(col, vec3(0.04, 0.01, 0.16), vSweep * 0.75);
           gl_FragColor = vec4(col, disc * uOpacity);
         } else {
           float disc = 1.0 - smoothstep(0.55, 1.0, r2);

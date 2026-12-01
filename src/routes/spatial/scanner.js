@@ -49,6 +49,9 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
   let lastScanMs = 0;
   const drawMonitor = (stats) => monitor.draw(stats, { state, depth: depthBuf, width: sensorW, height: sensorH });
 
+  let hologram = false;
+  const reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   const syncCloudAppearance = (theme = getTheme()) => {
     const dark = theme === 'dark';
     const glowScan = dark && state.mode === 'scan';
@@ -66,6 +69,14 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     cloudMat.uniforms.uTint.value.setHex(0xffffff);
     // A wrong-depth cloud bends behind the solid target and must stay visible.
     cloudMat.uniforms.uThroughTarget.value = state.wrongDepth ? 1.0 : 0.0;
+    // Hologram preview: bigger, brighter points with a sweep travelling out from the sensor.
+    const holo = hologram && state.mode === 'scan';
+    if (holo) {
+      cloudMat.uniforms.uSize.value *= dark ? 1.45 : 1.25;
+      if (dark) cloudMat.uniforms.uOpacity.value = 0.8;
+    }
+    cloudMat.uniforms.uVivid.value = holo ? 1.0 : 0.0;
+    cloudMat.uniforms.uSweepOn.value = holo && !reducedMotion ? 1.0 : 0.0;
   };
   const setSensorResolution = (resIdx) => {
     const preset = RES_PRESETS[resIdx] || RES_PRESETS[1];
@@ -90,10 +101,23 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     syncCloudAppearance();
   };
 
+  /** Colours the first `count` points by height. */
+  const paint = (count) => {
+    const holo = hologram && state.mode === 'scan';
+    const maxH = state.mode === 'cal' ? 3.8 : 40.0;
+    for (let i = 0; i < count; i++) {
+      const y = ptBuf[i * 3 + 1];
+      // The hologram starts the ramp at blue and ends at magenta, so low points do not vanish into the structure.
+      sampleSpectralColormap(holo ? 0.3 + 0.55 * Math.min(Math.max(y / 28, 0), 1) : y / maxH, colBuf, i * 3);
+    }
+    cloudGeo.attributes.color.needsUpdate = true;
+  };
+
   /** Depth pass → readback → back-projection. Pixel buffers are reused; nothing is allocated per pixel. */
   const scan = () => {
     const t0 = performance.now();
     drone.updateMatrixWorld(true);
+    sensor.getWorldPosition(cloudMat.uniforms.uSensor.value);
     sensor.layers.set(state.mode === 'cal' ? LAYER_CAL : 0);
     frustum.group.scale.setScalar(state.mode === 'cal' ? state.calDist : 18.0);
     syncCloudAppearance();
@@ -132,13 +156,9 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
       maxDepth: SENSOR.far * 0.99,
       out: ptBuf,
     });
-    const maxH = state.mode === 'cal' ? 3.8 : 40.0;
-    for (let i = 0; i < count; i++) {
-      sampleSpectralColormap(ptBuf[i * 3 + 1] / maxH, colBuf, i * 3);
-    }
+    paint(count);
     cloudGeo.setDrawRange(0, count);
     cloudGeo.attributes.position.needsUpdate = true;
-    cloudGeo.attributes.color.needsUpdate = true;
     state.lastCount = count;
 
     const stats = computeDepthStats(depthBuf, SENSOR.far * 0.99);
@@ -198,6 +218,16 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
       state.lastCount = 0;
     },
     syncCloudAppearance,
+    setHologram(on) {
+      if (on === hologram) return;
+      hologram = on;
+      syncCloudAppearance();
+      paint(state.lastCount);
+    },
+    /** Advances the sweep: one pass out to 90 m every 2.6 s. */
+    animate(dt) {
+      cloudMat.uniforms.uSweep.value = (cloudMat.uniforms.uSweep.value + dt * 35) % 90;
+    },
     setResolution: setSensorResolution,
     scan,
     calibrate,

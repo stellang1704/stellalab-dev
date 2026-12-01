@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { disposeObject } from '../../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../../core/assets.js';
 import { DIORAMA_CLIP_PLANES, SECTOR_LIST } from './constants.js';
+import { createHologramLayer } from './hologram.js';
 
 /** Matte architectural maquette material: real world-space lighting, soft shadows, and optional box clipping. */
 function makeMaquetteMaterial(colorHex, { roughness = 0.88, metalness = 0.04, envMapIntensity = 0.38, clippingPlanes = null } = {}) {
@@ -38,6 +39,8 @@ export function createDioramas(scene, excluded) {
   const visuals = [];
   const groups = new Map();
   const mixers = new Map();
+  const hologram = createHologramLayer(excluded);
+  let hologramLook = [false, true]; // [on, dark], re-applied to sectors that finish loading later
 
   const layerRules = [
     { prefix: 'Plinth_', mat: sectorMats.plinth, occlude: false },
@@ -63,8 +66,10 @@ export function createDioramas(scene, excluded) {
       m.material = rule.mat;
       m.castShadow = !name.startsWith('Water_') && !name.startsWith('Plinth_');
       m.receiveShadow = true;
+      m.userData.castsShadow = m.castShadow;
       (rule.occlude ? occluders : excluded).push(m);
       visuals.push(m);
+      hologram.add(m);
     }
   };
 
@@ -73,6 +78,7 @@ export function createDioramas(scene, excluded) {
       .then((gltf) => {
         if (!deps.isAlive()) { disposeObject(gltf.scene); return; }
         applyHologramGroundTruth(gltf.scene);
+        hologram.set(...hologramLook);
         if (gltf.animations?.length) {
           const mixer = new THREE.AnimationMixer(gltf.scene);
           for (const clip of gltf.animations) mixer.clipAction(clip).play();
@@ -93,6 +99,10 @@ export function createDioramas(scene, excluded) {
     loadAll(deps) {
       for (const meta of SECTOR_LIST) loadSector(meta, deps);
     },
+    setHologram(on, dark) {
+      hologramLook = [on, dark];
+      hologram.set(on, dark);
+    },
     setGroundTruthVisible(visible) {
       for (const o of visuals) o.visible = visible;
     },
@@ -103,6 +113,7 @@ export function createDioramas(scene, excluded) {
     dispose() {
       for (const mixer of mixers.values()) mixer.stopAllAction();
       mixers.clear();
+      hologram.dispose();
     },
   };
 }
