@@ -73,6 +73,7 @@ export default {
       alt: 1.5,
       calDist: CAL_DIST,
       wrongDepth: false,
+      hologram: true,
       pitch: 0,
       yaw: 0,
       resIndex: 1,
@@ -141,7 +142,7 @@ export default {
     const { keys, dispose: disposeKeys } = createHeldKeys({ skipInputs: true });
     const applyTheme = createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas });
     applyTheme(getTheme());
-    cleanup.push(disposeKeys, onThemeChange(applyTheme));
+    cleanup.push(disposeKeys, onThemeChange((theme) => { applyTheme(theme); modes.syncHologram(); }));
 
     await droneReady;
     if (!alive) return;

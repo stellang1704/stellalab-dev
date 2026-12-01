@@ -21,9 +21,16 @@ export function spatialMarkup() {
         <span class="hud-cta-label">Scan sector</span>
         <div class="hud-cta-grid-2" id="si-sector">${SECTOR_LIST.map((s) => `<button data-s="${s.id}" data-tip="${s.code} — ${s.regime}">${s.shortLabel}</button>`).join('')}</div>
       </div>
+      <div class="hud-cta-row" id="si-style-row" hidden>
+        <span class="hud-cta-label">Render style</span>
+        <div class="hud-cta-grid-2" id="si-style">
+          <button type="button" data-style="matte" aria-pressed="false" data-tip="Shaded architectural maquette">Matte</button>
+          <button type="button" data-style="holo" class="on" aria-pressed="true" data-tip="Glass-and-edge hologram with a scan sweep">Hologram</button>
+        </div>
+      </div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Overlays</span>
-        <div class="row" id="si-overlays">
+        <div class="hud-cta-grid-2" id="si-overlays">
           <button id="si-wire-toggle" class="on" data-tip="Toggle ground-truth maquette geometry">Ground Truth</button>
           <button id="si-pip-toggle" class="on" data-tip="Toggle live 2D Z-depth sensor monitor">Z-Depth Feed</button>
         </div>
@@ -49,7 +56,7 @@ export function spatialMarkup() {
         <li>Depth pass: <code>D(u,v) = &minus;z_view</code> into a <code>FloatType</code> target (no DEPTH_ATTACHMENT readback), rows flipped bottom-to-top.</li>
         <li><code>x = (u+0.5&minus;cx)/fx&middot;D</code>, <code>y = &minus;(v+0.5&minus;cy)/fy&middot;D</code>, <code>z = &minus;D</code> (OpenGL &minus;Z forward, +Y up), <code>fx = fy = (H/2)/tan(FOV/2)</code>, <code>(cx, cy) = (W/2, H/2)</code> on the centered virtual sensor.</li>
         <li><code>P_world = camera.matrixWorld &middot; P_cam</code> across 5 resolution tiers (<code>160&times;120</code> to <code>1280&times;960</code>) with hardware-risk guard &amp; buffer reuse.</li>
-        <li>Ground truth: matte maquette dioramas that double as depth occluders, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
+        <li>Ground truth: dioramas (glass-and-edge hologram or matte maquette) that double as depth occluders, 4-plane box-clipped <code>Anim_*</code> vehicles, and theme-adaptive HDR Bloom / deep-ink point shaders.</li></ul>`,
       Implementation: '<p class="muted">Preallocated CPU readback buffers, 4.0 &times; 3.0 m movable accuracy target, 4-sector Blender Draco <code>.glb</code> maquette dioramas with <code>Anim_*</code> traffic, sculpted multi-material <code>drone.glb</code> (motion-blur rotors, studio IBL, lens-aligned frustum), and live 2D Z-Depth monitor.</p>',
       Evaluation: '<p>4.0 &times; 3.0 m target at 5.0 m (0&deg; and 30&deg;): point-to-plane RMSE (&le; 1e-4 m) checks projection invertibility under idealized noise-free <code>FloatType</code> depth, and reconstructed &Delta;X/&Delta;Y vs. ground truth bounded by stride-aware pixel footprint. Negative control (<code>npm run verify:math</code>, synthetic depth): feeding Euclidean ray length in place of optical-axis <code>D</code> bends the flat target (RMSE &asymp; 0.24 m on the 0&deg; plane), so the planarity check is shown to catch a wrong depth convention. In the accuracy test the target moves from 4.5 to 12 m and &plusmn;60&deg;, and a toggle applies that wrong convention live.</p>',
       Limitations: '<ul><li>Single-frame real-time frustum reconstruction (no multi-frame SLAM / ICP accumulation) so occlusion voids stay directly interpretable.</li><li>Synthetic depth from a virtual camera &mdash; no physical LiDAR, drone hardware, or photogrammetric <code>.las</code>/<code>.ply</code> export.</li></ul>',

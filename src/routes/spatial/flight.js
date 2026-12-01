@@ -12,6 +12,7 @@ export function createFlight({ state, camera, controls, rig, keys, compass, dior
     controls.update();
     rig.spinRotors(dt);
     if (state.mode !== 'scan') return;
+    scanner.animate(dt);
     const activeMixer = dioramas.mixer(state.sector);
     if (activeMixer && !state.animPaused) {
       activeMixer.update(dt);

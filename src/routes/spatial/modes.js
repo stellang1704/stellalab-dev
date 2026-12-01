@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { DEG2RAD, SCAN_SECTORS } from '../../math/spatialImagingMath.js';
+import { getTheme } from '../../core/theme.js';
 import { CAL_CENTER_Y, CAL_DIST } from './constants.js';
 
 /** Switches between the calibration board and the diorama sectors, including the camera moves. */
@@ -31,6 +32,19 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
   };
 
+  const syncHologram = () => {
+    const inScan = state.mode === 'scan';
+    const on = inScan && state.hologram;
+    dioramas.setHologram(on, getTheme() === 'dark');
+    scanner.setHologram(on);
+    root.querySelector('#si-style-row').hidden = !inScan;
+    root.querySelectorAll('#si-style button').forEach((x) => {
+      const selected = (x.dataset.style === 'holo') === state.hologram;
+      x.classList.toggle('on', selected);
+      x.setAttribute('aria-pressed', String(selected));
+    });
+  };
+
   const syncSectorVisibility = () => {
     const inScan = state.mode === 'scan';
     calPlane.visible = !inScan;
@@ -38,6 +52,7 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     scene.fog.density = inScan ? 0.0055 : 0.012;
     frustum.group.scale.setScalar(inScan ? 12.0 : state.calDist);
     dioramas.show(state.sector, inScan);
+    syncHologram();
     syncOrbitLimits();
     dioramas.setGroundTruthVisible(state.showGroundTruth);
     animBtn.classList.toggle('is-hidden', !inScan);
@@ -102,9 +117,13 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
       },
     });
     gsap.to(state, { pitch: dp.pitch, yaw: dp.yaw, duration: 1.0, ease: 'power2.inOut', onUpdate: hud.syncControlsUI });
-    gsap.to(controls.target, { x: meta.camPose.target[0], y: meta.camPose.target[1], z: meta.camPose.target[2], duration: 1.15, ease: 'power2.inOut' });
+    const { pos, target } = meta.camPose;
+    // The hologram is framed as a whole block; the matte maquette keeps its closer pose.
+    const pull = state.hologram ? 1.75 : 1;
+    const eye = pos.map((v, i) => target[i] + (v - target[i]) * pull);
+    gsap.to(controls.target, { x: target[0], y: target[1], z: target[2], duration: 1.15, ease: 'power2.inOut' });
     gsap.to(camera.position, {
-      x: meta.camPose.pos[0], y: meta.camPose.pos[1], z: meta.camPose.pos[2], duration: 1.15, ease: 'power2.inOut',
+      x: eye[0], y: eye[1], z: eye[2], duration: 1.15, ease: 'power2.inOut',
       onComplete: () => {
         endTransition();
         if (isAlive()) scanner.scan();
@@ -117,6 +136,7 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
       return isModeTransitioning;
     },
     syncSectorVisibility,
+    syncHologram,
     transitionToCal,
     activateScanSector,
     dispose() {

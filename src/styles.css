@@ -867,6 +867,7 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   border-radius: 8px;
 }
 
+.controls .hud-cta-row[hidden],
 .controls [data-mode-only][hidden] {
   display: none;
 }
