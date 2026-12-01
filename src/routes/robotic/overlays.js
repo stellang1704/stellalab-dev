@@ -1,21 +1,40 @@
 import * as THREE from 'three';
+import { disposeObject } from '../../core/SceneManager.js';
 import { ARM_SPEC, forwardKinematics } from '../../math/roboticArmFK.js';
 import { TRAJ_MAX_PTS } from './constants.js';
 
+/** Half length of the stub drawn along each pitch axis, long enough to show on both faces of the arm. */
+const AXIS_REACH = 0.34;
 /**
- * How far each joint's marker is slid along its pitch axis (the joint frame's +Z) to sit on the open face
- * of the cutaway. Sliding along a joint's own axis does not change what the marker says about the chain.
+ * Height of the base yaw point: the opening in the turntable, from where the segment to the shoulder runs
+ * along the middle of the column. Any point on a revolute axis locates the joint, so the drawing may choose
+ * one; the kinematic frame itself stays at ARM_SPEC's offset.
  */
-const FACE_OFFSET = [0, 0.28, 0.28, 0.09];
+export const YAW_MARKER_HEIGHT = 0.29;
 
-export function buildKinematicOverlays(scene) {
+/**
+ * The kinematic chain and the trail, in separate overlay scenes so `render` can:
+ * - depth-test the trajectory trail against the whole world (including the arm);
+ * - draw the kinematic chain with CAD-style two-pass depth: crisp where exposed in front of the arm,
+ *   faint (50% ghost) where buried inside the arm, and completely hidden behind the table or stations.
+ */
+export function buildKinematicOverlays() {
+  const overlayScene = new THREE.Scene();
+  const trailScene = new THREE.Scene();
   const overlay = new THREE.Group();
 
-  // Drawn over the cutaway arm, so nothing here is depth tested.
+  const overlayMats = [];
+  const track = (mat) => {
+    mat.userData.fullOpacity = mat.opacity;
+    overlayMats.push(mat);
+    return mat;
+  };
   const lineMat = (color, opacity = 0.9) =>
-    new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+    track(new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
   const meshMat = (color, opacity = 0.9) =>
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthTest: false });
+    track(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
+  // Fills the depth buffer without painting, so that only what stands in front of the chain hides it.
+  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
 
   // Color-coded kinematic skeleton chain: Base(0,0,0) -> J0 -> J1 -> J2 -> J3 -> P_FK (6 vertices)
   const skelPos = new Float32Array(6 * 3);
@@ -33,7 +52,7 @@ export function buildKinematicOverlays(scene) {
   skelGeo.setAttribute('color', new THREE.BufferAttribute(skelCol, 3));
   const skelLine = new THREE.Line(
     skelGeo,
-    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthTest: false }),
+    track(new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, depthWrite: false })),
   );
   skelLine.frustumCulled = false;
   skelLine.renderOrder = 10;
@@ -45,6 +64,26 @@ export function buildKinematicOverlays(scene) {
     m.renderOrder = 11;
     overlay.add(m);
     return m;
+  });
+
+  // Pitch axes of shoulder, elbow and wrist: one group per joint, placed on its frame.
+  const axisGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -AXIS_REACH), new THREE.Vector3(0, 0, AXIS_REACH)]);
+  const capGeo = new THREE.SphereGeometry(0.011, 8, 8);
+  const pitchAxes = [1, 2, 3].map((joint) => {
+    const group = new THREE.Group();
+    group.matrixAutoUpdate = false;
+    const material = meshMat(jointColors[joint], 0.8);
+    const line = new THREE.Line(axisGeo, lineMat(jointColors[joint], 0.8));
+    line.renderOrder = 10;
+    group.add(line);
+    for (const z of [-AXIS_REACH, AXIS_REACH]) {
+      const cap = new THREE.Mesh(capGeo, material);
+      cap.position.z = z;
+      cap.renderOrder = 10;
+      group.add(cap);
+    }
+    overlay.add(group);
+    return { joint, group };
   });
 
   // Dynamic angular deflection arcs (θ0..θ3)
@@ -101,12 +140,13 @@ export function buildKinematicOverlays(scene) {
   trajGeo.setDrawRange(0, 0);
   const trajLine = new THREE.Line(
     trajGeo,
-    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthTest: false }),
+    new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false }),
   );
   trajLine.frustumCulled = false;
   trajLine.renderOrder = 10;
 
-  scene.add(overlay, trajLine);
+  overlayScene.add(overlay);
+  trailScene.add(trajLine);
 
   const updateArc = (line, frame, axis, angleRad) => {
     const posAttr = line.geometry.attributes.position;
@@ -126,14 +166,82 @@ export function buildKinematicOverlays(scene) {
   return {
     overlay,
     trajLine,
+    /**
+     * Draws the route with true 3D depth separation:
+     * 1) Full world scene + trajectory trail depth-tested against the entire scene (including the arm).
+     * 2) Kinematic vectors in two passes when Cutaway is open:
+     *    - Faint ghost pass (50% opacity) occluded only by table/stations (peeks softly through arm metal).
+     *    - Crisp foreground pass (full opacity) occluded by the arm too (bright wherever exposed).
+     */
+    render(renderer, world, camera, armRoot) {
+      renderer.render(world, camera);
+      if (!overlay.visible && !trajLine.visible) return;
+      renderer.autoClear = false;
+      renderer.shadowMap.autoUpdate = false;
+
+      if (trajLine.visible) {
+        renderer.render(trailScene, camera);
+      }
+
+      if (overlay.visible) {
+        const { background } = world;
+        // Pass 2a: depth of environment without arm -> subtle X-ray peek-through inside the arm.
+        renderer.clearDepth();
+        world.background = null;
+        world.overrideMaterial = depthOnly;
+        armRoot.visible = false;
+        renderer.render(world, camera);
+        armRoot.visible = true;
+        world.overrideMaterial = null;
+        world.background = background;
+
+        for (const m of overlayMats) m.opacity = m.userData.fullOpacity * 0.5;
+        renderer.render(overlayScene, camera);
+
+        // Pass 2b: add solid arm parts' depth back (skipping transparent ghost covers) -> crisp draw where exposed.
+        const savedMats = [];
+        armRoot.traverse((o) => {
+          if (!o.isMesh || !o.visible || o.material?.transparent || o.material?.depthWrite === false) return;
+          savedMats.push([o, o.material]);
+          o.material = depthOnly;
+        });
+        const armScene = armRoot.parent;
+        const hiddenSiblings = [];
+        for (const child of armScene.children) {
+          if (child !== armRoot && child.visible) {
+            child.visible = false;
+            hiddenSiblings.push(child);
+          }
+        }
+        world.background = null;
+        renderer.render(world, camera);
+        world.background = background;
+        for (const child of hiddenSiblings) child.visible = true;
+        for (const [o, mat] of savedMats) o.material = mat;
+
+        for (const m of overlayMats) m.opacity = m.userData.fullOpacity;
+        renderer.render(overlayScene, camera);
+      }
+
+      renderer.shadowMap.autoUpdate = true;
+      renderer.autoClear = true;
+    },
+    dispose() {
+      disposeObject(overlayScene);
+      disposeObject(trailScene);
+      depthOnly.dispose();
+    },
     updateKinematics(thetasRad) {
       const { T0n, frames } = forwardKinematics(thetasRad);
       skelPos.fill(0, 0, 3);
+      pitchAxes.forEach(({ joint, group }) => {
+        group.matrix.fromArray(frames[joint]);
+        group.matrixWorldNeedsUpdate = true;
+      });
       frames.forEach((f, i) => {
-        // The joint frame, moved along its Z column to the open face.
         const frame = new THREE.Matrix4().fromArray(f);
-        const offset = FACE_OFFSET[i];
-        frame.setPosition(f[12] + offset * f[8], f[13] + offset * f[9], f[14] + offset * f[10]);
+        // The yaw point slides up its own vertical axis; the pitch joints are drawn where their frames are.
+        if (ARM_SPEC.joints[i].axis === 'y') frame.elements[13] = YAW_MARKER_HEIGHT;
         jointMarkers[i].position.setFromMatrixPosition(frame);
         jointMarkers[i].position.toArray(skelPos, (i + 1) * 3);
         updateArc(angleArcs[i], frame, ARM_SPEC.joints[i].axis, thetasRad[i]);

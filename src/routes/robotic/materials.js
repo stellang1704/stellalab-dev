@@ -6,43 +6,67 @@ import * as THREE from 'three';
  */
 export const ARM_THEMES = {
   light: {
-    M_Shell: { color: [0.045, 0.052, 0.066], metalness: 0.6, roughness: 0.38 },
-    M_Metal: { color: [0.6, 0.61, 0.64], metalness: 0.96, roughness: 0.33 },
-    M_Fixed: { color: [1, 1, 1], metalness: 0.65, roughness: 0.4 },
-    M_Tool_Shell: { color: [0.045, 0.052, 0.066], metalness: 0.6, roughness: 0.38 },
-    M_Tool_Jaw: { color: [0.45, 0.47, 0.5], metalness: 1, roughness: 0.3 },
+    M_Shell: { color: [0.125, 0.132, 0.145], metalness: 1, roughness: 0.38 },
+    M_Metal: { color: [0.66, 0.67, 0.7], metalness: 1, roughness: 0.26 },
+    M_Fixed: { color: [1, 1, 1], metalness: 0.7, roughness: 0.38 },
+    M_Tool_Shell: { color: [0.125, 0.132, 0.145], metalness: 1, roughness: 0.38 },
+    M_Tool_Jaw: { color: [0.52, 0.54, 0.58], metalness: 1, roughness: 0.28 },
   },
   dark: {
-    M_Shell: { color: [0.57, 0.59, 0.62], metalness: 0.7, roughness: 0.38 },
-    M_Metal: { color: [0.24, 0.25, 0.27], metalness: 0.96, roughness: 0.33 },
-    M_Fixed: { color: [1, 1, 1], metalness: 0.65, roughness: 0.4 },
-    M_Tool_Shell: { color: [0.022, 0.024, 0.03], metalness: 0.5, roughness: 0.45 },
-    M_Tool_Jaw: { color: [0.022, 0.024, 0.03], metalness: 0.5, roughness: 0.45 },
+    M_Shell: { color: [0.92, 0.9, 0.86], metalness: 1, roughness: 0.34 },
+    M_Metal: { color: [0.24, 0.25, 0.27], metalness: 1, roughness: 0.3 },
+    M_Fixed: { color: [1, 1, 1], metalness: 0.7, roughness: 0.38 },
+    M_Tool_Shell: { color: [0.12, 0.125, 0.14], metalness: 1, roughness: 0.38 },
+    M_Tool_Jaw: { color: [0.12, 0.125, 0.14], metalness: 1, roughness: 0.38 },
   },
 };
 
+/** Copper windings (linear colour, deeper than bare copper so the white strip lights do not wash it out). */
+const COPPER = { color: [0.82, 0.33, 0.13], roughness: 0.24 };
+
+/**
+ * Wiring shares one material with the black fixed parts, to stay inside the draw call budget, and is told
+ * apart by its orange vertex colour. This gives those fragments the surface of polished copper.
+ */
+export function polishCopper(material) {
+  material.onBeforeCompile = (shader) => {
+    const surface = (chunk, code) => {
+      shader.fragmentShader = shader.fragmentShader.replace(`#include <${chunk}>`, `#include <${chunk}>\n${code}`);
+    };
+    surface('color_fragment', `float copper = step(0.3, vColor.r) * step(vColor.b * 3.0, vColor.r);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${COPPER.color.join(', ')}), copper);`);
+    surface('roughnessmap_fragment', `roughnessFactor = mix(roughnessFactor, ${COPPER.roughness}, copper);`);
+    surface('metalnessmap_fragment', 'metalnessFactor = mix(metalnessFactor, 1.0, copper);');
+  };
+  material.customProgramCacheKey = () => 'polished-copper';
+}
+
 export function createStudioEnvScene() {
   const env = new THREE.Scene();
-  // Soft mid-slate studio cyclorama prevents harsh dark-band reflections on curved chrome
-  env.background = new THREE.Color(0x4a5468);
-  const addPanel = (color, intensity, pos, size, rot = [0, 0, 0]) => {
+  // Metal only reads as metal when its surroundings have contrast: a dim room with a few hard-edged lamps.
+  env.background = new THREE.Color(0x343b49);
+  const addPanel = (color, intensity, pos, size) => {
     const c = new THREE.Color(color).multiplyScalar(intensity);
     const m = new THREE.Mesh(
       new THREE.PlaneGeometry(size[0], size[1]),
       new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }),
     );
     m.position.set(...pos);
-    m.rotation.set(...rot);
+    m.lookAt(0, 0, 0);
     env.add(m);
   };
-  // Broad, controlled studio softboxes for satin metal without blown-out glare
-  addPanel(0xffffff, 1.55, [0, 7, 0.5], [14, 10], [Math.PI / 2, 0, 0]);
-  addPanel(0xeef4ff, 1.05, [0, 2.5, 6.5], [14, 7], [0, Math.PI, 0]);
-  addPanel(0xe6eefc, 0.98, [-6.5, 2.5, 2], [9, 7], [0, Math.PI * 0.5, 0]);
-  addPanel(0xfaf4ec, 0.92, [6.5, 2.5, 2], [9, 7], [0, -Math.PI * 0.5, 0]);
-  addPanel(0xc8dcff, 1.35, [-5.5, 3.5, -5.5], [9, 6], [0, Math.PI * 0.25, 0]);
-  addPanel(0xdbe8ff, 1.15, [5.5, 3.2, -5.5], [9, 6], [0, -Math.PI * 0.25, 0]);
-  addPanel(0x465062, 0.85, [0, -5, 0], [18, 18], [-Math.PI / 2, 0, 0]);
+  // Overhead softbox and a bright horizon band
+  addPanel(0xffffff, 2.3, [0.5, 7, 0.5], [8, 5]);
+  addPanel(0xdfe8fb, 0.9, [0, 1.2, -7.5], [16, 1.6]);
+  // Tall strip lights draw the long highlights down tubes and link edges
+  addPanel(0xffffff, 3.4, [6.5, 2.6, 2.6], [0.9, 7]);
+  addPanel(0xeef4ff, 2.6, [2.2, 2.8, 6.8], [0.7, 7]);
+  addPanel(0xc8dcff, 3.0, [-6.2, 2.8, -3.4], [1.1, 7]);
+  addPanel(0xfff1e2, 1.6, [3.6, 2.4, -6.4], [1.6, 6]);
+  // Broad, weak fills keep shadowed faces from going black
+  addPanel(0xe6eefc, 0.8, [-7, 2, 3.5], [8, 5]);
+  addPanel(0xfaf4ec, 0.7, [4, 1, 7], [9, 3]);
+  addPanel(0x56627a, 0.9, [0, -5, 0], [18, 18]);
   return env;
 }
 

@@ -17,10 +17,15 @@ function capsule(a, b, r, finger = false) {
 
 /** Spheres of the three pitching links: upper arm, forearm, wrist with gripper. */
 const LINKS = [
-  // The upper arm runs 0.21 to one side of the forearm plane.
-  capsule([0, 0, 0.21], [0, 0.73, 0.21], 0.14),
+  // The upper arm runs 0.21 to one side of the forearm plane, and squares off below the shoulder.
+  [
+    ...capsule([0, 0, 0.21], [0, 0.73, 0.21], 0.14),
+    ...[-0.09, 0.09].flatMap((x) => capsule([x, -0.08, 0.21], [x, 0, 0.21], 0.1)),
+  ],
   [
     ...capsule([0, 0.02, -0.01], [0, 0.02, 0.13], 0.125), // elbow housing, bridging both planes
+    // its corners, above and below the joint
+    ...[-0.055, 0.055].flatMap((x) => [-0.065, 0.065].flatMap((y) => capsule([x, y, -0.06], [x, y, 0.17], 0.09))),
     ...capsule([0, 0.16, 0], [0, 0.22, 0], 0.11),
     ...capsule([0, 0.24, 0], [0, 0.58, 0], 0.085), // forearm tube
     ...capsule([0, 0.66, 0], [0, 0.86, 0], 0.125), // wrist housing
@@ -36,7 +41,7 @@ const LINKS = [
 ];
 
 /** Static base: [radius, bottom, top] around the yaw axis. */
-const BASE = [[0.405, 0, 0.085], [0.345, 0, 0.16], [0.285, 0.12, 0.28]];
+const BASE = [[0.425, 0, 0.085], [0.345, 0, 0.16], [0.285, 0.12, 0.28]];
 /** Rotating column below the shoulder, as a box in the yaw frame (world heights). */
 const NECK = { x: [-0.19, 0.23], y: [0.28, 0.5], z: [-0.14, 0.14] };
 /** Shoulder housing: a drum along the pitch axis in the yaw frame. */
@@ -66,6 +71,12 @@ const STATION_RADIUS = 0.21;
  */
 const STYLUS = { stationId: 'Inspect', radius: 0.012, bottom: 0.045, top: 0.09 };
 const STYLUS_RANGE = 0.12;
+/**
+ * What carries the payload, below the grasp point g: the column and the seating deck. Even the gripping
+ * jaws must miss these, so they are tested with the jaws' true half thickness instead of the padded spheres.
+ */
+const supportShapes = (g) => [[0.042, 0, g - 0.1], [0.066, g - 0.11, g - 0.036]];
+const JAW_HALF_THICKNESS = 0.028;
 /** Jaw spheres farther than this from the tool axis belong to the open jaws. */
 const OPEN_JAW_OFFSET = 0.05;
 
@@ -117,15 +128,16 @@ export function findCollision(joints, yaw, stations, relaxed, tip) {
       for (const station of stations) {
         const [sx, g, sz] = station.pos;
         const gripping = finger && relaxed.includes(station.id);
-        if (gripping && (station.id !== STYLUS.stationId || Math.abs(p[2]) < OPEN_JAW_OFFSET)) continue;
         const dx = x - sx;
         const dz = z - sz;
         const near = STATION_RADIUS + reach;
         if (dx > near || -dx > near || dz > near || -dz > near) continue;
         const axis = Math.hypot(dx, dz);
         const hit = gripping
-          ? cylinderHit(axis, STYLUS.radius, height, [g + STYLUS.bottom, g + STYLUS.top], reach) &&
-            Math.hypot(tip[0] - sx, tip[1] - g, tip[2] - sz) > STYLUS_RANGE
+          ? supportShapes(g).some(([sr, y0, y1]) => cylinderHit(axis, sr, height, [y0, y1], JAW_HALF_THICKNESS)) ||
+            (station.id === STYLUS.stationId && Math.abs(p[2]) >= OPEN_JAW_OFFSET &&
+              cylinderHit(axis, STYLUS.radius, height, [g + STYLUS.bottom, g + STYLUS.top], reach) &&
+              Math.hypot(tip[0] - sx, tip[1] - g, tip[2] - sz) > STYLUS_RANGE)
           : stationShapes(g).some(([sr, y0, y1]) => cylinderHit(axis, sr, height, [y0, y1], reach));
         if (hit) {
           stationHit = station.id;

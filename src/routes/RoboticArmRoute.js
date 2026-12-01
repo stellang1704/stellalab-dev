@@ -9,6 +9,7 @@ import { createArm } from './robotic/arm.js';
 import { buildOpticalBreadboard } from './robotic/breadboard.js';
 import { roboticMarkup } from './robotic/content.js';
 import { createEnvironment } from './robotic/environment.js';
+import { frameWorkcell, zoomOutLimit } from './robotic/framing.js';
 import { createInspector } from './robotic/inspector.js';
 import { loadRobotModels } from './robotic/models.js';
 import { createMotion } from './robotic/motion.js';
@@ -41,7 +42,7 @@ export default {
     cleanup.push(() => { alive = false; });
     root.innerHTML = roboticMarkup();
 
-    const { scene, envRT, mats, applyTheme } = createEnvironment(renderer);
+    const { scene, envRT, mats, applyTheme, setReach } = createEnvironment(renderer);
     cleanup.push(() => {
       scene.environment = null;
       envRT.dispose();
@@ -53,7 +54,8 @@ export default {
     scene.add(breadboard);
     const arm = createArm(scene, mats);
     const stations = createStations(scene);
-    const overlays = buildKinematicOverlays(scene);
+    const overlays = buildKinematicOverlays();
+    cleanup.push(() => overlays.dispose());
     overlays.overlay.visible = false;
 
     const angles = ARM_SPEC.joints.map(() => 0);
@@ -73,14 +75,26 @@ export default {
     const pointer = createPointerControls({ root, renderer, view, angles, arm, stations, motion, inspector });
     cleanup.push(() => pointer.dispose());
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
-    const portrait = innerHeight > innerWidth;
-    // The default view looks into the open face of the starting pose, over the whole table.
-    camera.position.set(portrait ? 8.0 : 6.3, portrait ? 3.9 : 3.1, portrait ? 2.15 : 1.7);
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 0.44, 0);
     controls.enableDamping = true;
     controls.minDistance = 0.45;
-    controls.maxDistance = 12;
+    // The window area the arm is framed in: below the header and, on wide screens, beside the panel.
+    const limitZoom = () => {
+      controls.maxDistance = zoomOutLimit(camera, controls.target, freeArea());
+      setReach(controls.maxDistance);
+    };
+    const freeArea = () => {
+      const panel = root.querySelector('.panel.case')?.getBoundingClientRect();
+      const wide = innerWidth > innerHeight;
+      return {
+        width: innerWidth,
+        height: innerHeight,
+        left: 0,
+        right: wide && panel?.width ? panel.left : innerWidth,
+        top: document.querySelector('header')?.getBoundingClientRect().bottom ?? 0,
+        bottom: innerHeight,
+      };
+    };
     Object.assign(view, { camera, controls });
     cleanup.push(() => controls.dispose());
     const clampOrbitToTable = () => {
@@ -88,7 +102,6 @@ export default {
       const dist = Math.max(camera.position.distanceTo(controls.target), 1e-4);
       controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((MIN_CAMERA_Y - controls.target.y) / dist, -1, 1));
     };
-    clampOrbitToTable();
 
     // Decoders live until unmount so that Retry can still decode.
     const { loader, draco } = createGltfLoader(loadingManager);
@@ -117,8 +130,14 @@ export default {
       },
       resize: (w, h) => {
         applyHudViewOffset(camera, root, w, h);
+        limitZoom();
       },
+      render: (r) => overlays.render(r, scene, camera, arm.rootNode),
     });
+    // After setView, which sets the aspect and the panel offset that the framing measures against.
+    frameWorkcell(camera, controls, freeArea());
+    limitZoom();
+    clampOrbitToTable();
 
     await modelsReady;
     if (alive) update();

@@ -5,7 +5,7 @@ import { POSE_LABELS, POSE_TIPS } from './constants.js';
 /** Case-study panel markup for Pillar 03. */
 export function roboticMarkup() {
   return caseStudy({
-    kicker: 'Pillar 03 // Forward &amp; Inverse Kinematics &middot; Cutaway Visualizer',
+    kicker: 'Pillar 03 // Robotic Kinematics',
     name: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
     subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, a cutaway view, and horizontal reach &amp; nominal static-moment telemetry.',
@@ -34,14 +34,14 @@ export function roboticMarkup() {
       <p class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></p>
       <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
       <table class="metrics" id="ra-metrics"></table>
-      <table class="metrics" id="ra-hud"><tr><td class="muted">Click the arm to inspect a link</td><td></td></tr></table>`,
+      <table class="metrics metrics-fit" id="ra-hud"><tr><td class="muted">Click the arm to inspect a link</td><td></td></tr></table>`,
     stages: {
       Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while closed housings hide how the joints are driven and static presets fail to show how workspace limits and reach reshape joint lever-arm loads.</p>',
       Objective: '<p>Build a studio-lit 4-DOF arm visualizer combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, a cutaway view with kinematic overlays, and per-link telemetry.</p>',
       'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS; <code>e = &Vert;P_FK &minus; P_three&Vert;&sub2; &le; 10&supmin;&sup9; m</code>.</li>
-        <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup5; m</code>) for a shoulder set <code>0.30 m</code> behind the yaw axis: it solves forward and backward-reaching yaw, wrist pitch and elbow-up/down branches over stations on a <code>0.10 m</code> hole grid, between radius <code>0.55 m</code> and <code>1.85 m</code>.</li>
-        <li>Motions are planned against a simplified collision model of spheres, boxes and cylinders measured from the models. A dragged station&rsquo;s clamping fork turns and slides to the tapped hole that points most nearly away from the arm.</li>
-        <li>The cutaway removes the covers: pinions turn at their drive ratios, jaws ride their racks, and the joint chain is drawn on the open face. Clicking a link reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (end-effector payload only; <code>0 N&middot;m</code> on vertical base yaw).</li></ul>`,
+        <li>Closed-form 4-DOF positional IK (<code>solveArmIK</code>, <code>&le; 10&supmin;&sup5; m</code>) for a shoulder set <code>0.30 m</code> behind the yaw axis: it solves forward and backward-reaching yaw (one full turn either way), grasp angles from straight down to horizontal and elbow-up/down branches over stations on a <code>0.10 m</code> hole grid, between radius <code>0.55 m</code> and <code>1.85 m</code>.</li>
+        <li>The quickest collision-free motion is played, planned against a simplified model of spheres, boxes and cylinders measured from the models. A dragged station&rsquo;s clamping fork turns and slides to the tapped hole that points most nearly away from the arm.</li>
+        <li>The cutaway removes the covers: pinions turn at their drive ratios, jaws ride their racks, and the joint chain is drawn in its own plane with the three pitch axes crossing it. Clicking a link reports horizontal reach <code>L_&perp;,i</code> &amp; nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (a nominal <code>2.5 kg</code> at the gripper, without the arm&rsquo;s own weight; <code>0 N&middot;m</code> on the vertical base yaw axis).</li></ul>`,
       Implementation: '<p class="muted">Arm and optical breadboard workcell modelled in Blender and shipped as Draco <code>.glb</code> files with a baked ambient-occlusion atlas, themed PBR surfaces, wrap-around studio PMREM lighting, violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
       Evaluation: '<p>Live FK-vs-<code>matrixWorld</code> consistency residual, IK reachability status, and joint reach &amp; static-moment telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>, verified by <code>verify-3d-math</code> and <code>node --test</code>.</p>',
       Limitations: '<ul><li>4-DOF IK solves target position with constrained wrist pitch (not arbitrary 6-DOF orientation). Collision checks use simplified shapes; there are no rigid-body dynamics or link self-weight inertia.</li><li>Internals are a simplified, illustrative layout: they show where motors, shafts, gears and wiring sit and how the driven gears follow the joints, but they are not an engineering design. Torque, gear ratios, strength, backlash and cable flex are not sized or simulated.</li></ul>',

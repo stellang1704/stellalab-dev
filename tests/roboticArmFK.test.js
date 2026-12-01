@@ -18,6 +18,7 @@ import {
   computeGripHalfWidth,
   GRIP_HALF_GAP,
   STATION_DEFAULTS,
+  NOMINAL_PAYLOAD_N,
   clampJointSweep,
   planStationPose,
   armPoints,
@@ -77,6 +78,19 @@ test('computeJointTelemetry computes zero pitch lever arms at Home and exact lev
   assert.ok(Math.abs(computeJointTelemetry([0, -90 * D2R, 0, 0]).joints[0].loadRatio - 1) <= 1e-9);
 });
 
+test('static moments equal the gradient of the payload potential energy', () => {
+  // Independent of the cross-product formula: U = F · height of the gripper, and |τ_i| = |∂U/∂θ_i|.
+  for (const config of [...VALIDATION_CONFIGS_DEG, [93, 33, 65, 82], [-300, -80, 120, -110]]) {
+    const angles = config.map((d) => d * D2R);
+    computeJointTelemetry(angles).joints.forEach((joint, i) => {
+      const height = (offset) => endEffectorPosition(angles.map((a, k) => (k === i ? a + offset : a)))[1];
+      const gradient = Math.abs((height(1e-6) - height(-1e-6)) / 2e-6) * NOMINAL_PAYLOAD_N;
+      assert.ok(Math.abs(gradient - joint.staticTorqueNm) <= 1e-6, `${config} joint ${i}: ${gradient} != ${joint.staticTorqueNm}`);
+      assert.ok(joint.leverArm <= joint.maxReachFromJoint + 1e-9);
+    });
+  }
+});
+
 test('samplePoseTrajectory returns finite coordinates matching endpoints', () => {
   const from = ARM_POSES_DEG.Home;
   const to = ARM_POSES_DEG.Pick;
@@ -130,10 +144,10 @@ test('solveArmIK hits targets with both the forward and the backward-reaching co
 });
 
 test('a vertical gripper reaches about 1.26 m forwards and 1.86 m backwards at 0.3 m height', () => {
-  // On the X axis the yaw limits leave only yaw 0: -X is the forward configuration, +X the backward one.
+  // With the base at yaw 0, -X is the forward configuration and +X the backward one.
   const vertical = (x) => {
-    const res = solveArmIK([x, 0.3, 0]);
-    return res.reachable && res.alternatives.some((q) => Math.abs(Math.abs(q[1] + q[2] + q[3]) - 180) < 1e-6);
+    const res = solveArmIK([x, 0.3, 0], { referenceDeg: [0, 0, 0, 0] });
+    return res.reachable && res.alternatives.some((q) => Math.abs(q[0]) < 1e-6 && Math.abs(Math.abs(q[1] + q[2] + q[3]) - 180) < 1e-6);
   };
   assert.equal(vertical(-1.26), true);
   assert.equal(vertical(-1.27), false);
@@ -207,13 +221,15 @@ test('planSafePath departs a gripped station and returns verified legs', () => {
   assert.deepEqual(legs[0].from, a.anglesDeg);
 });
 
-test('validateStationPlacement rejects a pedestal dragged into the current arm pose or into Home', () => {
+test('validateStationPlacement rejects a pedestal dragged into the current arm pose or its turning circle', () => {
   const armDeg = [0, 55, 30, 20];
   const tcp = endEffectorPosition(armDeg.map((d) => d * D2R));
   assert.equal(validateStationPlacement('Pick', [tcp[0], 1.0, tcp[2]], {}, undefined, { armDeg }).reason, 'arm_collision');
   assert.equal(validateStationPlacement('Pick', [-1.2, 0.3, 0.9], {}, undefined, { armDeg }).valid, true);
-  // Behind the base, a tall pedestal this close stands where the upright upper arm is.
-  assert.equal(validateStationPlacement('Reach', [0.45, 0.5, 0.35], {}).reason, 'blocks_home');
+  // A tall pedestal this close to the base stands inside the circle the upright upper arm turns through.
+  assert.equal(validateStationPlacement('Inspect', [0.15, 1.45, 0.55], {}).reason, 'blocks_turn');
+  // A low one at the same spot passes under it.
+  assert.notEqual(validateStationPlacement('Pick', [0.15, 0.25, 0.55], {}).reason, 'blocks_turn');
 });
 
 test('planSafePath lifts above the taller pedestal before descending onto it', () => {
@@ -333,15 +349,48 @@ test('unsafe goals fail fast', () => {
   assert.ok(performance.now() - started < 2000, 'unsafe goals are rejected without a search');
 });
 
+test('solveArmIK answers with the base turn nearest the current one, within one turn either way', () => {
+  const target = STATION_DEFAULTS.Inspect;
+  for (const yaw of [-300, -100, 0, 100, 300]) {
+    for (const q of solveArmIK(target, { referenceDeg: [yaw, 0, 0, 0] }).alternatives) {
+      assert.ok(Math.abs(q[0]) <= 360 && (Math.abs(q[0] - yaw) <= 180 || Math.abs(q[0] - yaw + Math.sign(yaw - q[0]) * 360) > 360 - Math.abs(yaw)), `${q[0]} from ${yaw}`);
+      assert.ok(fkError(endEffectorPosition(q.map((d) => d * D2R)), target) <= 1e-5);
+    }
+  }
+});
+
+test('the base takes the short way across the back instead of unwinding past 180 degrees', () => {
+  const from = planStationPose('Pick', [...ARM_POSES_DEG.Home], DEFAULT_STATIONS).motion.at(-1);
+  const { motion } = planStationPose('Inspect', from, DEFAULT_STATIONS);
+  // From Gauge to Sensor the short way crosses 180 degrees; the old stop at 170 forced 232 degrees.
+  const travel = motion.slice(1).reduce((sum, q, i) => sum + Math.abs(q[0] - motion[i][0]), 0);
+  assert.ok(travel < 150, `base travels ${travel.toFixed(0)} deg`);
+  assert.ok(motionTiming(motion).duration < 3.2);
+  // Home is reached at whichever whole turn is nearest.
+  assert.deepEqual(planStationPose('Home', motion.at(-1), DEFAULT_STATIONS).motion.at(-1), [360, 0, 0, 0]);
+});
+
+test('no grasp comes from below, and gripping jaws stay off the column and deck', () => {
+  for (const station of DEFAULT_STATIONS) {
+    for (const q of solveArmIK(station.pos, { stations: DEFAULT_STATIONS, targetStationId: station.id }).alternatives) {
+      assert.ok(Math.abs(q[1] + q[2] + q[3]) >= 90 - 1e-6, `${station.id}: tool above horizontal`);
+    }
+  }
+  // A pose gripping the point 8 cm under the grasp point puts the jaws into the Gauge deck.
+  const [x, y, z] = STATION_DEFAULTS.Pick;
+  const low = solveArmIK([x, y - 0.08, z]).anglesDeg;
+  assert.equal(isPoseSafe(low, { stations: DEFAULT_STATIONS, targetStationId: 'Pick' }).reason, 'station_collision');
+});
+
 test('validateStationPlacement rejects a held station dropped onto the arm or hiding another station', () => {
   const others = { Reach: STATION_DEFAULTS.Reach, Pick: STATION_DEFAULTS.Pick };
   const armDeg = planStationPose('Inspect', [...ARM_POSES_DEG.Home], DEFAULT_STATIONS).motion.at(-1);
   // The arm is gripping this station, so its current spot stays valid, but not one under the wrist.
   assert.equal(validateStationPlacement('Inspect', STATION_DEFAULTS.Inspect, others, undefined, { armDeg, held: true }).valid, true);
-  const onArm = validateStationPlacement('Inspect', [0.55, 0.65, -0.05], others, undefined, { armDeg, held: true });
+  const onArm = validateStationPlacement('Inspect', [0.55, 1.45, -0.05], others, undefined, { armDeg, held: true });
   assert.equal(onArm.reason, 'arm_collision');
 
-  const hides = validateStationPlacement('Reach', [-1.35, 0.5, -0.05], { Pick: [-1.75, 0.3, -0.15] });
+  const hides = validateStationPlacement('Inspect', [-0.45, 1.45, 0.65], { Pick: [-0.55, 0.25, 0.95] });
   assert.equal(hides.reason, 'blocks_station');
   assert.match(hides.message, /Pick/);
 });

@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, statSync } from 'node:fs';
 import { ARM_SPEC, START_ANGLES_DEG, STATION_DEFAULTS, endEffectorPosition, isPoseSafe } from '../src/math/roboticArmFK.js';
 import { clampPlacement } from '../src/math/stationClamp.js';
-import { ARM_THEMES } from '../src/routes/robotic/materials.js';
+import * as THREE from 'three';
+import { ARM_THEMES, polishCopper } from '../src/routes/robotic/materials.js';
+import { addSelectionGlow } from '../src/routes/robotic/inspector.js';
+import { buildKinematicOverlays, YAW_MARKER_HEIGHT } from '../src/routes/robotic/overlays.js';
+import { addSurfaceGrain } from '../src/three/surfaceGrain.js';
 
 const FILES = ['public/models/robotic/robotic_arm.glb', 'public/models/robotic/workcell.glb'];
 const read = (path) => {
@@ -61,6 +65,58 @@ test('the workcell model places the stations and clamps where the route expects 
     assert.ok(Math.abs(2 * Math.atan2(qy, qw) - clamp.angle) <= 1e-4, `${id} fork angle`);
     near(node(`Core_Station_${id}_ClampScrew_Pedestal`).translation, [clamp.distance, 0, 0], 1e-5);
   }
+});
+
+test('the copper wiring patch still finds its places in the three.js standard shader', () => {
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true });
+  polishCopper(material);
+  const shader = { fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+  material.onBeforeCompile(shader);
+  for (const line of ['diffuseColor.rgb = mix', 'roughnessFactor = mix', 'metalnessFactor = mix']) {
+    assert.ok(shader.fragmentShader.includes(line), `missing: ${line}`);
+  }
+});
+
+test('the selection glow patches the shader, keeps the copper patch and compiles per theme', () => {
+  const keys = ['light', 'dark'].map((theme) => {
+    const material = new THREE.MeshStandardMaterial({ vertexColors: true });
+    polishCopper(material);
+    addSelectionGlow(material, theme);
+    const shader = { fragmentShader: THREE.ShaderLib.physical.fragmentShader };
+    material.onBeforeCompile(shader);
+    assert.ok(shader.fragmentShader.includes('totalEmissiveRadiance += vec3'), `${theme}: no glow`);
+    assert.ok(shader.fragmentShader.includes('metalnessFactor = mix'), `${theme}: copper lost`);
+    return material.customProgramCacheKey();
+  });
+  // A shared key would let one theme reuse the other's program.
+  assert.notEqual(keys[0], keys[1]);
+});
+
+test('surface grain patches standard shaders with analytic gradient instead of screen-space dFdx', () => {
+  const material = new THREE.MeshStandardMaterial();
+  addSurfaceGrain(material);
+  const shader = {
+    vertexShader: THREE.ShaderLib.physical.vertexShader,
+    fragmentShader: THREE.ShaderLib.physical.fragmentShader,
+  };
+  material.onBeforeCompile(shader);
+  assert.ok(shader.vertexShader.includes('vGrainNMat = normalMatrix'));
+  assert.ok(shader.fragmentShader.includes('grainNoiseGrad'));
+  assert.ok(!shader.fragmentShader.includes('dFdx(grainHeight)'));
+});
+
+test('the base yaw point is drawn up its own axis and the chain stays in one plane', () => {
+  const overlays = buildKinematicOverlays();
+  const angles = [93, 33, 65, 82].map((d) => (d * Math.PI) / 180);
+  overlays.updateKinematics(angles);
+  const chain = overlays.overlay.children[0].geometry.attributes.position;
+  const points = Array.from({ length: chain.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(chain, i));
+  assert.deepEqual([points[1].x, points[1].z], [0, 0]);
+  assert.ok(Math.abs(points[1].y - YAW_MARKER_HEIGHT) < 1e-6);
+  // The pitch axes are the normal of the plane every point lies in.
+  const normal = new THREE.Vector3(Math.sin(angles[0]), 0, Math.cos(angles[0]));
+  for (const p of points) assert.ok(Math.abs(p.dot(normal)) < 1e-6, `${p.toArray()} is off the plane`);
+  overlays.dispose();
 });
 
 test('the route opens in a safe pose with the gripper above the Pick station', () => {

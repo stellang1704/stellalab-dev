@@ -11,7 +11,8 @@ import { findCollision } from './armCollision.js';
 /** Single source of truth for both the pure-JS chain and the Three.js hierarchy (metres). */
 export const ARM_SPEC = Object.freeze({
   joints: [
-    { name: 'Base yaw (θ0)', id: 'base', axis: 'y', offset: [0, 0.2, 0], limitsDeg: [-170, 170] },
+    // One full turn either way, as on a collaborative robot: the cable through the base winds and unwinds.
+    { name: 'Base yaw (θ0)', id: 'base', axis: 'y', offset: [0, 0.2, 0], limitsDeg: [-360, 360] },
     // The shoulder sits behind the yaw axis: at θ0 = 0 the arm reaches towards −X.
     { name: 'Shoulder (θ1)', id: 'shoulder', axis: 'z', offset: [0.3, 0.39, 0], limitsDeg: [-90, 90] },
     { name: 'Elbow (θ2)', id: 'elbow', axis: 'z', offset: [0, 0.73, 0], limitsDeg: [-135, 135] },
@@ -77,14 +78,15 @@ export const VALIDATION_CONFIGS_DEG = Object.freeze([
 /** Pose presets (degrees). Station poses are near their default grasp points and seed the IK branch choice. */
 export const ARM_POSES_DEG = Object.freeze({
   Home: Object.freeze([0, 0, 0, 0]),
-  Reach: Object.freeze([-41, 18, 104, 3]),
-  Pick: Object.freeze([93, 16, 116, 3]),
-  Inspect: Object.freeze([41, 13, -108, -85]),
+  Reach: Object.freeze([-41, 7, 101, 7]),
+  Pick: Object.freeze([93, 20, 113, 7]),
+  Inspect: Object.freeze([41, 8, -48, -115]),
 });
 
 const RAD2DEG = 180 / Math.PI;
 const DEG2RAD = Math.PI / 180;
-const NOMINAL_PAYLOAD_N = 24.5; // 2.5 kg optical probe head * 9.81 m/s^2
+/** Load assumed at the gripper for the static moments: 2.5 kg × 9.81 m/s². The arm's own weight is not modelled. */
+export const NOMINAL_PAYLOAD_N = 24.5;
 
 /**
  * Computes per-joint world origins, travel ratios, horizontal kinematic lever arms,
@@ -158,13 +160,13 @@ export function samplePoseTrajectory(fromDeg, toDeg, steps = 36, spec = ARM_SPEC
 }
 
 /** Where the route opens: gripper pointing down, 0.25 m above the default Pick station. */
-export const START_ANGLES_DEG = Object.freeze([93, 33, 63, 84]);
+export const START_ANGLES_DEG = Object.freeze([93, 33, 65, 82]);
 
-/** Default grasp point of each station (m), matching the Blender workcell. */
+/** Default grasp point of each station (m), matching the Blender workcell: low, middle and tall. */
 export const STATION_DEFAULTS = Object.freeze({
-  Reach: Object.freeze([-0.85, 0.5, -0.75]),
-  Pick: Object.freeze([0.05, 0.3, 0.95]),
-  Inspect: Object.freeze([0.75, 0.65, -0.65]),
+  Reach: Object.freeze([-0.85, 0.8, -0.75]),
+  Pick: Object.freeze([0.05, 0.25, 0.95]),
+  Inspect: Object.freeze([0.75, 1.45, -0.65]),
 });
 
 /** Breadboard placement constraints shared by IK validation, drag-snap UI, and tests. */
@@ -177,6 +179,19 @@ export const STATION_CONSTRAINTS = Object.freeze({
   gridOffset: 0.05,
   tableBounds: Object.freeze({ minX: -1.75, maxX: 1.75, minZ: -1.75, maxZ: 1.75 }),
 });
+
+/** The flattest grasp: a tool pointing above the horizon would come in from below, where the pedestal is. */
+const MIN_TOOL_PITCH_DEG = 90;
+
+/** The turn of `deg` (plus whole revolutions) within the joint limits that lies closest to `referenceDeg`. */
+function nearestTurn(deg, referenceDeg, [lo, hi]) {
+  let best = null;
+  for (let turn = deg - 720; turn <= deg + 720; turn += 360) {
+    if (turn < lo - 1e-6 || turn > hi + 1e-6) continue;
+    if (best === null || Math.abs(turn - referenceDeg) < Math.abs(best - referenceDeg)) best = turn;
+  }
+  return best;
+}
 
 function wrapPi(rad) {
   let a = rad;
@@ -493,7 +508,8 @@ function prepareMove(fromDeg, toDeg, rawOpts = {}) {
         const ra = Math.hypot(a[0], a[2]);
         const rb = Math.hypot(b[0], b[2]);
         const ja = Math.atan2(a[2], -a[0]);
-        const dt = Math.atan2(b[2], -b[0]) - ja;
+        // The short way round; the yaw-travel check below rejects an arc the joint cannot follow.
+        const dt = wrapPi(Math.atan2(b[2], -b[0]) - ja);
         return { a, b, ra, rb, ja, dt, arcLen: Math.hypot(rb - ra, (ra + rb) * 0.5 * dt, b[1] - a[1]) };
       }).filter((seg) => seg.arcLen >= 1e-6);
       const legs = [];
@@ -590,10 +606,27 @@ export function gripperPathLength(legs, spec = ARM_SPEC, samples = 24) {
   return length;
 }
 
+/** Time (s) a list of legs takes at cruise speed: whichever of the gripper or a joint is slower, step by step. */
+function cruiseTime(legs, spec = ARM_SPEC, samples = 24) {
+  let seconds = 0;
+  for (const leg of legs) {
+    let prevPose = leg.from;
+    let prev = armPoints(leg.from, spec)[3];
+    for (let s = 1; s <= samples; s++) {
+      const pose = evalSmoothJoints(leg.from, leg.to, s / samples, leg.ctrl);
+      const next = armPoints(pose, spec)[3];
+      seconds += Math.max(distance3(prev, next) / MOTION_LIMITS.tcpSpeed, maxJointDelta(prevPose, pose) / MOTION_LIMITS.jointSpeed);
+      prevPose = pose;
+      prev = next;
+    }
+  }
+  return seconds;
+}
+
 const MAX_SMOOTHING_ATTEMPTS = 25;
 
 /**
- * Returns the smoothed motion with the shortest gripper path to any of the `goals` poses, or null.
+ * Returns the smoothed motion that reaches any of the `goals` poses soonest, or null.
  * Paths that lift off and approach from above always beat paths that cannot.
  */
 // shortcut: best of a fixed candidate family, not a global optimum; add a joint-space search if long moves remain.
@@ -610,14 +643,14 @@ export function planShortestMotion(fromDeg, goals, { stations = [], targetStatio
       ...(move.toSt && !move.descendLegs ? [move.toSt.id] : []),
     ];
     const skipped = (move.nearIds.length && !move.departLegs ? 1 : 0) + (move.toSt && !move.descendLegs ? 1 : 0);
-    const fixed = gripperPathLength([...head, ...tail], spec);
+    const fixed = cruiseTime([...head, ...tail], spec);
     const arc = move.arc();
     for (const transit of [...transitCandidates(move.qStart, move.qEnd, spec), ...(arc ? [arc] : [])]) {
-      const length = fixed + gripperPathLength(transit, spec, arc === transit ? 4 : 24);
-      candidates.push({ legs: [...head, ...transit, ...tail], transit, relaxed, skipped, length });
+      const time = fixed + cruiseTime(transit, spec, arc === transit ? 4 : 24);
+      candidates.push({ legs: [...head, ...transit, ...tail], transit, relaxed, skipped, time });
     }
   }
-  candidates.sort((a, b) => a.skipped - b.skipped || a.length - b.length);
+  candidates.sort((a, b) => a.skipped - b.skipped || a.time - b.time);
 
   let attempts = 0;
   for (const c of candidates) {
@@ -746,7 +779,8 @@ export function smoothMotion(legs, { stations = [], targetStationId = null, spec
  */
 export function planStationPose(pose, fromDeg, stations) {
   const targetStationId = pose === 'Home' ? null : pose;
-  let goals = [ARM_POSES_DEG.Home];
+  // Home is the zero pose; a whole turn of the base away looks the same and may be nearer.
+  let goals = [[nearestTurn(0, fromDeg[0] ?? 0, ARM_SPEC.joints[0].limitsDeg), 0, 0, 0]];
   if (targetStationId) {
     const station = stations.find((s) => s.id === targetStationId);
     const ik = solveArmIK(station.pos, { referenceDeg: fromDeg, stations, targetStationId });
@@ -766,8 +800,9 @@ export function planStationPose(pose, fromDeg, stations) {
 /**
  * Closed-form analytic 4-DOF inverse kinematics for ARM_SPEC.
  * Returns { reachable, reason, anglesDeg, pFK, positionError, alternatives }. `alternatives` holds one
- * pose per shoulder side and elbow direction (the preferred `anglesDeg` first), each about as top-down
- * as the best one, so a planner can pick whichever is closest to travel to.
+ * pose per shoulder side and elbow direction (the preferred `anglesDeg` first), each the most top-down
+ * of its kind, so a planner can pick whichever is quickest to travel to. The base angle is the turn
+ * closest to `referenceDeg`.
  */
 export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stations = [], targetStationId = null, spec = ARM_SPEC, goalDeg = null } = {}) {
   const [tx, ty, tz] = targetXYZ;
@@ -802,8 +837,8 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   let blockedMessage = '';
 
   for (const yb of yawBranches) {
-    const deg0 = yb.theta0 * RAD2DEG;
-    if (deg0 < spec.joints[0].limitsDeg[0] - 1e-6 || deg0 > spec.joints[0].limitsDeg[1] + 1e-6) continue;
+    const deg0 = nearestTurn(yb.theta0 * RAD2DEG, referenceDeg[0] ?? 0, spec.joints[0].limitsDeg);
+    if (deg0 === null) continue;
 
     // Horizontal distance from the shoulder: the setback lengthens forward reaches and shortens backward ones.
     const u = yb.u + setback;
@@ -815,7 +850,7 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
       radialPitch - 5,
       radialPitch + 12,
       radialPitch - 12,
-    ];
+    ].filter((p) => p >= MIN_TOOL_PITCH_DEG);
 
     for (const pitchDeg of candidates) {
       const phi = (u >= 0 ? pitchDeg : -pitchDeg) * DEG2RAD;
@@ -872,12 +907,10 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   }
 
   if (best) {
-    const others = [...groups.values()];
-    // Never trade a top-down grasp for a much flatter one just to shorten the path.
-    const limit = Math.min(...others.map((g) => g.offTopDown)) + 30;
+    // Any grasp angle down to horizontal is as good as another: the planner takes whichever is quickest.
     best.alternatives = [
       best.anglesDeg,
-      ...others.filter((g) => g.offTopDown <= limit && maxJointDelta(g.anglesDeg, best.anglesDeg) > 1).map((g) => g.anglesDeg),
+      ...[...groups.values()].filter((g) => maxJointDelta(g.anglesDeg, best.anglesDeg) > 1).map((g) => g.anglesDeg),
     ];
     return best;
   }
@@ -899,6 +932,9 @@ export function snapToBreadboardGrid(x, z, constraints = STATION_CONSTRAINTS) {
     Math.round((Math.max(min, Math.min(max, v)) - gridOffset) / gridPitch) * gridPitch + gridOffset;
   return [snap(x, tableBounds.minX, tableBounds.maxX), snap(z, tableBounds.minZ, tableBounds.maxZ)];
 }
+
+/** Spacing of the base angles at which a station placement is tried against the upright arm. */
+const TURN_CHECK_STEP_DEG = 4;
 
 /**
  * Validates a candidate station [x, y, z] against base keep-out, overlap, the current arm pose, and
@@ -927,9 +963,12 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
       return { valid: false, reason: 'arm_collision', message: `Pedestal would clip into the arm (${stationId})`, ik: null };
     }
   }
-  // Home is where every session starts and always ends up, so no station may stand in it.
-  if (!isPoseSafe(ARM_POSES_DEG.Home, { stations: [{ id: stationId, pos: targetXYZ }], spec }).safe) {
-    return { valid: false, reason: 'blocks_home', message: `The arm could not stand upright with ${stationId} here`, ik: null };
+  // The upright arm must be able to turn all the way round past every station, or moves get walled off.
+  const candidate = [{ id: stationId, pos: targetXYZ }];
+  for (let yaw = 0; yaw < 360; yaw += TURN_CHECK_STEP_DEG) {
+    if (!isPoseSafe([yaw, 0, 0, 0], { stations: candidate, spec }).safe) {
+      return { valid: false, reason: 'blocks_turn', message: `The arm could not turn past ${stationId} here`, ik: null };
+    }
   }
   // Include the candidate itself: the arm must also clear the pedestal it is reaching for.
   const stationList = Object.entries({ ...stationsMap, [stationId]: targetXYZ }).map(([id, pos]) => ({ id, pos }));

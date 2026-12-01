@@ -1,5 +1,7 @@
 import { disposeObject } from '../../core/SceneManager.js';
 import { loadGlbWithRetry, showAssetRetryBanner } from '../../core/assets.js';
+import { addSurfaceGrain } from '../../three/surfaceGrain.js';
+import { polishCopper } from './materials.js';
 
 const DEFAULT_ARM_GLB = '/models/robotic/robotic_arm.glb';
 
@@ -36,7 +38,12 @@ function adoptArm(model, arm, mats) {
       if (radius) Object.assign(gripper, { pinion: mesh, radius });
       else if (axis) gears.push({ mesh, joint, axis: axis.at(-1), ratio: axis.startsWith('-') ? -ratio : ratio });
       Object.assign(mesh.userData, { link, cover: mesh.name.endsWith('_Cover') });
-      mats.arm.add(mesh.material);
+      // Meshes share materials: patch each one once.
+      if (!mats.arm.has(mesh.material)) {
+        if (mesh.material.name === 'M_Fixed') polishCopper(mesh.material);
+        addSurfaceGrain(mesh.material);
+        mats.arm.add(mesh.material);
+      }
       pickables.push(mesh);
     });
     (link === 0 ? arm.rootNode : arm.jointNodes[link - 1]).add(part);
@@ -80,12 +87,25 @@ function attachWorkcell(url, { root, scene, proceduralWorkcell, mats, anisotropy
           return;
         }
         const workcell = required(gltf.scene, 'Workcell_Root');
+        const patched = new Set(); // meshes share materials
         workcell.traverse((mesh) => {
           if (!mesh.isMesh) return;
           const { map, normalMap } = mesh.material;
           // The tapped holes and the ruler are read at grazing angles.
           for (const texture of [map, normalMap]) if (texture) texture.anisotropy = anisotropy;
           if (map) mats.breadboard.add(mesh.material);
+          // Turned steel is the brightest thing on the table; the dim studio would otherwise swallow it.
+          if (!patched.has(mesh.material)) {
+            patched.add(mesh.material);
+            if (mesh.material.name === 'M_WC_Steel') mesh.material.color.multiplyScalar(1.45);
+            // Subtle bead-blast micro-grain on machined metal and the anodized tabletop/ruler; glass stays smooth.
+            if (/^M_WC_(Steel|Black|Brass|Frame)$/.test(mesh.material.name)) {
+              addSurfaceGrain(mesh.material);
+            } else if (/^M_WC_(Top|Ruler)$/.test(mesh.material.name)) {
+              if (normalMap) mesh.material.normalScale.set(0.55, 0.55);
+              addSurfaceGrain(mesh.material, { bump: 0.022, fineScale: 1650, brush: 0.015, brushScale: 800 });
+            }
+          }
           mesh.castShadow = !map;
           mesh.receiveShadow = true;
         });

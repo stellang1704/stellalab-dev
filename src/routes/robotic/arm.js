@@ -115,9 +115,12 @@ export function createArm(scene, mats) {
     if (gripper.pinion) gripper.pinion.rotation.y = travel / gripper.radius;
   };
 
+  const ghosts = []; // stand-ins for the removed shells, so that the open arm keeps its shape
+
   const setCoversOpen = (open) => {
     coversOpen = open;
     for (const mesh of pickables) if (mesh.userData.cover) mesh.visible = !open;
+    for (const ghost of ghosts) ghost.visible = open;
   };
 
   /** Hands the joints over to a loaded model's meshes, pinions and jaws. */
@@ -125,6 +128,10 @@ export function createArm(scene, mats) {
     pickables.splice(0, pickables.length, ...model.pickables);
     gears.splice(0, gears.length, ...model.gears);
     gripper = model.gripper;
+    for (const mesh of pickables) {
+      // Only the shells: ghosting caps and screws as well would bury the inside in lines.
+      if (mesh.userData.cover && mesh.name.startsWith('Shell_')) ghosts.push(mats.ghosts.wrap(mesh));
+    }
     setCoversOpen(coversOpen);
     setGripper(halfGap);
   };

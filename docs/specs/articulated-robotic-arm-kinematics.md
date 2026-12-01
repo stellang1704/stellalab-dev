@@ -24,7 +24,7 @@ Ship the new arm and workcell together with matching kinematics, collision model
 
 | Joint | Offset (x, y, z) | Axis | Limits |
 |---|---|---|---|
-| Base yaw | 0, 0.20, 0 | Y | ±170° |
+| Base yaw | 0, 0.20, 0 | Y | ±360° |
 | Shoulder | 0.30, 0.39, 0 | Z | ±90° |
 | Elbow | 0, 0.73, 0 | Z | ±135° |
 | Wrist | 0, 0.86, 0 | Z | ±120° |
@@ -32,21 +32,22 @@ Ship the new arm and workcell together with matching kinematics, collision model
 
 - The shoulder sits 0.30 behind the yaw axis. At yaw 0 the arm reaches towards -X.
 - Zero pose places the tool centre point at `(0.30, 2.76, 0)`. A shoulder pitch of +90° gives `(-1.87, 0.59, 0)` and -90° gives `(2.47, 0.59, 0)`.
-- Inverse kinematics accounts for the shoulder setback and solves both the forward and the backward-reaching configurations. The motion planner may use both.
+- Inverse kinematics accounts for the shoulder setback and solves both the forward and the backward-reaching configurations. It returns the base angle nearest the current one, as on a collaborative robot with a full turn either way.
+- A grasp may use any tool angle from straight down to horizontal; a tool pointing above the horizon would come in from below. The planner takes the pose and path that arrive soonest.
 - With the gripper exactly vertical at 0.3 height, the reachable radius ends near 1.26 forwards and 1.86 backwards.
-- `Home` stays the zero pose. The route opens in a separate working pose above a station.
+- `Home` stays the zero pose, reached at whichever whole turn of the base is nearest. The route opens in a separate working pose above a station.
 
 ### 2. Collision model
 
-- Rebuild the checks around the real geometry: the upper arm sits 0.20 to one side of the forearm plane, a deeply folded elbow can reach the rotating column, the base has a radius of 0.40, and station pedestals and clamps have new sizes.
+- Rebuild the checks around the real geometry: the upper arm sits 0.20 to one side of the forearm plane, a deeply folded elbow can reach the rotating column, the base lugs reach a radius of 0.43, and station pedestals and clamps have new sizes. The four base anchor bolts sit at (±0.30, ±0.20), on tapped holes.
 - A single centre line per link is not enough for this arm.
-- Only the jaws may touch the station being gripped or left. Open jaws still avoid the Inspect probe's stylus on the way in.
+- Only the jaws may touch the station being gripped or left, and only its payload: never the column or deck under it. Open jaws still avoid the Inspect probe's stylus on the way in.
 
 ### 3. Table, stations and clamps
 
 - Table 4.0 × 4.0, floor at y = -0.74, tapped holes every 0.10 up to ±1.80, gripper-down reach ring at radius 1.85.
-- Station placement: grid snap to cell centres (`n × 0.10 + 0.05`), drag bounds ±1.75, base keep-out radius 0.55, maximum radius 1.85, minimum spacing 0.30. A spot where the station would stand in the `Home` pose is rejected too.
-- Default grasp points: `Pick` (Gauge) `(0.05, 0.30, 0.95)`, `Reach` (Optics) `(-0.85, 0.50, -0.75)`, `Inspect` (Sensor) `(0.75, 0.65, -0.65)`.
+- Station placement: grid snap to cell centres (`n × 0.10 + 0.05`), drag bounds ±1.75, base keep-out radius 0.55, maximum radius 1.85, minimum spacing 0.30. A spot where the station would stop the upright arm from turning all the way round it is rejected too.
+- Default grasp points, low, middle and tall: `Pick` (Gauge) `(0.05, 0.25, 0.95)`, `Reach` (Optics) `(-0.85, 0.80, -0.75)`, `Inspect` (Sensor) `(0.75, 1.45, -0.65)`. Taller columns are stouter and carry a middle collar; the head and platform on top (radius 0.064) are the same on all three.
 - Payloads: 80 mm gauge block, 75 mm lens module, 63 mm touch probe.
 - Each station carries a clamping fork that turns about the station axis; its screw slides along the fork. Rule, evaluated in the Blender ground plane `(x, -z)`: among the tapped holes between 0.108 and 0.178 from the station axis, pick the one whose direction is closest to straight outwards from the arm axis, breaking ties by distance. The fork turns to that direction and the screw moves to that distance.
 
@@ -70,11 +71,12 @@ Ship the new arm and workcell together with matching kinematics, collision model
 
 ### 6. Appearance and interface
 
-- Dark theme: silver shell with dark mechanical parts. Light theme: graphite shell with satin steel mechanical parts.
-- Adjust camera framing, shadow bounds, fog and the reach ring to the new table.
-- New cutaway toggle, covers closed on entry: hide the covers and draw the kinematic vectors on top, each joint point slid along its pitch axis to the open face. The kinematic overlay shows only while the covers are open.
+- Dark theme: silver shell with dark mechanical parts. Light theme: graphite shell with satin steel mechanical parts. The studio environment has enough contrast for them to read as metal, and the wiring is shaded as polished copper without adding draw calls.
+- The opening view is computed from the window and the panel: the arm and the three stations centred below the header and beside the panel, with room overhead for moves between them. Shadow bounds, fog and the reach ring follow the table.
+- New cutaway toggle, covers closed on entry: hide the covers, show the removed shells as glass with a bright silhouette and drawn creases, and draw the kinematic vectors. Every joint point stays in the one plane that holds the chain, with the shoulder, elbow and wrist axes drawn through it. The base yaw point is drawn higher on its own axis, at the opening in the turntable, so that its segment runs along the column. The kinematic overlay shows only while the covers are open.
+- The vectors and the trajectory trail are drawn over the arm, but the table and the stations still hide them.
 - The cutaway replaces the X-Ray view. Remove its toggle, the ghost shader and every mention of it in the page text, the home card and the README.
-- Click-to-inspect skips hidden covers. Meshes are merged, so a click highlights the whole link and names it in plain words, with that joint's telemetry.
+- Click-to-inspect skips hidden covers. Meshes are merged, so a click highlights the whole link with a violet glow towards its edges and names it in plain words, with that joint's telemetry. The panel scrolls to that table.
 - Procedural fallbacks follow the new dimensions and appear only when loading fails, so nothing pops in before the models are ready.
 
 ### 7. Page content
@@ -88,15 +90,16 @@ Ship the new arm and workcell together with matching kinematics, collision model
 - Forward kinematics agrees with Three.js `matrixWorld` within 1e-9 in Node.
 - Inverse kinematics hits its target within 1e-5 in both configurations.
 - The clamp rule is unit tested against values from the Blender model, given as Blender `(x, y)` → fork angle, screw distance: `(0.05, -0.95)` → -71.6°, 0.1581; `(-0.85, 0.75)` → 161.6°, 0.1581; `(0.75, 0.65)` → 18.4°, 0.1581; `(0.087, -0.923)` → -85.8°, 0.1775.
-- Collision: plan motions over many random station layouts, replay them against the real meshes in Blender and find no intersection.
+- Collision: plan motions over many random station layouts, replay them against the real meshes in Blender and find no intersection. Also compare many poses next to a single station, and every grasp pose of the jaws against the pedestals.
 - Performance: 60 fps on the development machine; median work per pointer move while dragging a station at most 5 ms.
 - `npm test`, `npm run verify:math` and `npm run build` pass; a browser check of every route reports no console errors.
 - Browser screenshots of both themes, covers open and closed, are reviewed before merging.
 
 ## Delivery
 
-1. One pull request with the kinematics, assets, interface, tests and content.
-2. A follow-up pull request that moves the new Blender build and export scripts into `tools/blender` and removes the old ones. Until it lands, `npm run build:robotic` must not be run: it regenerates the old models.
+1. One pull request with the kinematics, assets, interface, tests and content (merged).
+2. One pull request with the changes from the review of the live release: yaw range, grasp angles, station heights, vectors, cutaway outlines, framing and materials.
+3. A follow-up pull request that moves the new Blender build and export scripts into `tools/blender` and removes the old ones. Until it lands, `npm run build:robotic` must not be run: it regenerates the old models.
 
 ## Out of Scope
 
