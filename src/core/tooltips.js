@@ -87,8 +87,8 @@ export function initTooltips() {
   document.addEventListener('pointerup', (e) => {
     clearHoldTip();
     if (e.pointerType !== 'mouse') {
-      const btn = e.target?.closest?.('button, .btn');
-      if (btn) requestAnimationFrame(() => btn.blur());
+      const target = e.target?.closest?.('button, .btn, a');
+      if (target) requestAnimationFrame(() => target.blur());
     }
   }, true);
   document.addEventListener('pointercancel', clearHoldTip, true);

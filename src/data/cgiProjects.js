@@ -22,7 +22,7 @@ const BREAKDOWN_ASSETS = [
   { id: 'sector-fi', name: 'Diorama FI', file: '/models/spatial/sector_fi.glb', triangles: 27250, budget: 35000, drawCalls: 14, sizeKB: 249 },
   { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 25432, budget: 35000, drawCalls: 19, sizeKB: 278 },
   { id: 'sector-be', name: 'Diorama BE', file: '/models/spatial/sector_be.glb', triangles: 30088, budget: 35000, drawCalls: 14, sizeKB: 283 },
-  { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 31798, budget: 35000, drawCalls: 15, sizeKB: 262 },
+  { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 31394, budget: 35000, drawCalls: 15, sizeKB: 259 },
 ];
 const breakdownTotal = (key) => BREAKDOWN_ASSETS.reduce((sum, a) => sum + a[key], 0);
 
@@ -278,7 +278,6 @@ export const CGI_PROJECTS = [
       ['Delivery Format', 'GLB, Draco compression'],
       ['Geometry', `${breakdownTotal('triangles').toLocaleString('en-US')} triangles, ${breakdownTotal('drawCalls')} draw calls`],
       ['Textures & Materials', 'None in the files'],
-      ['My Role', 'Design direction and review; scripts co-written with AI'],
     ],
     assets: BREAKDOWN_ASSETS,
     hero: themedRender('hero'),

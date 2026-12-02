@@ -183,42 +183,148 @@ function setupGalleryInteractions(root, project) {
   window.addEventListener('pointercancel', endDrag);
 
   let activeLightbox = null;
+  let activeLightboxIndex = -1;
+  let stepLightbox = null;
+
   const closeLightbox = () => {
     if (!activeLightbox) return;
     activeLightbox.remove();
     activeLightbox = null;
+    activeLightboxIndex = -1;
+    stepLightbox = null;
   };
   const onKeyDown = (e) => {
-    if (e.key === 'Escape') closeLightbox();
+    if (!activeLightbox) return;
+    if (e.key === 'Escape') {
+      closeLightbox();
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepLightbox?.(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepLightbox?.(1);
+    }
   };
   window.addEventListener('keydown', onKeyDown);
 
   const openLightbox = (itemEl) => {
-    const idx = Number(itemEl.dataset.index);
-    const entry = project.gallery[idx];
-    if (!entry) return;
-    const src = themedImage(entry, getTheme());
+    const startIdx = Number(itemEl.dataset.index);
+    const total = project.gallery.length;
+    if (!Number.isInteger(startIdx) || !project.gallery[startIdx]) return;
 
     closeLightbox();
+    const hasNav = total > 1;
     const box = document.createElement('div');
     box.className = 'cgi-lightbox';
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
-    const alt = itemEl.dataset.alt;
-    box.setAttribute('aria-label', alt);
     box.innerHTML = `
-      <button type="button" class="cgi-lightbox-close" aria-label="Close preview">&times;</button>
+      <button type="button" class="cgi-lightbox-close" aria-label="Close preview">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+      </button>
       <div class="cgi-lightbox-stage">
-        <img class="cgi-lightbox-img" src="${src}" alt="${escapeHtml(alt)}" />
+        <div class="cgi-lightbox-media">
+          <img class="cgi-lightbox-img" src="" alt="" draggable="false" />
+        </div>
+        ${hasNav ? `
+          <div class="cgi-lightbox-bar">
+            <button type="button" class="cgi-lightbox-nav cgi-lightbox-prev" data-dir="-1" aria-label="Previous image">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
+            </button>
+            <div class="cgi-lightbox-counter" aria-live="polite"></div>
+            <button type="button" class="cgi-lightbox-nav cgi-lightbox-next" data-dir="1" aria-label="Next image">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+            </button>
+          </div>
+        ` : ''}
       </div>
     `;
+
+    const mediaEl = box.querySelector('.cgi-lightbox-media');
+    let currentImg = box.querySelector('.cgi-lightbox-img');
+    const prevNav = box.querySelector('.cgi-lightbox-prev');
+    const nextNav = box.querySelector('.cgi-lightbox-next');
+    const counterEl = box.querySelector('.cgi-lightbox-counter');
+
+    let renderSeq = 0;
+
+    const preloadAdjacent = (idx) => {
+      const theme = getTheme();
+      for (const neighbor of [idx - 1, idx + 1]) {
+        const entry = project.gallery[neighbor];
+        if (!entry) continue;
+        const pre = new Image();
+        pre.src = themedImage(entry, theme);
+      }
+    };
+
+    const renderIndex = (nextIdx, animate = false) => {
+      const clamped = Math.max(0, Math.min(total - 1, nextIdx));
+      if (clamped === activeLightboxIndex) return;
+      activeLightboxIndex = clamped;
+      const seq = ++renderSeq;
+      const entry = project.gallery[clamped];
+      const src = themedImage(entry, getTheme());
+      const alt = `${project.title}, image ${clamped + 1}`;
+
+      box.setAttribute('aria-label', alt);
+      if (prevNav) prevNav.disabled = clamped === 0;
+      if (nextNav) nextNav.disabled = clamped === total - 1;
+      if (counterEl) counterEl.textContent = `${clamped + 1} / ${total}`;
+      preloadAdjacent(clamped);
+
+      if (!animate) {
+        currentImg.src = src;
+        currentImg.alt = alt;
+        return;
+      }
+
+      // True 2-layer crossfade: decode incoming image first, then dissolve directly over previous frame.
+      const nextImg = document.createElement('img');
+      nextImg.className = 'cgi-lightbox-img is-entering';
+      nextImg.alt = alt;
+      nextImg.draggable = false;
+      nextImg.src = src;
+
+      const decoded = nextImg.decode ? nextImg.decode().catch(() => {}) : Promise.resolve();
+      decoded.then(() => {
+        if (seq !== renderSeq || !activeLightbox) return;
+        const prevImg = currentImg;
+        currentImg = nextImg;
+        mediaEl.appendChild(nextImg);
+        // Commit initial opacity: 0 before crossfading both layers simultaneously.
+        nextImg.getBoundingClientRect();
+        nextImg.classList.remove('is-entering');
+        prevImg.classList.add('is-leaving');
+        setTimeout(() => {
+          prevImg.remove();
+        }, 230);
+      });
+    };
+
+    stepLightbox = (dir) => {
+      const target = activeLightboxIndex + dir;
+      if (target < 0 || target >= total) return;
+      renderIndex(target, true);
+    };
+
+    prevNav?.addEventListener('click', () => stepLightbox(-1));
+    nextNav?.addEventListener('click', () => stepLightbox(1));
+
     box.addEventListener('click', (ev) => {
-      if (ev.target === box || ev.target.closest('.cgi-lightbox-close') || ev.target.classList.contains('cgi-lightbox-stage')) {
+      if (
+        ev.target === box ||
+        ev.target.closest('.cgi-lightbox-close') ||
+        ev.target.classList.contains('cgi-lightbox-stage') ||
+        ev.target.classList.contains('cgi-lightbox-media')
+      ) {
         closeLightbox();
       }
     });
+
     document.body.appendChild(box);
     activeLightbox = box;
+    renderIndex(startIdx, false);
   };
 
   const onTrackClick = (e) => {

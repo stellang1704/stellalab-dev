@@ -826,8 +826,10 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   transition: color 0.2s ease;
 }
 
-.stages summary:hover {
-  color: var(--accent-secondary);
+@media (hover: hover) {
+  .stages summary:hover {
+    color: var(--accent-secondary);
+  }
 }
 
 .stages summary span {
@@ -1761,10 +1763,12 @@ body[data-route="home"] #app {
   transition: all 0.2s ease;
 }
 
-.cgi-back-btn:hover {
-  color: var(--text-primary);
-  border-color: var(--accent-primary);
-  background: var(--bg-accent-tint);
+@media (hover: hover) {
+  .cgi-back-btn:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-primary);
+    background: var(--bg-accent-tint);
+  }
 }
 
 /* Previous / next project links below the case study */
@@ -1791,7 +1795,14 @@ body[data-route="home"] #app {
   transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease;
 }
 
-a.cgi-pager-link:hover,
+@media (hover: hover) {
+  a.cgi-pager-link:hover {
+    color: var(--text-primary);
+    border-color: var(--accent-primary);
+    background: var(--bg-accent-tint);
+  }
+}
+
 a.cgi-pager-link:focus-visible {
   color: var(--text-primary);
   border-color: var(--accent-primary);
@@ -2081,10 +2092,12 @@ a.cgi-pager-link:focus-visible {
   transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-.cgi-gallery-arrow:hover:not(:disabled) {
-  border-color: rgba(130, 109, 246, 0.5);
-  color: var(--accent-secondary);
-  box-shadow: 0 0 12px var(--accent-glow);
+@media (hover: hover) {
+  .cgi-gallery-arrow:hover:not(:disabled) {
+    border-color: rgba(130, 109, 246, 0.5);
+    color: var(--accent-secondary);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
 }
 
 .cgi-gallery-arrow svg {
@@ -2151,37 +2164,126 @@ a.cgi-pager-link:focus-visible {
 
 .cgi-lightbox-stage {
   position: relative;
-  max-width: 92vw;
-  max-height: 88vh;
+  width: min(100%, calc(100vw - 152px));
+  max-height: 90vh;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
+}
+
+.cgi-lightbox-media {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 78vh;
+  height: 78dvh;
 }
 
 .cgi-lightbox-img {
+  grid-area: 1 / 1;
   max-width: 100%;
-  max-height: 80vh;
+  max-height: 100%;
+  min-height: 0;
   border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: 0 28px 64px rgba(0, 0, 0, 0.75);
   object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 1;
+  transition: opacity 220ms ease;
 }
 
-.cgi-lightbox-close {
+.cgi-lightbox-img.is-entering,
+.cgi-lightbox-img.is-leaving {
+  opacity: 0;
+}
+
+.cgi-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.cgi-lightbox-counter {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: rgba(244, 244, 246, 0.72);
+  user-select: none;
+  min-width: 44px;
+  text-align: center;
+}
+
+.cgi-lightbox-close,
+.cgi-lightbox-nav {
   position: fixed;
-  top: 20px;
-  right: 24px;
   width: 40px;
   height: 40px;
   padding: 0;
   border-radius: 50%;
-  font-size: 22px;
-  line-height: 1;
-  background: rgba(24, 24, 30, 0.85);
-  color: #F4F4F6;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 20, 26, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  color: rgba(244, 244, 246, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   z-index: 2001;
+  transition: border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+}
+
+.cgi-lightbox-close svg,
+.cgi-lightbox-nav svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+@media (hover: hover) {
+  .cgi-lightbox-close:hover:not(:disabled),
+  .cgi-lightbox-nav:hover:not(:disabled) {
+    background: rgba(34, 34, 44, 0.92);
+    border-color: rgba(130, 109, 246, 0.55);
+    color: #A695FA;
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+}
+
+@media (hover: none) {
+  .cgi-lightbox-close:hover,
+  .cgi-lightbox-nav:hover {
+    background: rgba(20, 20, 26, 0.78);
+    border-color: rgba(255, 255, 255, 0.16);
+    color: rgba(244, 244, 246, 0.9);
+    box-shadow: none;
+  }
+}
+
+.cgi-lightbox-close {
+  top: 20px;
+  right: 24px;
+}
+
+.cgi-lightbox-nav {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.cgi-lightbox-prev {
+  left: 24px;
+}
+
+.cgi-lightbox-next {
+  right: 24px;
+}
+
+.cgi-lightbox-nav:disabled {
+  opacity: 0.32;
+  cursor: default;
+  pointer-events: none;
 }
 
 .cgi-gallery-media {
@@ -2284,9 +2386,11 @@ a.cgi-pager-link:focus-visible {
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
-.about-meta a:hover {
-  color: var(--accent-secondary);
-  border-color: var(--accent-secondary);
+@media (hover: hover) {
+  .about-meta a:hover {
+    color: var(--accent-secondary);
+    border-color: var(--accent-secondary);
+  }
 }
 
 .about-skill-list {
@@ -2613,12 +2717,14 @@ body[data-route="not-found"] #app {
   color: var(--accent-secondary);
 }
 
-.not-found-links a:hover {
-  color: var(--text-primary);
-}
+@media (hover: hover) {
+  .not-found-links a:hover {
+    color: var(--text-primary);
+  }
 
-.not-found-links a:hover::after {
-  transform: scaleX(1);
+  .not-found-links a:hover::after {
+    transform: scaleX(1);
+  }
 }
 
 /* ==========================================================================
@@ -2982,6 +3088,22 @@ body[data-route="robotic-arm"] .site-footer {
     width: 44px;
     height: 44px;
   }
+
+  .cgi-lightbox-stage {
+    width: 96vw;
+  }
+
+  .cgi-lightbox-media {
+    height: 70vh;
+    height: 70dvh;
+  }
+
+  .cgi-lightbox-nav {
+    position: static;
+    transform: none;
+    width: 44px;
+    height: 44px;
+  }
 }
 
 body[data-route="lightspace"] #gl,
@@ -3311,13 +3433,15 @@ html.is-theme-switching *::after {
   color: var(--text-subtle);
 }
 
-:root:not([data-theme="dark"]) .brand:hover .sub {
-  color: var(--text-primary);
-}
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .brand:hover .sub {
+    color: var(--text-primary);
+  }
 
-:root:not([data-theme="dark"]) .brand:hover span:first-of-type {
-  color: #6346E8;
-  text-shadow: 0 0 10px rgba(130, 109, 246, 0.35);
+  :root:not([data-theme="dark"]) .brand:hover span:first-of-type {
+    color: #6346E8;
+    text-shadow: 0 0 10px rgba(130, 109, 246, 0.35);
+  }
 }
 
 :root:not([data-theme="dark"]) .hero h1 span {
@@ -3376,12 +3500,14 @@ html.is-theme-switching *::after {
   color: var(--text-muted);
 }
 
-:root:not([data-theme="dark"]) .not-found-links a:hover {
-  color: var(--text-primary);
-}
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .not-found-links a:hover {
+    color: var(--text-primary);
+  }
 
-:root:not([data-theme="dark"]) .not-found-links a:hover span {
-  color: var(--accent-primary);
+  :root:not([data-theme="dark"]) .not-found-links a:hover span {
+    color: var(--accent-primary);
+  }
 }
 
 /* Light Theme: About Page & General Buttons Polish */
@@ -3395,9 +3521,11 @@ html.is-theme-switching *::after {
   border-bottom-color: rgba(17, 17, 17, 0.22);
 }
 
-:root:not([data-theme="dark"]) .about-meta a:hover {
-  color: var(--accent-primary);
-  border-bottom-color: var(--accent-primary);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .about-meta a:hover {
+    color: var(--accent-primary);
+    border-bottom-color: var(--accent-primary);
+  }
 }
 
 :root:not([data-theme="dark"]) .about-skill-item,
@@ -3417,11 +3545,13 @@ html.is-theme-switching *::after {
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .btn:hover {
-  background: #FFFFFF;
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  box-shadow: none;
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .btn:hover {
+    background: #FFFFFF;
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    box-shadow: none;
+  }
 }
 
 :root:not([data-theme="dark"]) .not-found-actions .btn.on {
@@ -3430,10 +3560,12 @@ html.is-theme-switching *::after {
   color: #FFFFFF;
 }
 
-:root:not([data-theme="dark"]) .not-found-actions .btn.on:hover {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: #FFFFFF;
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .not-found-actions .btn.on:hover {
+    background: var(--accent-primary);
+    border-color: var(--accent-primary);
+    color: #FFFFFF;
+  }
 }
 
 /* Light Theme CGI Card Polish */
@@ -3442,9 +3574,11 @@ html.is-theme-switching *::after {
   box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
 }
 
-:root:not([data-theme="dark"]) .cgi-card:hover {
-  border-color: var(--accent-primary);
-  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .cgi-card:hover {
+    border-color: var(--accent-primary);
+    box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
+  }
 }
 
 :root:not([data-theme="dark"]) .cgi-thumb {
@@ -3471,11 +3605,13 @@ html.is-theme-switching *::after {
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .cgi-back-btn:hover,
-:root:not([data-theme="dark"]) a.cgi-pager-link:hover {
-  background: #FFFFFF;
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .cgi-back-btn:hover,
+  :root:not([data-theme="dark"]) a.cgi-pager-link:hover {
+    background: #FFFFFF;
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
 }
 
 :root:not([data-theme="dark"]) .cgi-meta-grid,
@@ -3506,9 +3642,11 @@ html.is-theme-switching *::after {
   box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.07);
 }
 
-:root:not([data-theme="dark"]) .cgi-gallery-item:hover {
-  border-color: rgba(99, 70, 232, 0.45);
-  box-shadow: 0 12px 26px -12px rgba(0, 0, 0, 0.12), 0 0 12px var(--accent-glow);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .cgi-gallery-item:hover {
+    border-color: rgba(99, 70, 232, 0.45);
+    box-shadow: 0 12px 26px -12px rgba(0, 0, 0, 0.12), 0 0 12px var(--accent-glow);
+  }
 }
 
 :root:not([data-theme="dark"]) .cgi-gallery-media {
@@ -3516,20 +3654,29 @@ html.is-theme-switching *::after {
   border-bottom: var(--border-hairline);
 }
 
-:root:not([data-theme="dark"]) .nav nav a:hover,
 :root:not([data-theme="dark"]) .nav nav a.active {
   color: var(--text-primary);
   text-shadow: none;
 }
 
-:root:not([data-theme="dark"]) .nav nav a:hover .idx,
 :root:not([data-theme="dark"]) .nav nav a.active .idx {
   color: var(--accent-primary);
 }
 
-:root:not([data-theme="dark"]) .btn-hero:hover {
-  color: var(--accent-primary);
-  text-shadow: none;
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .nav nav a:hover {
+    color: var(--text-primary);
+    text-shadow: none;
+  }
+
+  :root:not([data-theme="dark"]) .nav nav a:hover .idx {
+    color: var(--accent-primary);
+  }
+
+  :root:not([data-theme="dark"]) .btn-hero:hover {
+    color: var(--accent-primary);
+    text-shadow: none;
+  }
 }
 
 :root:not([data-theme="dark"]) code {
@@ -3554,24 +3701,19 @@ html.is-theme-switching *::after {
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .controls button:hover,
-:root:not([data-theme="dark"]) .filter-btn:hover {
-  background: #FFFFFF;
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .controls button:hover,
+  :root:not([data-theme="dark"]) .filter-btn:hover {
+    background: #FFFFFF;
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+  }
 }
 
 :root:not([data-theme="dark"]) .controls button.on,
 :root:not([data-theme="dark"]) .filter-btn.active {
   background: #111111;
   border-color: #111111;
-  color: #FFFFFF;
-}
-
-:root:not([data-theme="dark"]) .controls button.on:hover,
-:root:not([data-theme="dark"]) .filter-btn.active:hover {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
   color: #FFFFFF;
 }
 
@@ -3624,13 +3766,20 @@ html.is-theme-switching *::after {
   box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.12);
 }
 
-:root:not([data-theme="dark"]) button.hud-toggle:hover,
 :root:not([data-theme="dark"]) button.hud-toggle:focus-visible,
-:root:not([data-theme="dark"]) button.back-to-top:hover,
 :root:not([data-theme="dark"]) button.back-to-top:focus-visible {
   background: #FFFFFF;
   color: var(--accent-primary);
   border-color: var(--accent-primary);
+}
+
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) button.hud-toggle:hover,
+  :root:not([data-theme="dark"]) button.back-to-top:hover {
+    background: #FFFFFF;
+    color: var(--accent-primary);
+    border-color: var(--accent-primary);
+  }
 }
 
 :root:not([data-theme="dark"]) .card {
@@ -3642,21 +3791,8 @@ html.is-theme-switching *::after {
   background: linear-gradient(90deg, transparent, rgba(17, 17, 17, 0.12), transparent);
 }
 
-:root:not([data-theme="dark"]) .card:hover {
-  border-color: var(--accent-primary);
-  box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
-}
-
-:root:not([data-theme="dark"]) .card:hover .alloc {
-  color: var(--accent-primary);
-}
-
 :root:not([data-theme="dark"]) .card .bar i {
   background: #111111;
-}
-
-:root:not([data-theme="dark"]) .card:hover .bar i {
-  background: var(--accent-primary);
 }
 
 :root:not([data-theme="dark"]) .card-icon {
@@ -3664,14 +3800,6 @@ html.is-theme-switching *::after {
   border: var(--border-hairline);
   color: #111111;
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.12);
-}
-
-:root:not([data-theme="dark"]) .card:hover .card-icon {
-  background: #FFFFFF;
-  border-color: var(--accent-primary);
-  color: var(--accent-primary);
-  --icon-highlight: var(--accent-primary);
-  box-shadow: 0 10px 22px -8px rgba(99, 70, 232, 0.22);
 }
 
 :root:not([data-theme="dark"]) .cgi-card,
@@ -3682,8 +3810,31 @@ html.is-theme-switching *::after {
   color: var(--text-primary);
 }
 
-:root:not([data-theme="dark"]) .cgi-card:hover {
-  border-color: var(--accent-primary);
+@media (hover: hover) {
+  :root:not([data-theme="dark"]) .card:hover {
+    border-color: var(--accent-primary);
+    box-shadow: 0 14px 28px -12px rgba(0, 0, 0, 0.13);
+  }
+
+  :root:not([data-theme="dark"]) .card:hover .alloc {
+    color: var(--accent-primary);
+  }
+
+  :root:not([data-theme="dark"]) .card:hover .bar i {
+    background: var(--accent-primary);
+  }
+
+  :root:not([data-theme="dark"]) .card:hover .card-icon {
+    background: #FFFFFF;
+    border-color: var(--accent-primary);
+    color: var(--accent-primary);
+    --icon-highlight: var(--accent-primary);
+    box-shadow: 0 10px 22px -8px rgba(99, 70, 232, 0.22);
+  }
+
+  :root:not([data-theme="dark"]) .cgi-card:hover {
+    border-color: var(--accent-primary);
+  }
 }
 
 :root:not([data-theme="dark"]) button.back-to-top {
@@ -3921,8 +4072,10 @@ html.is-theme-switching *::after {
   line-height: 1;
 }
 
-.si-pip-close:hover {
-  color: var(--text-primary);
+@media (hover: hover) {
+  .si-pip-close:hover {
+    color: var(--text-primary);
+  }
 }
 
 .si-pip-canvas-wrap {
@@ -4190,7 +4343,7 @@ html.is-theme-switching *::after {
     box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.16);
   }
 
-  button:not(.on):not(.hud-sheet-handle):not(.si-pip-close):hover,
+  button:not(.on):not(.hud-sheet-handle):not(.si-pip-close):not(.cgi-lightbox-close):not(.cgi-lightbox-nav):hover,
   .btn:not(.on):hover {
     border: var(--border-hairline);
     background: var(--bg-surface);
@@ -4211,13 +4364,6 @@ html.is-theme-switching *::after {
     border: var(--border-hairline);
     color: var(--text-primary);
     box-shadow: none;
-  }
-
-  :root:not([data-theme="dark"]) .controls button.on:hover,
-  :root:not([data-theme="dark"]) .filter-btn.active:hover {
-    background: #111111;
-    border-color: #111111;
-    color: #FFFFFF;
   }
 
   .si-anim-pill:not(.is-paused):hover {

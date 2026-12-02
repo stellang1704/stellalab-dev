@@ -108,8 +108,13 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
     ndc.set(p.x, p.y);
     raycaster.setFromCamera(ndc, view.camera);
     const hit = raycaster.intersectObjects(arm.pickables, false).find((h) => isShown(h.object));
-    if (hit) inspector.select(hit.object);
-    else inspector.clear();
+    if (hit) {
+      // Keep the mobile bottom sheet open so the newly selected link's telemetry remains visible.
+      e.stopPropagation();
+      inspector.select(hit.object);
+    } else {
+      inspector.clear();
+    }
   };
   renderer.domElement.addEventListener('pointerdown', onDown);
   renderer.domElement.addEventListener('pointermove', onMove);
