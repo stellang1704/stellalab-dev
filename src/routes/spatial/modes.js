@@ -23,17 +23,18 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
 
   const syncOrbitLimits = () => {
     const aspectPull = responsiveCameraDistanceScale(camera.aspect);
+    // 71.4 m diorama has a 101 m diagonal; scale max zoom-out by 1/aspect on portrait viewports so all 4 corners fit.
+    const scanMax = Math.round(140 / Math.min(Math.max(camera.aspect, 0.45), 1.0));
+    const calMax = Math.round(14 * Math.min(aspectPull, 1.8));
     if (isModeTransitioning) {
       controls.minDistance = 2.2;
-      controls.maxDistance = Math.round(130 * Math.min(aspectPull, 2.1));
+      controls.maxDistance = scanMax;
       controls.maxPolarAngle = Math.PI * 0.55;
       return;
     }
     const inScan = state.mode === 'scan';
     controls.minDistance = inScan ? 12 : 2.2;
-    controls.maxDistance = inScan
-      ? Math.round(130 * Math.min(aspectPull, 2.1))
-      : Math.max(20, Math.ceil(20 * aspectPull));
+    controls.maxDistance = inScan ? scanMax : calMax;
     controls.maxPolarAngle = inScan ? Math.PI * 0.495 : Math.PI * 0.55;
   };
 

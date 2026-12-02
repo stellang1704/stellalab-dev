@@ -12,6 +12,7 @@ function makeMaquetteMaterial(colorHex, { roughness = 0.88, metalness = 0.04, en
     roughness,
     metalness,
     envMapIntensity,
+    fog: false,
     clippingPlanes: clippingPlanes || [],
     clipShadows: Boolean(clippingPlanes),
     polygonOffset: true,

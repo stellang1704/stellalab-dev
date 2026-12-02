@@ -9,7 +9,7 @@ export function spatialMarkup() {
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 maquette test dioramas.',
     controls: `
-      <p class="muted mono" style="margin:0 0 6px;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom<span data-mode-only="scan" hidden> · WASD/QE: fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass stick to fly</span></span></p>
+      <p class="hud-controls-hint mono"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg><span><span class="hint-fine">Drag orbit · Right-drag pan · Scroll zoom<span data-mode-only="scan" hidden> · WASD/QE fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass to fly</span></span></span></p>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Mode</span>
         <div class="row" id="si-mode"><button data-m="cal" class="on" data-tip="Move a 4.0 × 3.0 m planar target and check RMSE &amp; spans">Accuracy test</button><button data-m="scan" data-tip="Flyable 4-sector urban maquette dioramas">Diorama scan</button></div>

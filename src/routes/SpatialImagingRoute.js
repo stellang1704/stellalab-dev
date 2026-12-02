@@ -107,13 +107,13 @@ export default {
     // Nothing comes closer than the 2.2 m orbit limit, and a farther near plane gives 5x finer depth.
     const initAspect = innerWidth / Math.max(innerHeight, 1);
     const initPull = responsiveCameraDistanceScale(initAspect);
-    const camera = new THREE.PerspectiveCamera(50, initAspect, 0.5, 400);
+    const camera = new THREE.PerspectiveCamera(50, initAspect, 0.5, 500);
     camera.position.set(...scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, initPull));
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.target.set(...CAL_CAM_TARGET);
     controls.enableDamping = true;
     controls.minDistance = 2.2;
-    controls.maxDistance = Math.max(20, Math.ceil(20 * initPull));
+    controls.maxDistance = Math.round(14 * Math.min(initPull, 1.8));
     controls.maxPolarAngle = Math.PI * 0.55;
     const bloom = createBloom(renderer, scene, camera);
     const syncViewOffset = (w = innerWidth, h = innerHeight) => {

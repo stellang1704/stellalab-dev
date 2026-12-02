@@ -10,7 +10,7 @@ export function roboticMarkup() {
     title: 'Articulated Robotic Arm',
     subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, a cutaway view, and horizontal reach &amp; nominal static-moment telemetry.',
     controls: `
-      <p class="muted mono" style="margin:0 0 6px;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></p>
+      <p class="hud-controls-hint mono"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg><span><span class="hint-fine">Drag orbit · Right-drag pan · Scroll zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></span></p>
       ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="${START_ANGLES_DEG[i]}" step="1"/><output id="ra-o${i}">${START_ANGLES_DEG[i]}°</output></label>`).join('')}
       <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
       <div class="hud-cta-row">
