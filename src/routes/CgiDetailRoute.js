@@ -248,6 +248,57 @@ function setupGalleryInteractions(root, project) {
 
     let renderSeq = 0;
 
+    // Zalo-PC-style zoom & pan state: wheel zoom at cursor, drag pan when > 1x, double-click/tap toggle, pinch on touch.
+    const MAX_ZOOM = 4;
+    let zoom = 1;
+    let panX = 0;
+    let panY = 0;
+    let suppressCloseClick = false;
+
+    const clampPan = () => {
+      if (zoom <= 1.001) {
+        zoom = 1;
+        panX = 0;
+        panY = 0;
+        return;
+      }
+      const maxX = Math.max(0, (currentImg.offsetWidth * zoom - mediaEl.clientWidth) * 0.5);
+      const maxY = Math.max(0, (currentImg.offsetHeight * zoom - mediaEl.clientHeight) * 0.5);
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+    };
+
+    const applyZoom = (smooth = false) => {
+      clampPan();
+      box.classList.toggle('is-zoomed', zoom > 1);
+      mediaEl.classList.toggle('is-zoomed', zoom > 1);
+      currentImg.classList.toggle('is-zoom-anim', smooth);
+      currentImg.style.transform = zoom === 1 ? '' : `translate3d(${panX}px, ${panY}px, 0) scale(${zoom})`;
+    };
+
+    const resetZoom = (smooth = false) => {
+      zoom = 1;
+      panX = 0;
+      panY = 0;
+      applyZoom(smooth);
+    };
+
+    const zoomAt = (nextScale, clientX, clientY, smooth = false) => {
+      const clampedScale = Math.max(1, Math.min(MAX_ZOOM, nextScale));
+      if (clampedScale <= 1.01) {
+        resetZoom(smooth);
+        return;
+      }
+      const rect = mediaEl.getBoundingClientRect();
+      const px = clientX - (rect.left + rect.width * 0.5);
+      const py = clientY - (rect.top + rect.height * 0.5);
+      const ratio = clampedScale / zoom;
+      panX = px - (px - panX) * ratio;
+      panY = py - (py - panY) * ratio;
+      zoom = clampedScale;
+      applyZoom(smooth);
+    };
+
     const preloadAdjacent = (idx) => {
       const theme = getTheme();
       for (const neighbor of [idx - 1, idx + 1]) {
@@ -274,6 +325,7 @@ function setupGalleryInteractions(root, project) {
       preloadAdjacent(clamped);
 
       if (!animate) {
+        resetZoom(false);
         currentImg.src = src;
         currentImg.alt = alt;
         return;
@@ -291,6 +343,7 @@ function setupGalleryInteractions(root, project) {
         if (seq !== renderSeq || !activeLightbox) return;
         const prevImg = currentImg;
         currentImg = nextImg;
+        resetZoom(false);
         mediaEl.appendChild(nextImg);
         // Commit initial opacity: 0 before crossfading both layers simultaneously.
         nextImg.getBoundingClientRect();
@@ -311,7 +364,117 @@ function setupGalleryInteractions(root, project) {
     prevNav?.addEventListener('click', () => stepLightbox(-1));
     nextNav?.addEventListener('click', () => stepLightbox(1));
 
+    // Wheel zoom (desktop mouse & trackpad) — locks background page scroll while lightbox is open.
+    box.addEventListener('wheel', (ev) => {
+      ev.preventDefault();
+      if (!ev.deltaY) return;
+      const factor = Math.max(0.75, Math.min(1.35, Math.exp(-ev.deltaY * 0.0018)));
+      zoomAt(zoom * factor, ev.clientX, ev.clientY, false);
+    }, { passive: false });
+
+    // Double-click (desktop mouse) toggles 1x <-> 2.2x at cursor; touch uses double-tap below.
+    let lastTouchTime = 0;
+    mediaEl.addEventListener('dblclick', (ev) => {
+      if (performance.now() - lastTouchTime < 450) return;
+      if (ev.target !== currentImg) return;
+      zoomAt(zoom > 1 ? 1 : 2.2, ev.clientX, ev.clientY, true);
+    });
+
+    // Pan when zoomed > 1x (mouse & single-finger touch) + 2-finger pinch zoom + mobile double-tap.
+    const touchPts = new Map();
+    let panPointerId = null;
+    let panStartX = 0;
+    let panStartY = 0;
+    let panOriginX = 0;
+    let panOriginY = 0;
+    let didPan = false;
+    let pinchStartDist = 0;
+    let pinchStartZoom = 1;
+    let lastTapTime = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+
+    mediaEl.addEventListener('pointerdown', (ev) => {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      if (ev.pointerType !== 'mouse') {
+        touchPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (touchPts.size === 2) {
+          panPointerId = null;
+          mediaEl.classList.remove('is-panning');
+          const [a, b] = [...touchPts.values()];
+          pinchStartDist = Math.max(1, Math.hypot(b.x - a.x, b.y - a.y));
+          pinchStartZoom = zoom;
+          return;
+        }
+      }
+      if (zoom <= 1) return;
+      panPointerId = ev.pointerId;
+      panStartX = ev.clientX;
+      panStartY = ev.clientY;
+      panOriginX = panX;
+      panOriginY = panY;
+      didPan = false;
+    });
+
+    mediaEl.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType !== 'mouse' && touchPts.has(ev.pointerId)) {
+        touchPts.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+        if (touchPts.size === 2) {
+          const [a, b] = [...touchPts.values()];
+          const dist = Math.hypot(b.x - a.x, b.y - a.y);
+          zoomAt(pinchStartZoom * (dist / pinchStartDist), (a.x + b.x) * 0.5, (a.y + b.y) * 0.5, false);
+          return;
+        }
+      }
+      if (ev.pointerId !== panPointerId) return;
+      const dx = ev.clientX - panStartX;
+      const dy = ev.clientY - panStartY;
+      if (!didPan) {
+        if (Math.hypot(dx, dy) <= 4) return;
+        didPan = true;
+        // Defer capture until an actual drag starts so clicks/dblclicks keep currentImg as target.
+        mediaEl.setPointerCapture?.(ev.pointerId);
+        mediaEl.classList.add('is-panning');
+      }
+      panX = panOriginX + dx;
+      panY = panOriginY + dy;
+      applyZoom(false);
+    });
+
+    const endPointer = (ev) => {
+      const wasTouch = ev.pointerType !== 'mouse';
+      if (wasTouch) {
+        lastTouchTime = performance.now();
+        touchPts.delete(ev.pointerId);
+      }
+      if (ev.pointerId === panPointerId) {
+        panPointerId = null;
+        mediaEl.classList.remove('is-panning');
+        if (mediaEl.hasPointerCapture?.(ev.pointerId)) mediaEl.releasePointerCapture(ev.pointerId);
+        if (didPan) {
+          suppressCloseClick = true;
+          setTimeout(() => { suppressCloseClick = false; }, 0);
+        }
+      }
+      // Mobile double-tap on image toggles 1x <-> 2.2x.
+      if (wasTouch && ev.type === 'pointerup' && touchPts.size === 0 && !didPan && ev.target === currentImg) {
+        const now = performance.now();
+        if (now - lastTapTime < 300 && Math.hypot(ev.clientX - lastTapX, ev.clientY - lastTapY) < 32) {
+          lastTapTime = 0;
+          zoomAt(zoom > 1 ? 1 : 2.2, ev.clientX, ev.clientY, true);
+        } else {
+          lastTapTime = now;
+          lastTapX = ev.clientX;
+          lastTapY = ev.clientY;
+        }
+      }
+    };
+
+    mediaEl.addEventListener('pointerup', endPointer);
+    mediaEl.addEventListener('pointercancel', endPointer);
+
     box.addEventListener('click', (ev) => {
+      if (suppressCloseClick) return;
       if (
         ev.target === box ||
         ev.target.closest('.cgi-lightbox-close') ||
