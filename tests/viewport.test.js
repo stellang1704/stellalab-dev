@@ -83,14 +83,16 @@ test('isCompactOrPortrait and applyHudViewOffset keep mobile and portrait viewpo
   });
 
   applyHudViewOffset(camera, makeRoot(false), 1080, 1920);
+  applyHudViewOffset(camera, makeRoot(true), 768, 1024);
   applyHudViewOffset(camera, makeRoot(false), 768, 1024);
   applyHudViewOffset(camera, makeRoot(true), 1440, 900);
   applyHudViewOffset(camera, makeRoot(false), 1440, 900);
 
   assert.deepEqual(calls[0], [1080, 1920, 0, -86, 1080, 1920]);
   assert.deepEqual(calls[1], [768, 1024, 0, -46, 768, 1024]);
-  assert.deepEqual(calls[2], [1440, 900, 0, -41, 1440, 900]);
-  assert.deepEqual(calls[3], [1440, 900, 216, -41, 1440, 900]);
+  assert.deepEqual(calls[2], [768, 1024, 0, 148, 768, 1024]);
+  assert.deepEqual(calls[3], [1440, 900, 0, -41, 1440, 900]);
+  assert.deepEqual(calls[4], [1440, 900, 216, -41, 1440, 900]);
 });
 
 test('computeCompassAngle maps horizontal forward vector to screen-space bearing', () => {

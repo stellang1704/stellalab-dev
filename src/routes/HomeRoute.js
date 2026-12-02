@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 import { disposeObject } from '../core/SceneManager.js';
+import { attachBackToTop, renderBackToTopButton } from '../core/backToTop.js';
 import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
 import { CURSOR_FIELD, createCursorField, stepCursorField } from '../three/pointCursorField.js';
 
@@ -13,7 +14,7 @@ const HOME_CURSOR_FIELD = {
   drag: CURSOR_FIELD.drag * 0.5,
 };
 
-let scene, camera, tl, onMove, onLeave, offTheme;
+let scene, camera, tl, onMove, onLeave, offTheme, backToTop;
 
 const PROJECTS = [
   {
@@ -119,7 +120,9 @@ export default {
             <div class="bar"><i></i></div>
           </a>`
         ).join('')}
-      </section>`;
+      </section>
+      ${renderBackToTopButton('home-top-btn')}`;
+    backToTop = attachBackToTop(root, '#home-top-btn', () => root.querySelector('.pillars'));
 
     const bgHex = getBackdropHex();
     scene = new THREE.Scene();
@@ -414,6 +417,8 @@ export default {
   },
   unmount() {
     tl?.kill();
+    backToTop?.destroy();
+    backToTop = null;
     offTheme?.();
     offTheme = null;
     window.removeEventListener('pointermove', onMove);

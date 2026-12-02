@@ -2,9 +2,11 @@
 export const STAGES = ['Problem', 'Objective', 'Technical Approach', 'Implementation', 'Evaluation', 'Limitations'];
 
 export function caseStudy({ name, kicker, title, subtitle, stages, controls = '' }) {
+  const collapsed = typeof window !== 'undefined' && isCompactOrPortrait();
+  const toggleLabel = collapsed ? `${name} · Controls` : 'Minimize HUD';
   return `
-  <div class="hud-shell">
-    <button type="button" class="hud-toggle" aria-expanded="true" aria-label="Minimize HUD">
+  <div class="hud-shell${collapsed ? ' is-collapsed' : ''}">
+    <button type="button" class="hud-toggle" aria-expanded="${!collapsed}" aria-label="${toggleLabel}">
       <svg class="icon-close" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 4l8 8M12 4l-8 8" />
       </svg>
@@ -13,17 +15,22 @@ export function caseStudy({ name, kicker, title, subtitle, stages, controls = ''
         <path d="M6.5 9.5L2.5 13.5M6.5 13.5h-4v-4" />
       </svg>
       <span class="hud-toggle-label" aria-hidden="true">${name} · Controls</span>
-      <span class="hud-toggle-tip" aria-hidden="true">Minimize HUD</span>
+      <span class="hud-toggle-tip" aria-hidden="true">${toggleLabel}</span>
     </button>
     <section class="panel case">
-      <p class="kicker">${kicker}</p>
-      <h1>${title}</h1>
-      <p class="subtitle">${subtitle}</p>
-      ${controls ? `<div class="controls">${controls}</div>` : ''}
-      <div class="stages">
-        ${STAGES.map(
-          (s, i) => `<details ${i === 0 ? 'open' : ''}><summary><span>0${i + 1}</span>${s}</summary><div>${stages[s] ?? '<p class="muted">Pending.</p>'}</div></details>`,
-        ).join('')}
+      <div class="hud-sheet-bar">
+        <button type="button" class="hud-sheet-handle" aria-label="Expand or shrink controls sheet" aria-expanded="false"><span></span></button>
+      </div>
+      <div class="hud-sheet-body">
+        <p class="kicker">${kicker}</p>
+        <h1>${title}</h1>
+        <p class="subtitle">${subtitle}</p>
+        ${controls ? `<div class="controls">${controls}</div>` : ''}
+        <div class="stages">
+          ${STAGES.map(
+            (s, i) => `<details ${i === 0 ? 'open' : ''}><summary><span>0${i + 1}</span>${s}</summary><div>${stages[s] ?? '<p class="muted">Pending.</p>'}</div></details>`,
+          ).join('')}
+        </div>
       </div>
     </section>
   </div>`;
@@ -33,6 +40,10 @@ export function setHudCollapsed(shell, collapsed) {
   if (!shell) return false;
   const next = Boolean(collapsed);
   shell.classList.toggle('is-collapsed', next);
+  if (next) {
+    shell.classList.toggle('is-sheet-full', false);
+    shell.querySelector('.hud-sheet-handle')?.setAttribute('aria-expanded', 'false');
+  }
   const toggle = shell.querySelector('.hud-toggle');
   if (toggle) {
     // The accessible name repeats the visible pill text while collapsed.
@@ -50,10 +61,10 @@ export const fmt = (x, digits = 4) =>
 
 export const isCompactOrPortrait = (w = window.innerWidth, h = window.innerHeight) => w <= 900 || h > w;
 
-/** Shifts camera frustum left of the expanded desktop HUD and clear of the fixed top navbar. */
+/** Shifts camera frustum clear of the expanded HUD (left on desktop, up above the mobile sheet). */
 export function applyHudViewOffset(camera, root, w, h) {
-  const offsetY = -Math.round(h * 0.045);
   const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
+  const offsetY = w <= 900 && !hudCollapsed ? Math.round(h * 0.145) : -Math.round(h * 0.045);
   const hudW = !isCompactOrPortrait(w, h) && !hudCollapsed ? (root.querySelector('.panel.case')?.getBoundingClientRect().width || 480) : 0;
   camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
 }
@@ -301,4 +312,15 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusin', showTip, true);
   document.addEventListener('focusout', hideTip, true);
   document.addEventListener('scroll', hideTip, true);
+
+  // Mobile bottom-sheet handle (half <-> full) delegation
+  document.addEventListener('click', (e) => {
+    const handle = e.target?.closest?.('.hud-sheet-handle');
+    if (!handle) return;
+    const shell = handle.closest('.hud-shell');
+    if (!shell) return;
+    const full = shell.classList.toggle('is-sheet-full');
+    handle.setAttribute('aria-expanded', String(full));
+    window.dispatchEvent(new Event('resize'));
+  });
 }

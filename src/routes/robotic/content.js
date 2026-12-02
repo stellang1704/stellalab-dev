@@ -11,6 +11,7 @@ export function roboticMarkup() {
     subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, a cutaway view, and horizontal reach &amp; nominal static-moment telemetry.',
     controls: `
       ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="${START_ANGLES_DEG[i]}" step="1"/><output id="ra-o${i}">${START_ANGLES_DEG[i]}°</output></label>`).join('')}
+      <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Target pose</span>
         <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" data-tip="${POSE_TIPS[p]}">${POSE_LABELS[p]}</button>`).join('')}</div>
@@ -29,7 +30,6 @@ export function roboticMarkup() {
           <button id="ra-reset-stations" data-tip="Restore canonical station positions">Reset Stations</button>
         </div>
       </div>
-      <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
       <p id="ra-cutaway-note" class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)" hidden>Illustrative internals, not an engineering design.</p>
       <p class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></p>
       <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>

@@ -1,11 +1,12 @@
 import { gsap } from 'gsap';
 import { DEG2RAD, SCAN_SECTORS } from '../../math/spatialImagingMath.js';
 import { getTheme } from '../../core/theme.js';
+import { isCompactOrPortrait } from '../../core/ui.js';
 import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../../core/viewport.js';
 import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_DIST } from './constants.js';
 
 /** Switches between the calibration board and the diorama sectors, including the camera moves. */
-export function createModes({ root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas, animBtn, compass, hud, isAlive }) {
+export function createModes({ root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas, animBtn, compass, hud, isAlive, setPipVisible, syncViewOffset }) {
   const { drone, frustum } = rig;
   let isModeTransitioning = false;
 
@@ -61,6 +62,7 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     dioramas.setGroundTruthVisible(state.showGroundTruth);
     animBtn.classList.toggle('is-hidden', !inScan);
     compass.setVisible(inScan);
+    syncViewOffset?.();
     root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x.dataset.m === state.mode));
     const atPreset = !inScan && state.calDist === CAL_DIST;
     root.querySelectorAll('#si-tilt button').forEach((x) => x.classList.toggle('on', atPreset && +x.dataset.t === state.tilt));
@@ -110,6 +112,8 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     // Set before syncing: the tighter scan orbit limits would otherwise snap the camera at take-off.
     isModeTransitioning = wasCal || isModeTransitioning;
     frustum.group.visible = !isModeTransitioning;
+    // On compact/portrait viewports, auto-hide Z-Depth in diorama mode so it does not stack on top of the compass.
+    if (wasCal && isCompactOrPortrait(innerWidth, innerHeight)) setPipVisible?.(false);
     syncSectorVisibility();
     const dp = meta.defaultDronePose;
     // Climb clear of diorama rooftops before horizontal flight when entering from the accuracy test

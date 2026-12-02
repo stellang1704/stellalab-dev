@@ -92,7 +92,8 @@ export default {
         left: 0,
         right: wide && panel?.width ? panel.left : innerWidth,
         top: document.querySelector('header')?.getBoundingClientRect().bottom ?? 0,
-        bottom: innerHeight,
+        // Lift the framing box on portrait screens so the arm + table sit visually centered instead of hugging the bottom edge.
+        bottom: wide ? innerHeight : Math.round(innerHeight * 0.84),
       };
     };
     Object.assign(view, { camera, controls });

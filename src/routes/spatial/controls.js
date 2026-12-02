@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { assessResolutionRisk, CAL_DIST, RES_PRESETS } from './constants.js';
 
 /** Wires the HUD buttons and sliders, including the high-resolution warning dialog. */
-export function bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud }) {
+export function bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud, setPipVisible }) {
   const { pip, animBtn } = monitor;
   const { altSlider, strideSlider, strideOut } = hud;
   let confirmedHighRes = false;
@@ -44,10 +44,7 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
       b.classList.toggle('on', state.showGroundTruth);
       dioramas.setGroundTruthVisible(state.showGroundTruth);
     } else if (b.id === 'si-pip-toggle') {
-      state.showPip = !state.showPip;
-      b.classList.toggle('on', state.showPip);
-      pip.classList.toggle('is-hidden', !state.showPip);
-      if (state.showPip) scanner.redrawMonitor();
+      setPipVisible(!state.showPip);
     }
   });
 
@@ -67,9 +64,7 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
   });
 
   pip.querySelector('#si-pip-close').addEventListener('click', () => {
-    state.showPip = false;
-    pip.classList.add('is-hidden');
-    root.querySelector('#si-pip-toggle').classList.remove('on');
+    setPipVisible(false);
   });
 
   root.querySelector('#si-sector').addEventListener('click', (e) => {

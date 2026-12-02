@@ -4,7 +4,7 @@ import { disposeObject } from '../core/SceneManager.js';
 import { createHeldKeys } from '../core/heldKeys.js';
 import { renderRouteErrorMarkup } from '../core/notFoundView.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
-import { applyHudViewOffset, createWasdCompass } from '../core/ui.js';
+import { applyHudViewOffset, createWasdCompass, isCompactOrPortrait } from '../core/ui.js';
 import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../core/viewport.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
@@ -116,9 +116,37 @@ export default {
     controls.maxDistance = Math.max(20, Math.ceil(20 * initPull));
     controls.maxPolarAngle = Math.PI * 0.55;
     const bloom = createBloom(renderer, scene, camera);
+    const syncViewOffset = (w = innerWidth, h = innerHeight) => {
+      if (!isCompactOrPortrait(w, h)) {
+        applyHudViewOffset(camera, root, w, h);
+        return;
+      }
+      const shell = root.querySelector('.hud-shell');
+      const sheetOpen = w <= 900 && shell && !shell.classList.contains('is-collapsed');
+      const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
+      const top = sheetOpen
+        ? headerBottom
+        : (root.querySelector('.hud-toggle')?.getBoundingClientRect().bottom ?? headerBottom);
+      const blRect = monitor.bottomLeft.getBoundingClientRect();
+      const bottom = sheetOpen
+        ? Math.round(h * 0.56)
+        : (blRect.height > 0 ? blRect.top : h);
+      // Diorama plinth sits below target.y, so lift scan mode slightly instead of nudging down like cal mode.
+      const bias = state.mode === 'scan' ? h * 0.045 : -h * 0.035;
+      const offsetY = Math.round(h * 0.5 - (top + bottom) * 0.5 + bias);
+      camera.setViewOffset(w, h, 0, offsetY, w, h);
+    };
+    const setPipVisible = (visible) => {
+      state.showPip = visible;
+      monitor.pip.classList.toggle('is-hidden', !visible);
+      root.querySelector('#si-pip-toggle')?.classList.toggle('on', visible);
+      if (visible) scanner.redrawMonitor();
+      syncViewOffset();
+    };
+    monitor.onLayoutChange = () => syncViewOffset();
     const modes = createModes({
       root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas,
-      animBtn: monitor.animBtn, compass, hud, isAlive,
+      animBtn: monitor.animBtn, compass, hud, isAlive, setPipVisible, syncViewOffset,
     });
     cleanup.push(() => controls.dispose(), () => bloom.dispose(), () => modes.dispose());
 
@@ -143,7 +171,7 @@ export default {
         if (!modes.isTransitioning && state.mode === 'scan' && state.sector === meta.id) scanner.scan();
       },
     });
-    bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud });
+    bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud, setPipVisible });
 
     const { keys, dispose: disposeKeys } = createHeldKeys({ skipInputs: true });
     const applyTheme = createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas, marker });
@@ -157,7 +185,7 @@ export default {
       scene,
       camera,
       resize: (w, h) => {
-        applyHudViewOffset(camera, root, w, h);
+        syncViewOffset(w, h);
         modes.syncOrbitLimits();
         bloom.setSize(w, h);
         scanner.syncCloudAppearance();

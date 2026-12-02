@@ -32,8 +32,9 @@ export function attachBackToTop(root, buttonSelector, getAnchor) {
     const btnWidth = topBtn.offsetWidth || 42;
     const rect = anchor ? anchor.getBoundingClientRect() : null;
     const fitsSide = Boolean(rect) && window.innerWidth > 900 && rect.right + 16 + btnWidth <= window.innerWidth - 16;
+    const scrollable = window.scrollY > 120 || document.documentElement.scrollHeight > window.innerHeight + 120;
 
-    root.classList.toggle('has-back-to-top-pad', !fitsSide);
+    root.classList.toggle('has-back-to-top-pad', !fitsSide && scrollable);
     topBtn.classList.remove('is-stacked');
 
     if (!fitsSide) {

@@ -26,11 +26,13 @@ export function createMonitor(root) {
       <span class="si-pip-bar" aria-hidden="true"></span>
       <span id="si-pip-far" title="Farthest depth">–</span>
     </div>`;
+  let onLayoutChange = null;
   const imageBtn = pip.querySelector('.si-pip-canvas-wrap');
   imageBtn.addEventListener('click', () => {
     const expanded = pip.classList.toggle('is-expanded');
     imageBtn.setAttribute('aria-expanded', String(expanded));
     imageBtn.setAttribute('aria-label', expanded ? 'Shrink depth image' : 'Enlarge depth image');
+    onLayoutChange?.();
   });
   pipRow.appendChild(pip);
 
@@ -93,5 +95,14 @@ export function createMonitor(root) {
     pip.querySelector('#si-pip-far').textContent = `${stats.maxDepth.toFixed(1)} m`;
   };
 
-  return { bottomLeft, pipRow, pip, animBtn, draw };
+  return {
+    bottomLeft,
+    pipRow,
+    pip,
+    animBtn,
+    draw,
+    set onLayoutChange(fn) {
+      onLayoutChange = fn;
+    },
+  };
 }
