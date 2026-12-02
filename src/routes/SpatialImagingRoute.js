@@ -4,7 +4,7 @@ import { disposeObject } from '../core/SceneManager.js';
 import { createHeldKeys } from '../core/heldKeys.js';
 import { renderRouteErrorMarkup } from '../core/notFoundView.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
-import { applyHudViewOffset, createWasdCompass, isCompactOrPortrait, setSmoothViewOffset } from '../core/ui.js';
+import { applyHudViewOffset, createWasdCompass, isCompactOrPortrait } from '../core/ui.js';
 import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../core/viewport.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
@@ -124,17 +124,13 @@ export default {
       const shell = root.querySelector('.hud-shell');
       const sheetOpen = w <= 900 && shell && !shell.classList.contains('is-collapsed');
       const headerBottom = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-      const top = sheetOpen || w <= 900
+      const topObstacleBottom = sheetOpen || w <= 900
         ? headerBottom
         : (root.querySelector('.hud-toggle')?.getBoundingClientRect().bottom ?? headerBottom);
       const blRect = monitor.bottomLeft.getBoundingClientRect();
-      const bottom = sheetOpen
-        ? Math.round(h * 0.6)
-        : (blRect.height > 0 ? blRect.top : h);
-      // Diorama plinth sits below target.y; when the mobile sheet is open, keep cal centered in the upper band too.
-      const bias = state.mode === 'scan' ? h * 0.045 : (sheetOpen ? h * 0.015 : -h * 0.035);
-      const offsetY = Math.round(h * 0.5 - (top + bottom) * 0.5 + bias);
-      setSmoothViewOffset(camera, w, h, 0, offsetY);
+      const bottomObstacleTop = blRect.height > 0 ? blRect.top : h;
+      const biasY = state.mode === 'scan' ? h * 0.045 : (sheetOpen ? h * 0.015 : -h * 0.035);
+      applyHudViewOffset(camera, root, w, h, { topObstacleBottom, bottomObstacleTop, biasY });
     };
     const setPipVisible = (visible) => {
       state.showPip = visible;

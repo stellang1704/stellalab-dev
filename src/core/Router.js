@@ -1,6 +1,6 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
-import { isCompactOrPortrait, setHudCollapsed } from './ui.js';
+import { getHudRevealTargets, isCompactOrPortrait, setHudCollapsed } from './hudShell.js';
 import { getCgiProjectBySlug } from '../data/cgiProjects.js';
 import { renderRouteErrorMarkup } from './notFoundView.js';
 
@@ -167,11 +167,8 @@ export class Router {
   async _swap(path) {
     const getRevealTargets = () => {
       if (!this.root) return [];
-      const hudShell = typeof this.root.querySelector === 'function' ? this.root.querySelector('.hud-shell') : null;
-      if (hudShell?.children?.length) {
-        const extras = typeof this.root.querySelectorAll === 'function' ? [...this.root.querySelectorAll('.si-depth-pip')] : [];
-        return [...hudShell.children, ...extras];
-      }
+      const hudTargets = getHudRevealTargets(this.root);
+      if (hudTargets) return hudTargets;
       if (!this.root.children?.length) return [this.root];
       return [...this.root.children].filter((el) => !el.classList?.contains('back-to-top'));
     };

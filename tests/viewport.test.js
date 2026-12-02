@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cappedDpr, clientToNdc, responsiveCameraDistanceScale, scaleCameraFromTarget } from '../src/core/viewport.js';
-import { applyHudViewOffset, computeCompassAngle, isCompactOrPortrait, screenStickToWasd, setHudCollapsed } from '../src/core/ui.js';
+import { applyHudViewOffset, computeCompassAngle, computeHudViewOffset, isCompactOrPortrait, resolveNextSheetDetent, screenStickToWasd, setHudCollapsed } from '../src/core/ui.js';
 
 test('cappedDpr clamps devicePixelRatio to [1, max] and guards invalid values', () => {
   assert.equal(cappedDpr(1), 1);
@@ -129,4 +129,25 @@ test('responsiveCameraDistanceScale pulls back on portrait viewports and preserv
   assert.equal(responsiveCameraDistanceScale(390 / 844), 2.4);
   assert.equal(responsiveCameraDistanceScale(0), 1);
   assert.deepEqual(scaleCameraFromTarget([2, 4, 6], [0, 1, 2], 2), [4, 7, 10]);
+});
+
+test('resolveNextSheetDetent transitions cleanly between collapsed, mini, and full', () => {
+  const base = { minH: 280, maxH: 572 };
+  // Tap toggles mini <-> full
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: false, moved: false, dy: 0, startH: 280 }), 'full');
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: true, moved: true, dy: 8, startH: 572 }), 'mini');
+  // Drag up from mini -> full
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: false, moved: true, dy: -60, startH: 280 }), 'full');
+  // Drag down from mini -> collapsed
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: false, moved: true, dy: 60, startH: 280 }), 'collapsed');
+  // Drag down moderately from full -> mini; drag all the way down -> collapsed
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: true, moved: true, dy: 80, startH: 572 }), 'mini');
+  assert.equal(resolveNextSheetDetent({ ...base, wasFull: true, moved: true, dy: 430, startH: 572 }), 'collapsed');
+});
+
+test('computeHudViewOffset handles obstacle rects for compact routes', () => {
+  const collapsedCal = computeHudViewOffset({ w: 390, h: 700, hudCollapsed: true, topObstacleBottom: 71, bottomObstacleTop: 560, biasY: -25 });
+  const openScan = computeHudViewOffset({ w: 390, h: 700, hudCollapsed: false, topObstacleBottom: 71, bottomObstacleTop: 560, biasY: 32 });
+  assert.deepEqual(collapsedCal, { x: 0, y: 10 });
+  assert.deepEqual(openScan, { x: 0, y: 137 });
 });

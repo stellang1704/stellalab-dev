@@ -5,7 +5,8 @@ import { SceneManager } from './core/SceneManager.js';
 import { Router } from './core/Router.js';
 import { LoaderController } from './core/LoaderController.js';
 import { syncThemeToggleUI, toggleTheme } from './core/theme.js';
-import { setHudCollapsed } from './core/ui.js';
+import { initHudShell } from './core/hudShell.js';
+import { initTooltips } from './core/tooltips.js';
 
 inject();
 
@@ -81,6 +82,8 @@ if (typeof window !== 'undefined' && !router.isKnownRoute(window.location.pathna
 
 if (typeof document !== 'undefined') {
   syncThemeToggleUI();
+  initTooltips();
+  initHudShell(() => sm.resize?.());
   let toastTimer = null;
   const setNavOpen = (open) => {
     const header = document.querySelector('header.nav');
@@ -107,16 +110,6 @@ if (typeof document !== 'undefined') {
 
     if (e.target.closest('#theme-toggle')) {
       toggleTheme();
-      return;
-    }
-
-    const hudToggle = e.target.closest('.hud-toggle');
-    if (hudToggle) {
-      const shell = hudToggle.closest('.hud-shell');
-      if (shell) {
-        setHudCollapsed(shell, !shell.classList.contains('is-collapsed'));
-        window.dispatchEvent(new Event('resize'));
-      }
       return;
     }
 
