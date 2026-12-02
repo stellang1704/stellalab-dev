@@ -9,6 +9,7 @@ import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_DIST } from './constants.js';
 export function createModes({ root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas, animBtn, compass, hud, isAlive, setPipVisible, syncViewOffset }) {
   const { drone, frustum } = rig;
   let isModeTransitioning = false;
+  let pipAutoHidden = false;
 
   const killTransitionTweens = () => {
     gsap.killTweensOf([drone.position, camera.position, controls.target, state]);
@@ -79,6 +80,10 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
   const transitionToCal = (tiltDeg) => {
     state.tilt = tiltDeg;
     state.mode = 'cal';
+    if (pipAutoHidden) {
+      pipAutoHidden = false;
+      setPipVisible?.(true);
+    }
     killTransitionTweens();
     isModeTransitioning = true;
     scanner.clear();
@@ -114,7 +119,10 @@ export function createModes({ root, state, scene, camera, controls, floorGrid, c
     isModeTransitioning = wasCal || isModeTransitioning;
     frustum.group.visible = !isModeTransitioning;
     // On compact/portrait viewports, auto-hide Z-Depth in diorama mode so it does not stack on top of the compass.
-    if (wasCal && isCompactOrPortrait(innerWidth, innerHeight)) setPipVisible?.(false);
+    if (wasCal && state.showPip && isCompactOrPortrait(innerWidth, innerHeight)) {
+      pipAutoHidden = true;
+      setPipVisible?.(false);
+    }
     syncSectorVisibility();
     const dp = meta.defaultDronePose;
     // Climb clear of diorama rooftops before horizontal flight when entering from the accuracy test

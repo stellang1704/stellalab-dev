@@ -275,7 +275,7 @@ export default {
         title: 'Project Not Located',
         description: `The requested CGI case study <code class="not-found-path">${safePath}</code> does not exist in this catalog. Return to the CGI gallery or jump directly to an active module below.`,
         actionsHtml: `
-          <a class="btn on" href="/cgi" data-link>&larr; Back to CGI Gallery</a>
+          <a class="btn on" href="/cgi" data-link>&larr; All CGI Projects</a>
           <a class="btn" href="/" data-link>Back to Home</a>
         `,
       });
@@ -384,10 +384,10 @@ export default {
             <h2>Project Gallery</h2>
             <div class="cgi-gallery-controls">
               <button type="button" class="cgi-gallery-arrow" data-dir="-1" aria-label="Scroll gallery left">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
               </button>
               <button type="button" class="cgi-gallery-arrow" data-dir="1" aria-label="Scroll gallery right">
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" /></svg>
               </button>
             </div>
           </div>

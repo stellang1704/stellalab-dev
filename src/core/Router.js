@@ -9,7 +9,7 @@ const ROUTE_LABELS = {
   '/lightspace': 'LIGHTSPACE',
   '/spatial-imaging': 'SPATIAL IMAGING',
   '/robotic-arm': 'ROBOTIC ARM',
-  '/cgi': 'CGI PORTFOLIO',
+  '/cgi': 'CGI',
   '/about': 'ABOUT',
 };
 
@@ -18,7 +18,7 @@ const ROUTE_TITLES = {
   '/lightspace': 'Lightspace',
   '/spatial-imaging': 'Spatial Imaging',
   '/robotic-arm': 'Robotic Arm',
-  '/cgi': 'CGI Portfolio',
+  '/cgi': 'CGI',
   '/about': 'About',
 };
 
@@ -239,7 +239,7 @@ export class Router {
       if (mod.requiresWebGL && this.sm && !this.sm.renderer) {
         this.root.innerHTML = renderRouteErrorMarkup({
           title: '3D view needs WebGL',
-          description: 'This browser could not create a WebGL context. Enable hardware acceleration or try another browser. The CGI portfolio and About pages work without it.',
+          description: 'This browser could not create a WebGL context. Enable hardware acceleration or try another browser. The CGI and About pages work without it.',
           path,
         });
         return;
@@ -300,7 +300,11 @@ export class Router {
 
     const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
-      const navLabel = ROUTE_LABELS[path] ?? (path.startsWith('/cgi/') ? ROUTE_LABELS['/cgi'] : path);
+      const navLabel =
+        ROUTE_LABELS[path] ??
+        (path.startsWith('/cgi/')
+          ? getCgiProjectBySlug(path.slice(5))?.title.toUpperCase() ?? ROUTE_LABELS['/cgi']
+          : path);
       await this.loader.trackTask(swapOrShowError, `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
     } else {
       await swapOrShowError();

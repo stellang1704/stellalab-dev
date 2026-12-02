@@ -21,8 +21,8 @@
   --text-muted: #55555A;
   --text-subtle: #6A6A72;
 
-  --border-hairline: 1px solid rgba(17, 17, 17, 0.10);
-  --border-glass: 1px solid rgba(17, 17, 17, 0.12);
+  --border-hairline: 1px solid rgba(17, 17, 17, 0.09);
+  --border-glass: var(--border-hairline);
   --border-focus: 1px solid rgba(99, 70, 232, 0.65);
 
   --accent-primary: #6346E8;          /* Violet reserved for hover & underline accents */
@@ -45,7 +45,7 @@
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-full: 9999px;
-  --shadow-hud: 0 14px 32px -12px rgba(0, 0, 0, 0.12), 0 0 0 1px rgba(17, 17, 17, 0.06);
+  --shadow-hud: 0 14px 32px -12px rgba(0, 0, 0, 0.12);
 
   --sb-thumb: rgba(17, 17, 17, 0.72);
   --sb-thumb-hover: rgba(17, 17, 17, 0.24);
@@ -66,7 +66,7 @@
   --text-subtle: #8C8C97;
 
   --border-hairline: 1px solid rgba(255, 255, 255, 0.10);
-  --border-glass: 1px solid rgba(255, 255, 255, 0.12);
+  --border-glass: var(--border-hairline);
   --border-focus: 1px solid rgba(130, 109, 246, 0.65);
 
   --accent-primary: #826DF6;          /* Electric Periwinkle / Violet */
@@ -79,7 +79,7 @@
   --status-pass: #6EE7B7;
   --status-fail: #F87171;
 
-  --shadow-hud: 0 16px 36px -8px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --shadow-hud: 0 16px 36px -8px rgba(0, 0, 0, 0.65);
 
   --sb-thumb: rgba(168, 153, 250, 0.46);
   --sb-thumb-hover: rgba(244, 244, 246, 0.42);
@@ -807,10 +807,6 @@ button.hud-toggle:focus-visible .hud-toggle-tip {
   display: inline;
 }
 
-.hud-shell.is-collapsed .hud-toggle-tip {
-  display: none;
-}
-
 .stages details {
   border-top: var(--border-hairline);
   padding: 12px 0;
@@ -939,7 +935,7 @@ button.on, .btn.on {
   padding: 4px 8px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: var(--border-hairline);
   color: var(--text-muted);
   letter-spacing: 0.01em;
   line-height: 1.35;
@@ -991,7 +987,7 @@ button.on, .btn.on {
 
 :root:not([data-theme="dark"]) .hud-tooltip {
   background: rgba(255, 255, 255, 0.98);
-  border-color: rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: var(--text-primary);
   box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.14);
 }
@@ -2206,16 +2202,6 @@ a.cgi-pager-link:focus-visible {
 /* ==========================================================================
    About Page
    ========================================================================== */
-.about-grid-bg {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background-size: clamp(96px, 8.5vw, 180px) clamp(96px, 8.5vw, 180px);
-  background-position: center top;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 0v120M60 0v120M90 0v120M0 30h120M0 60h120M0 90h120' stroke='rgba(255,255,255,0.024)' stroke-width='1'/%3E%3Cpath d='M0 0h120v120H0z' fill='none' stroke='rgba(130,109,246,0.1)' stroke-width='1'/%3E%3Cpath d='M0 0h5M0 0v5M115 0h5M120 0v5M0 115v5M0 120h5M115 120h5M120 115v5' stroke='rgba(169,155,255,0.24)' stroke-width='1.1'/%3E%3Ccircle cx='60' cy='60' r='1' fill='rgba(169,155,255,0.22)'/%3E%3C/svg%3E");
-}
-
 .about {
   position: relative;
   z-index: 2;
@@ -2839,8 +2825,12 @@ body[data-route="robotic-arm"] .site-footer {
 
   .site-footer {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
+    align-items: center;
+    text-align: center;
+    gap: 4px;
+    padding: 16px max(18px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(18px, env(safe-area-inset-left));
+    font-size: 10px;
+    letter-spacing: 0.04em;
   }
 }
 
@@ -3477,7 +3467,7 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .cgi-back-btn,
 :root:not([data-theme="dark"]) .cgi-pager-link {
   background: #FFFFFF;
-  border-color: rgba(17, 17, 17, 0.13);
+  border: var(--border-hairline);
   color: var(--text-primary);
 }
 
@@ -3491,7 +3481,7 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .cgi-meta-grid,
 :root:not([data-theme="dark"]) .cgi-specs-card {
   background: #FFFFFF;
-  border-color: rgba(17, 17, 17, 0.08);
+  border: var(--border-hairline);
   box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.07);
 }
 
@@ -3560,7 +3550,7 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .controls button,
 :root:not([data-theme="dark"]) .filter-btn {
   background: #FFFFFF;
-  border-color: rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: var(--text-primary);
 }
 
@@ -3629,7 +3619,7 @@ html.is-theme-switching *::after {
 :root:not([data-theme="dark"]) .theme-toggle-tip,
 :root:not([data-theme="dark"]) .copy-toast {
   background: rgba(255, 255, 255, 0.96);
-  border-color: rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: var(--text-primary);
   box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.12);
 }
@@ -3644,7 +3634,7 @@ html.is-theme-switching *::after {
 }
 
 :root:not([data-theme="dark"]) .card {
-  border-color: rgba(17, 17, 17, 0.13);
+  border: var(--border-hairline);
   box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.08);
 }
 
@@ -3671,7 +3661,7 @@ html.is-theme-switching *::after {
 
 :root:not([data-theme="dark"]) .card-icon {
   background: #FFFFFF;
-  border: 1px solid rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: #111111;
   box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.12);
 }
@@ -3698,12 +3688,8 @@ html.is-theme-switching *::after {
 
 :root:not([data-theme="dark"]) button.back-to-top {
   background: var(--bg-surface);
-  border-color: rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: var(--text-primary);
-}
-
-:root:not([data-theme="dark"]) .about-grid-bg {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cpath d='M30 0v120M60 0v120M90 0v120M0 30h120M0 60h120M0 90h120' stroke='rgba(17,17,17,0.03)' stroke-width='1'/%3E%3Cpath d='M0 0h120v120H0z' fill='none' stroke='rgba(17,17,17,0.085)' stroke-width='1'/%3E%3Cpath d='M0 0h5M0 0v5M115 0h5M120 0v5M0 115v5M0 120h5M115 120h5M120 115v5' stroke='rgba(17,17,17,0.22)' stroke-width='1.1'/%3E%3Ccircle cx='60' cy='60' r='1' fill='rgba(17,17,17,0.20)'/%3E%3C/svg%3E");
 }
 
 :root:not([data-theme="dark"]) .cgi-dot-bg {
@@ -3712,7 +3698,7 @@ html.is-theme-switching *::after {
 
 :root:not([data-theme="dark"]) .si-depth-pip {
   background: rgba(255, 255, 255, 0.92);
-  border-color: rgba(17, 17, 17, 0.14);
+  border: var(--border-hairline);
   color: var(--text-primary);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
 }
@@ -3994,7 +3980,8 @@ html.is-theme-switching *::after {
   }
 
   .si-depth-pip.is-expanded {
-    width: min(240px, calc(100vw - 150px));
+    /* On phones (<= 560px) Info & Controls shrinks to a 44px icon (14 + 12 + 44 + 14 = 84px). */
+    width: min(280px, calc(100vw - 84px - env(safe-area-inset-left) - env(safe-area-inset-right)));
   }
 
   .si-pip-title {
@@ -4203,7 +4190,7 @@ html.is-theme-switching *::after {
     box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.16);
   }
 
-  button:not(.on):hover,
+  button:not(.on):not(.hud-sheet-handle):not(.si-pip-close):hover,
   .btn:not(.on):hover {
     border: var(--border-hairline);
     background: var(--bg-surface);
@@ -4213,7 +4200,7 @@ html.is-theme-switching *::after {
 
   .controls button:not(.on):hover {
     background: rgba(255, 255, 255, 0.04);
-    border-color: rgba(255, 255, 255, 0.12);
+    border: var(--border-hairline);
     color: var(--text-muted);
     box-shadow: none;
   }
@@ -4221,7 +4208,7 @@ html.is-theme-switching *::after {
   :root:not([data-theme="dark"]) .controls button:not(.on):hover,
   :root:not([data-theme="dark"]) .filter-btn:not(.active):hover {
     background: #FFFFFF;
-    border-color: rgba(17, 17, 17, 0.14);
+    border: var(--border-hairline);
     color: var(--text-primary);
     box-shadow: none;
   }
@@ -4291,7 +4278,16 @@ html.is-theme-switching *::after {
     left: auto;
     right: max(14px, env(safe-area-inset-right));
     bottom: max(14px, env(safe-area-inset-bottom));
+    min-width: 38px;
+    min-height: 38px;
+    height: 38px;
+    padding: 0 11px;
+    gap: 7px;
     z-index: 56;
+  }
+
+  .hud-shell.is-collapsed .hud-toggle-label {
+    font-size: 11px;
   }
 
   .si-bottom-left {
@@ -4422,5 +4418,30 @@ html.is-theme-switching *::after {
   body:has(.hud-shell:not(.is-collapsed)) .wasd-compass {
     opacity: 0;
     pointer-events: none;
+  }
+}
+
+@media (max-width: 560px) {
+  body:has(.si-depth-pip.is-expanded) .hud-shell.is-collapsed button.hud-toggle {
+    width: 38px;
+    padding: 0;
+    gap: 0;
+  }
+
+  body:has(.si-depth-pip.is-expanded) .hud-shell.is-collapsed .hud-toggle-label {
+    display: none;
+  }
+}
+
+@media (max-width: 430px) {
+  /* Flight compass with Q/E elevation bar is ~180px wide; shrink Info & Controls to a 38px icon so they never clip. */
+  body:has(.wasd-compass--flight:not([hidden])) .hud-shell.is-collapsed button.hud-toggle {
+    width: 38px;
+    padding: 0;
+    gap: 0;
+  }
+
+  body:has(.wasd-compass--flight:not([hidden])) .hud-shell.is-collapsed .hud-toggle-label {
+    display: none;
   }
 }

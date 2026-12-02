@@ -260,7 +260,7 @@ function animateCgiEntrance(targets, yOffset, duration) {
 
 export default {
   id: 'cgi',
-  title: 'CGI Portfolio',
+  title: 'CGI',
   mount({ root, sm }) {
     let currentCategory = 'All';
 

@@ -14,7 +14,7 @@ export function escapeHtml(str) {
 
 export function renderNotFoundMarkup({ kicker, title, description, actionsHtml }) {
   return `
-    <div class="about-grid-bg" aria-hidden="true"></div>
+    <div class="cgi-dot-bg" aria-hidden="true"></div>
     <section class="not-found-wrap">
       <div class="panel not-found-panel">
         <p class="kicker">${kicker}</p>
@@ -38,7 +38,7 @@ export function renderNotFoundMarkup({ kicker, title, description, actionsHtml }
 /** Panel shown when a route cannot be displayed; a plain link forces a full reload. */
 export function renderRouteErrorMarkup({ title, description, path }) {
   return `
-    <div class="about-grid-bg" aria-hidden="true"></div>
+    <div class="cgi-dot-bg" aria-hidden="true"></div>
     <section class="not-found-wrap">
       <div class="panel not-found-panel" role="alert">
         <p class="kicker">ERR // Module Unavailable</p>

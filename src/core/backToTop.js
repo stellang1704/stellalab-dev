@@ -6,7 +6,7 @@
 export function renderBackToTopButton(id) {
   return `
     <button type="button" class="back-to-top" id="${id}" aria-label="Back to top">
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M8 13V3M3.5 7.5L8 3l4.5 4.5" />
       </svg>
       <span class="back-to-top-tip" aria-hidden="true">Back to top</span>

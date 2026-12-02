@@ -7,18 +7,20 @@ export function caseStudy({ name, kicker, title, subtitle, stages, controls = ''
   const collapsed = typeof window !== 'undefined' && isCompactOrPortrait();
   const collapsedLabel = 'Info & Controls';
   const toggleLabel = collapsed ? collapsedLabel : 'Minimize HUD';
+  const tipLabel = collapsed ? 'Expand HUD' : 'Minimize HUD';
   return `
   <div class="hud-shell${collapsed ? ' is-collapsed' : ''}">
     <button type="button" class="hud-toggle" aria-expanded="${!collapsed}" aria-label="${toggleLabel}">
-      <svg class="icon-close" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <svg class="icon-close" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M4 4l8 8M12 4l-8 8" />
       </svg>
-      <svg class="icon-expand" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M9.5 6.5L13.5 2.5M9.5 2.5h4v4" />
-        <path d="M6.5 9.5L2.5 13.5M6.5 13.5h-4v-4" />
+      <svg class="icon-expand" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M2 5h2M8 5h6M2 11h6M12 11h2" />
+        <circle cx="6" cy="5" r="2" />
+        <circle cx="10" cy="11" r="2" />
       </svg>
       <span class="hud-toggle-label" aria-hidden="true">${collapsedLabel}</span>
-      <span class="hud-toggle-tip" aria-hidden="true">${toggleLabel}</span>
+      <span class="hud-toggle-tip" aria-hidden="true">${tipLabel}</span>
     </button>
     <section class="panel case">
       <div class="hud-sheet-bar">
@@ -54,7 +56,7 @@ export function setHudCollapsed(shell, collapsed) {
     toggle.setAttribute('aria-expanded', String(!next));
     toggle.setAttribute('aria-label', label);
     const tip = toggle.querySelector('.hud-toggle-tip');
-    if (tip) tip.textContent = label;
+    if (tip) tip.textContent = next ? 'Expand HUD' : 'Minimize HUD';
   }
   return next;
 }
@@ -315,10 +317,11 @@ if (typeof document !== 'undefined') {
     }
     return tipEl;
   };
-  const displayTip = (btn) => {
+  const displayTip = (btn, text = btn.dataset.tip) => {
+    if (!text) return;
     activeBtn = btn;
     const el = ensureTip();
-    el.textContent = btn.dataset.tip;
+    el.textContent = text;
     el.classList.add('is-visible');
     const r = btn.getBoundingClientRect();
     const tw = el.offsetWidth;
@@ -356,18 +359,20 @@ if (typeof document !== 'undefined') {
     if (holdTip.shown) hideTip();
     holdTip = null;
   };
+  const TOUCH_TIP_SEL = 'button[data-tip], button.hud-toggle, button.back-to-top, button.theme-toggle';
   document.addEventListener('pointerdown', (e) => {
     suppressNextClick = false;
     if (e.pointerType === 'mouse') return;
     clearHoldTip();
-    const btn = e.target?.closest?.('button[data-tip]');
-    if (!btn || !btn.dataset.tip) return;
+    const btn = e.target?.closest?.(TOUCH_TIP_SEL);
+    const tipText = btn?.dataset.tip || btn?.querySelector('.hud-toggle-tip')?.textContent || btn?.getAttribute('aria-label');
+    if (!btn || !tipText) return;
     const state = { id: e.pointerId, x: e.clientX, y: e.clientY, shown: false, timer: 0 };
     state.timer = setTimeout(() => {
       if (holdTip !== state) return;
       state.shown = true;
       suppressNextClick = true;
-      displayTip(btn);
+      displayTip(btn, tipText);
     }, 380);
     holdTip = state;
   }, true);
@@ -384,7 +389,7 @@ if (typeof document !== 'undefined') {
   }, true);
   document.addEventListener('pointercancel', clearHoldTip, true);
   document.addEventListener('contextmenu', (e) => {
-    if ((holdTip || suppressNextClick) && e.target?.closest?.('button[data-tip]')) e.preventDefault();
+    if ((holdTip || suppressNextClick) && e.target?.closest?.(TOUCH_TIP_SEL)) e.preventDefault();
   }, true);
   document.addEventListener('click', (e) => {
     if (!suppressNextClick) return;
@@ -474,4 +479,25 @@ if (typeof document !== 'undefined') {
     const shell = handle?.closest('.hud-shell');
     if (shell) setSheetFull(shell, !shell.classList.contains('is-sheet-full'));
   });
+
+  // Mobile: a clean tap on the 3D canvas dismisses the open bottom sheet (orbit drags keep it open).
+  let glTap = null;
+  document.addEventListener('pointerdown', (e) => {
+    if (window.innerWidth > 900 || e.target?.id !== 'gl') {
+      glTap = null;
+      return;
+    }
+    const shell = document.querySelector('.hud-shell:not(.is-collapsed)');
+    glTap = shell ? { id: e.pointerId, x: e.clientX, y: e.clientY, shell } : null;
+  });
+  document.addEventListener('pointerup', (e) => {
+    if (!glTap || e.pointerId !== glTap.id) return;
+    const t = glTap;
+    glTap = null;
+    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6 && !t.shell.classList.contains('is-collapsed')) {
+      setHudCollapsed(t.shell, true);
+      window.dispatchEvent(new Event('resize'));
+    }
+  });
+  document.addEventListener('pointercancel', () => { glTap = null; });
 }
