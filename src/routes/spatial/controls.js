@@ -1,120 +1,56 @@
-import { gsap } from 'gsap';
-import { Vector3 } from 'three';
-import { assessResolutionRisk, CAL_DIST, RES_PRESETS } from './constants.js';
+import { assessResolutionRisk, RES_PRESETS } from './constants.js';
 
-/** Wires the HUD buttons and sliders, including the high-resolution warning dialog. */
-export function bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud, setPipVisible }) {
+/** Thin DOM input adapter forwarding Spatial HUD events to the Spatial Session module. */
+export function bindControls({ root, state, renderer, monitor, scanner, session }) {
   const { pip, animBtn } = monitor;
-  const { altSlider, strideSlider, strideOut } = hud;
+  const strideSlider = root.querySelector('#si-stride');
+  const strideOut = root.querySelector('#si-stride-o');
   let confirmedHighRes = false;
-
-  /** Re-runs the accuracy test for the current target pose. */
-  const retest = () => {
-    scanner.calibrate();
-    scanner.renderMetrics();
-    modes.syncSectorVisibility();
-  };
 
   root.querySelector('#si-tilt').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
-    state.calDist = CAL_DIST; // the presets are the 5 m reference poses
-    state.tilt = +b.dataset.t;
-    if (state.mode === 'scan') modes.transitionToCal(state.tilt);
-    else retest();
+    if (b) session.setTargetPreset(+b.dataset.t);
   });
 
   for (const [id, key] of [['dist', 'calDist'], ['angle', 'tilt']]) {
     root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
-      state[key] = +e.target.value;
-      retest();
+      session.setTargetParam(key, +e.target.value);
     });
   }
 
-  root.querySelector('#si-wrong-depth').addEventListener('click', () => {
-    state.wrongDepth = !state.wrongDepth;
-    retest();
-  });
+  root.querySelector('#si-wrong-depth').addEventListener('click', () => session.toggleWrongDepth());
 
   root.querySelector('#si-overlays').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    if (b.id === 'si-wire-toggle') {
-      state.showGroundTruth = !state.showGroundTruth;
-      b.classList.toggle('on', state.showGroundTruth);
-      dioramas.setGroundTruthVisible(state.showGroundTruth);
-    } else if (b.id === 'si-pip-toggle') {
-      setPipVisible(!state.showPip);
-    }
+    if (b.id === 'si-wire-toggle') session.setGroundTruth(!state.showGroundTruth);
+    else if (b.id === 'si-pip-toggle') session.setPipVisible(!state.showPip, { manual: true });
   });
 
   root.querySelector('#si-style').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
-    state.hologram = b.dataset.style === 'holo';
-    modes.syncHologram();
+    if (b) session.setHologram(b.dataset.style === 'holo');
   });
 
-  animBtn.addEventListener('click', () => {
-    state.animPaused = !state.animPaused;
-    animBtn.classList.toggle('is-paused', state.animPaused);
-    animBtn.setAttribute('aria-pressed', String(state.animPaused));
-    animBtn.querySelector('.si-anim-label').textContent = state.animPaused ? 'Resume Anim' : 'Pause Anim';
-    if (!state.animPaused && state.mode === 'scan') scanner.scan();
-  });
-
-  pip.querySelector('#si-pip-close').addEventListener('click', () => {
-    setPipVisible(false);
-  });
+  animBtn.addEventListener('click', () => session.toggleAnimPaused());
+  pip.querySelector('#si-pip-close').addEventListener('click', () => session.setPipVisible(false, { manual: true }));
 
   root.querySelector('#si-sector').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (!b) return;
-    modes.activateScanSector(b.dataset.s);
+    if (b) session.activateScanSector(b.dataset.s);
   });
 
   root.querySelector('#si-mode').addEventListener('click', (e) => {
     const b = e.target.closest('button');
     if (!b) return;
-    root.querySelectorAll('#si-mode button').forEach((x) => x.classList.toggle('on', x === b));
-    if (b.dataset.m === 'cal') {
-      modes.transitionToCal(state.tilt);
-    } else {
-      modes.activateScanSector(state.sector);
-    }
+    if (b.dataset.m === 'cal') session.transitionToCal(state.tilt);
+    else session.activateScanSector(state.sector);
   });
 
-  // These sliders only show in diorama mode. Each cancels just its own part of a running transition.
-  const applyScanInput = () => {
-    hud.syncControlsUI();
-    scanner.scan();
-  };
-
-  altSlider.addEventListener('input', (e) => {
-    gsap.killTweensOf(rig.drone.position, 'y');
-    const climb = new Vector3(0, +e.target.value - rig.drone.position.y, 0);
-    dioramas.moveDrone(state.sector, rig.drone.position, climb);
-    applyScanInput();
-  });
-
-  for (const id of ['pitch', 'yaw']) {
-    root.querySelector(`#si-${id}`).addEventListener('input', (e) => {
-      gsap.killTweensOf(state, id);
-      state[id] = +e.target.value;
-      applyScanInput();
-    });
+  root.querySelector('#si-alt').addEventListener('input', (e) => session.setAltitude(+e.target.value));
+  for (const axis of ['pitch', 'yaw']) {
+    root.querySelector(`#si-${axis}`).addEventListener('input', (e) => session.setGimbal(axis, +e.target.value));
   }
-
-  const applyResolution = (resIdx) => {
-    scanner.setResolution(resIdx);
-    hud.syncControlsUI();
-    if (state.mode === 'cal') {
-      scanner.calibrate(state.tilt);
-      scanner.renderMetrics();
-    } else {
-      scanner.scan();
-    }
-  };
 
   const showResolutionWarning = (nextIdx, message) => {
     root.querySelector('.si-res-modal')?.remove();
@@ -145,7 +81,7 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
       modal.remove();
       if (act === 'go') {
         confirmedHighRes = true;
-        applyResolution(nextIdx);
+        session.applyResolution(nextIdx);
       } else {
         strideSlider.value = prevIdx;
         strideOut.textContent = prevPreset.label;
@@ -163,6 +99,6 @@ export function bindControls({ root, state, renderer, monitor, rig, scanner, mod
       showResolutionWarning(nextIdx, risk);
       return;
     }
-    applyResolution(nextIdx);
+    session.applyResolution(nextIdx);
   });
 }

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { resolvePipAutoVisibility } from '../src/routes/spatial/session.js';
 import {
   SCAN_SECTORS,
   intrinsicsFromFov,
@@ -103,4 +104,22 @@ test('backProjectDepthBuffer matches backProject followed by transformPoint', ()
     assert.equal(count * 3, expected.length);
     assert.deepEqual(points.subarray(0, count * 3), Float32Array.from(expected));
   }
+});
+
+test('resolvePipAutoVisibility auto-hides Z-Depth in compact scan mode and restores on return to cal', () => {
+  // Desktop never auto-hides
+  assert.deepEqual(
+    resolvePipAutoVisibility({ fromMode: 'cal', toMode: 'scan', showPip: true, pipAutoHidden: false, compact: false }),
+    { showPip: true, pipAutoHidden: false, changed: false },
+  );
+  // Mobile hides on cal -> scan and restores on scan -> cal
+  const hid = resolvePipAutoVisibility({ fromMode: 'cal', toMode: 'scan', showPip: true, pipAutoHidden: false, compact: true });
+  assert.deepEqual(hid, { showPip: false, pipAutoHidden: true, changed: true });
+  const restored = resolvePipAutoVisibility({ fromMode: 'scan', toMode: 'cal', showPip: hid.showPip, pipAutoHidden: hid.pipAutoHidden, compact: true });
+  assert.deepEqual(restored, { showPip: true, pipAutoHidden: false, changed: true });
+  // Manually hidden PiP stays hidden when returning to cal
+  assert.deepEqual(
+    resolvePipAutoVisibility({ fromMode: 'scan', toMode: 'cal', showPip: false, pipAutoHidden: false, compact: true }),
+    { showPip: false, pipAutoHidden: false, changed: false },
+  );
 });

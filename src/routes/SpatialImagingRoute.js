@@ -15,12 +15,11 @@ import { createDioramas } from './spatial/dioramas.js';
 import { createDroneRig } from './spatial/droneRig.js';
 import { createEnvironment } from './spatial/environment.js';
 import { createFlight } from './spatial/flight.js';
-import { createFlightHud } from './spatial/flightHud.js';
 import { createHeadingMarker } from './spatial/headingMarker.js';
-import { createModes } from './spatial/modes.js';
 import { createMonitor } from './spatial/monitor.js';
 import { createBloom } from './spatial/rendering.js';
 import { createScanner } from './spatial/scanner.js';
+import { createSpatialSession, createSpatialState } from './spatial/session.js';
 import { createSceneTheme } from './spatial/theme.js';
 
 /**
@@ -69,39 +68,17 @@ export default {
     const rig = createDroneRig(scene);
     cleanup.push(() => dioramas.dispose(), () => rig.dispose());
 
-    const state = {
-      mode: 'cal',
-      sector: 'fi',
-      tilt: 0,
-      alt: 1.5,
-      calDist: CAL_DIST,
-      wrongDepth: false,
-      hologram: true,
-      pitch: 0,
-      yaw: 0,
-      resIndex: 1,
-      stride: 1,
-      showGroundTruth: true,
-      showPip: true,
-      animPaused: false,
-      calib: {},
-      lastCount: 0,
-    };
+    const state = createSpatialState();
     const compass = createWasdCompass({ vertical: true });
     compass.el.classList.add('wasd-compass--stacked');
     monitor.bottomLeft.insertBefore(compass.el, monitor.pip);
-    const hud = createFlightHud({ root, state, rig });
+    let session = null;
     const scanner = createScanner({
       renderer, scene, rig, state, monitor, floorGrid, calPlane, excluded,
-      occluders: dioramas.occluders, setCalibrationPose: hud.setCalibrationPose,
+      occluders: dioramas.occluders, setCalibrationPose: () => session?.setCalibrationPose(),
       setTargetLabel: target.setLabel,
     });
     cleanup.push(() => scanner.dispose());
-
-    // Mount calibration validation (0° and 30° at stride = 1)
-    scanner.calibrate(30);
-    scanner.calibrate(0);
-    scanner.renderMetrics();
 
     // ── camera & controls ──
     // Nothing comes closer than the 2.2 m orbit limit, and a farther near plane gives 5x finer depth.
@@ -132,19 +109,17 @@ export default {
       const biasY = state.mode === 'scan' ? h * 0.045 : (sheetOpen ? h * 0.015 : -h * 0.035);
       applyHudViewOffset(camera, root, w, h, { topObstacleBottom, bottomObstacleTop, biasY });
     };
-    const setPipVisible = (visible) => {
-      state.showPip = visible;
-      monitor.pip.classList.toggle('is-hidden', !visible);
-      root.querySelector('#si-pip-toggle')?.classList.toggle('on', visible);
-      if (visible) scanner.redrawMonitor();
-      syncViewOffset();
-    };
     monitor.onLayoutChange = () => syncViewOffset();
-    const modes = createModes({
+    session = createSpatialSession({
       root, state, scene, camera, controls, floorGrid, calPlane, rig, scanner, dioramas,
-      animBtn: monitor.animBtn, compass, hud, isAlive, setPipVisible, syncViewOffset,
+      monitor, compass, isAlive, syncViewOffset,
     });
-    cleanup.push(() => controls.dispose(), () => bloom.dispose(), () => modes.dispose());
+    cleanup.push(() => controls.dispose(), () => bloom.dispose(), () => session.dispose());
+
+    // Mount calibration validation (0° and 30° at stride = 1)
+    scanner.calibrate(30);
+    scanner.calibrate(0);
+    scanner.renderMetrics();
 
     // Load drone.glb & 4-sector .glb dioramas from public/models/spatial/
     // Decoders live until unmount so that Retry can still decode.
@@ -154,7 +129,7 @@ export default {
       root,
       isAlive,
       onLoaded: () => {
-        if (state.mode === 'cal') hud.setCalibrationPose();
+        if (state.mode === 'cal') session.setCalibrationPose();
         rig.applyGimbal(state);
       },
     });
@@ -163,16 +138,16 @@ export default {
       root,
       isAlive,
       onLoaded: (meta) => {
-        modes.syncSectorVisibility();
-        if (!modes.isTransitioning && state.mode === 'scan' && state.sector === meta.id) scanner.scan();
+        session.syncSectorVisibility();
+        if (!session.isTransitioning && state.mode === 'scan' && state.sector === meta.id) scanner.scan();
       },
     });
-    bindControls({ root, state, renderer, monitor, rig, scanner, modes, dioramas, hud, setPipVisible });
+    bindControls({ root, state, renderer, monitor, scanner, session });
 
     const { keys, dispose: disposeKeys } = createHeldKeys({ skipInputs: true });
     const applyTheme = createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBorder, rig, scanner, dioramas, marker });
     applyTheme(getTheme());
-    cleanup.push(disposeKeys, onThemeChange((theme) => { applyTheme(theme); modes.syncHologram(); }));
+    cleanup.push(disposeKeys, onThemeChange((theme) => { applyTheme(theme); session.syncHologram(); }));
 
     await droneReady;
     if (!alive) return;
@@ -182,7 +157,7 @@ export default {
       camera,
       resize: (w, h) => {
         syncViewOffset(w, h);
-        modes.syncOrbitLimits();
+        session.syncOrbitLimits();
         bloom.setSize(w, h);
         scanner.syncCloudAppearance();
       },
@@ -190,7 +165,7 @@ export default {
         if (getTheme() === 'dark' && state.mode === 'scan') bloom.render();
         else renderer.render(scene, camera);
       },
-      update: createFlight({ state, camera, controls, rig, keys, compass, dioramas, scanner, modes, hud, marker }),
+      update: createFlight({ state, camera, controls, rig, keys, compass, dioramas, scanner, modes: session, hud: session, marker }),
     });
   },
   unmount() {
