@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { clientToNdc } from '../../core/viewport.js';
-import { snapToBreadboardGrid, STATION_CONSTRAINTS, validateStationPlacement } from '../../math/roboticArmFK.js';
-import { labelStations } from './constants.js';
+import { snapToBreadboardGrid, STATION_CONSTRAINTS } from '../../math/roboticArmFK.js';
 
 /** Three.js raycasts hidden objects too: covers taken off, and fallback parts behind a loaded model. */
 function isShown(object) {
@@ -10,11 +9,11 @@ function isShown(object) {
 }
 
 /**
- * Station drag-to-snap plus arm link picking on a clean left click.
- * Create it before OrbitControls so that grabbing a pedestal can disable orbiting first;
+ * Pure pointer & raycast adapter for station dragging and arm link picking.
+ * Create it before OrbitControls so grabbing a pedestal disables orbiting first;
  * `view.camera` and `view.controls` are filled in afterwards.
  */
-export function createPointerControls({ root, renderer, view, angles, arm, stations, motion, inspector }) {
+export function createPointerControls({ root, renderer, view, arm, stations, motion, inspector }) {
   let snapEnabled = true;
   root.querySelector('#ra-snap-toggle').addEventListener('click', (e) => {
     snapEnabled = e.currentTarget.classList.toggle('on');
@@ -45,8 +44,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       dragPointerId = e.pointerId;
       dragLastValid = [...draggingStation.pos];
       dragStartPos = [...draggingStation.pos];
-      // The jaws let go before the station moves out from between them.
-      if (motion.activePose === draggingStation.id) motion.releaseJaws();
+      motion.beginStationDrag(draggingStation.id);
       view.controls.enabled = false;
       // Keeps move and release events coming when the pointer leaves the canvas.
       renderer.domElement.setPointerCapture(e.pointerId);
@@ -85,21 +83,9 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     stations.show(draggingStation, candPos);
     stations.ring.position.set(nx, 0.006, nz);
 
-    // Cheap placement and reach check only; the path is planned once, on release (see onUp).
-    const check = validateStationPlacement(
-      draggingStation.id,
-      candPos,
-      stations.othersThan(draggingStation.id),
-      undefined,
-      { armDeg: [...angles], held: motion.activePose === draggingStation.id },
-    );
-    stations.ring.material.color.setHex(check.valid ? 0x6ee7b7 : 0xf87171);
-    if (check.valid) {
-      dragLastValid = candPos;
-      motion.setWarning('');
-    } else {
-      motion.setWarning(labelStations(check.message));
-    }
+    const valid = motion.previewStationDrag(draggingStation, candPos);
+    stations.ring.material.color.setHex(valid ? 0x6ee7b7 : 0xf87171);
+    if (valid) dragLastValid = candPos;
   };
 
   const onUp = (e) => {
@@ -111,18 +97,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       view.controls.enabled = true;
       renderer.domElement.style.cursor = '';
       stations.ring.visible = false;
-      st.pos = [...dragLastValid];
-      stations.show(st, dragLastValid);
-      motion.setWarning('');
-      if (motion.activePose === st.id) {
-        const error = motion.animateToPose(st.id);
-        if (error) {
-          // Never leave the tracked station in a spot the arm cannot reach: put it back.
-          st.pos = [...dragStartPos];
-          stations.show(st, dragStartPos);
-          motion.setWarning(`${error.replace(/\.$/, '')} — station moved back.`);
-        }
-      }
+      motion.commitStationDrag(st, dragLastValid, dragStartPos);
       return;
     }
     const start = downPt;

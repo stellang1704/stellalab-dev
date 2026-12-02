@@ -105,3 +105,10 @@ export function zoomOutLimit(camera, target, area) {
     });
   });
 }
+
+/** Keeps orbit target and camera above the y = 0 optical breadboard surface. */
+export function clampOrbitToTable(camera, controls, minCameraY = 0.08) {
+  if (controls.target.y < minCameraY) controls.target.y = minCameraY;
+  const dist = Math.max(camera.position.distanceTo(controls.target), 1e-4);
+  controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((minCameraY - controls.target.y) / dist, -1, 1));
+}

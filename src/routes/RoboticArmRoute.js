@@ -9,13 +9,12 @@ import { createArm } from './robotic/arm.js';
 import { buildOpticalBreadboard } from './robotic/breadboard.js';
 import { roboticMarkup } from './robotic/content.js';
 import { createEnvironment } from './robotic/environment.js';
-import { frameWorkcell, zoomOutLimit } from './robotic/framing.js';
+import { clampOrbitToTable, frameWorkcell, zoomOutLimit } from './robotic/framing.js';
 import { createInspector } from './robotic/inspector.js';
 import { loadRobotModels } from './robotic/models.js';
 import { createMotion } from './robotic/motion.js';
 import { buildKinematicOverlays } from './robotic/overlays.js';
 import { createPointerControls } from './robotic/pointer.js';
-import { createReadout } from './robotic/readout.js';
 import { createStations } from './robotic/stations.js';
 import { bindOverlayToggles } from './robotic/toggles.js';
 
@@ -66,13 +65,12 @@ export default {
       applyTheme(theme);
       inspector.retint();
     }));
-    const update = createReadout({ arm, angles, overlays, inspector });
-    const motion = createMotion({ root, angles, arm, stations, overlays, update });
+    const motion = createMotion({ root, angles, arm, stations, overlays, inspector });
     cleanup.push(() => motion.dispose());
     bindOverlayToggles({ root, arm, overlays });
 
     const view = {};
-    const pointer = createPointerControls({ root, renderer, view, angles, arm, stations, motion, inspector });
+    const pointer = createPointerControls({ root, renderer, view, arm, stations, motion, inspector });
     cleanup.push(() => pointer.dispose());
     const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.05, 100);
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -98,11 +96,6 @@ export default {
     };
     Object.assign(view, { camera, controls });
     cleanup.push(() => controls.dispose());
-    const clampOrbitToTable = () => {
-      if (controls.target.y < MIN_CAMERA_Y) controls.target.y = MIN_CAMERA_Y;
-      const dist = Math.max(camera.position.distanceTo(controls.target), 1e-4);
-      controls.maxPolarAngle = Math.acos(THREE.MathUtils.clamp((MIN_CAMERA_Y - controls.target.y) / dist, -1, 1));
-    };
 
     // Decoders live until unmount so that Retry can still decode.
     const { loader, draco } = createGltfLoader(loadingManager);
@@ -117,16 +110,16 @@ export default {
       onArmLoaded: () => {
         inspector.clear();
         applyTheme(getTheme());
-        update(false);
+        motion.update(false);
       },
     });
 
-    update(false);
+    motion.update(false);
     sm.setView({
       scene,
       camera,
       update: () => {
-        clampOrbitToTable();
+        clampOrbitToTable(camera, controls, MIN_CAMERA_Y);
         controls.update();
       },
       resize: (w, h) => {
@@ -138,10 +131,10 @@ export default {
     // After setView, which sets the aspect and the panel offset that the framing measures against.
     frameWorkcell(camera, controls, freeArea());
     limitZoom();
-    clampOrbitToTable();
+    clampOrbitToTable(camera, controls, MIN_CAMERA_Y);
 
     await modelsReady;
-    if (alive) update();
+    if (alive) motion.update();
   },
   unmount() {
     // Newest first, so listeners and tweens stop before the scene they touch is disposed.

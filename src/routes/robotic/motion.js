@@ -1,5 +1,19 @@
 import { gsap } from 'gsap';
-import { clampJointSweep, computeGripHalfWidth, endEffectorPosition, GRIP_HALF_GAP, motionTiming, planStationPose, samplePoseTrajectory } from '../../math/roboticArmFK.js';
+import { setRouteMetrics } from '../../core/telemetry.js';
+import { fmt } from '../../core/ui.js';
+import {
+  ARM_SPEC,
+  clampJointSweep,
+  computeGripHalfWidth,
+  endEffectorPosition,
+  GRIP_HALF_GAP,
+  motionTiming,
+  planStationPose,
+  samplePoseTrajectory,
+  START_ANGLES_DEG,
+  validateStationPlacement,
+  VALIDATION_CONFIGS_DEG,
+} from '../../math/roboticArmFK.js';
 import { D2R, labelStations, PAYLOAD_GRIP, TRAJ_MAX_PTS } from './constants.js';
 
 /** Extra half gap (m) that takes the jaws clear of a payload. */
@@ -7,10 +21,38 @@ const JAW_CLEARANCE = 0.025;
 /** Half gap (m) while the arm waits above a station. */
 const OPEN_HALF_GAP = 0.062;
 
-/** Joint sliders, pose buttons, station reset and the animated, collision-checked motion between poses. */
-export function createMotion({ root, angles, arm, stations, overlays, update }) {
+/**
+ * Deep Workcell Controller module.
+ * Owns joint angles, FK validation & HUD readout, pose/gripper animation, and station drag
+ * validation/rollback behind one intent-level interface.
+ */
+export function createMotion({ root, angles, arm, stations, overlays, inspector }) {
   let poseTween = null;
   let gripTween = null;
+
+  let validationMax = 0;
+  for (const cfg of VALIDATION_CONFIGS_DEG) {
+    cfg.forEach((d, i) => (angles[i] = d));
+    arm.setAngles(angles);
+    validationMax = Math.max(validationMax, arm.measure(cfg).e);
+  }
+  START_ANGLES_DEG.forEach((d, i) => (angles[i] = d));
+  arm.setAngles(angles);
+
+  const update = (pushTrail = false) => {
+    arm.setAngles(angles);
+    const m = arm.measure(angles);
+    overlays.updateKinematics(m.rad);
+    if (pushTrail) overlays.pushTrailPoint(m.pFK);
+    document.getElementById('ra-metrics').innerHTML = `
+      <tr><td>P_FK (pure JS)</td><td>${m.pFK.map((x) => x.toFixed(4)).join(', ')}</td></tr>
+      <tr><td>P_three (matrixWorld)</td><td>${m.pThree.map((x) => x.toFixed(4)).join(', ')}</td></tr>
+      <tr><td>e = ‖P_FK − P_three‖₂</td><td class="${m.e <= 1e-5 ? 'pass' : 'fail'}">${fmt(m.e)} m</td></tr>
+      <tr><td>max e (${VALIDATION_CONFIGS_DEG.length} configs)</td><td class="${validationMax <= 1e-5 ? 'pass' : 'fail'}">${fmt(validationMax)} m</td></tr>`;
+    ARM_SPEC.joints.forEach((_, i) => { document.getElementById(`ra-o${i}`).textContent = `${Math.round(angles[i])}°`; });
+    inspector.refresh();
+    setRouteMetrics('robotic-arm', { anglesDeg: [...angles], pFK: m.pFK, pThree: m.pThree, fkError: m.e, fkErrorValidationMax: validationMax });
+  };
 
   const warnEl = root.querySelector('#ra-station-warn');
   const setWarning = (msg) => {
@@ -130,12 +172,35 @@ export function createMotion({ root, angles, arm, stations, overlays, update }) 
   });
 
   return {
-    get activePose() {
-      return activePose;
+    update,
+    beginStationDrag(stationId) {
+      if (activePose === stationId) releaseJaws();
     },
-    animateToPose,
-    releaseJaws,
-    setWarning,
+    previewStationDrag(station, candPos) {
+      const check = validateStationPlacement(
+        station.id,
+        candPos,
+        stations.othersThan(station.id),
+        undefined,
+        { armDeg: [...angles], held: activePose === station.id },
+      );
+      setWarning(check.valid ? '' : labelStations(check.message));
+      return check.valid;
+    },
+    commitStationDrag(station, lastValidPos, startPos) {
+      station.pos = [...lastValidPos];
+      stations.show(station, lastValidPos);
+      setWarning('');
+      if (activePose === station.id) {
+        const error = animateToPose(station.id);
+        if (error) {
+          // Never leave the tracked station in a spot the arm cannot reach: put it back.
+          station.pos = [...startPos];
+          stations.show(station, startPos);
+          setWarning(`${error.replace(/\.$/, '')} — station moved back.`);
+        }
+      }
+    },
     dispose() {
       poseTween?.kill();
       gripTween?.kill();
