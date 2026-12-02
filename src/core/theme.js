@@ -52,14 +52,23 @@ export function toggleTheme() {
   const reducedMotion =
     typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-  if (typeof document !== 'undefined' && typeof document.startViewTransition === 'function' && !reducedMotion) {
+  if (
+    typeof document !== 'undefined' &&
+    typeof document.startViewTransition === 'function' &&
+    document.visibilityState === 'visible' &&
+    !reducedMotion
+  ) {
     document.documentElement.classList.add('is-theme-switching');
     const transition = document.startViewTransition(() => {
       applyTheme(next);
     });
-    transition.finished.finally(() => {
-      document.documentElement.classList.remove('is-theme-switching');
-    });
+    transition.ready?.catch(() => {});
+    transition.updateCallbackDone?.catch(() => {});
+    transition.finished
+      .catch(() => {})
+      .finally(() => {
+        document.documentElement.classList.remove('is-theme-switching');
+      });
     return next;
   }
 

@@ -5,9 +5,6 @@ import { SENSOR } from './constants.js';
 export function createMonitor(root) {
   const bottomLeft = document.createElement('div');
   bottomLeft.className = 'si-bottom-left';
-  const pipRow = document.createElement('div');
-  pipRow.className = 'si-pip-row';
-  bottomLeft.appendChild(pipRow);
   root.appendChild(bottomLeft);
 
   // Floating 2D Z-Depth Sensor Feed monitor
@@ -34,9 +31,9 @@ export function createMonitor(root) {
     imageBtn.setAttribute('aria-label', expanded ? 'Shrink depth image' : 'Enlarge depth image');
     onLayoutChange?.();
   });
-  pipRow.appendChild(pip);
+  bottomLeft.appendChild(pip);
 
-  // Floating viewport toggle for Diorama traffic animation & live re-scan
+  // Floating top-left toggle for Diorama traffic animation & live re-scan (stays visible while HUD is open)
   const animBtn = document.createElement('button');
   animBtn.id = 'si-anim-toggle';
   animBtn.type = 'button';
@@ -44,7 +41,7 @@ export function createMonitor(root) {
   animBtn.setAttribute('aria-pressed', 'false');
   animBtn.dataset.tip = 'Pause or resume diorama traffic animation and live re-scan';
   animBtn.innerHTML = `<span class="si-anim-dot" aria-hidden="true"></span><span class="si-anim-label">Pause Anim</span>`;
-  pipRow.appendChild(animBtn);
+  root.appendChild(animBtn);
 
   const pipCanvas = pip.querySelector('#si-depth-canvas');
   const pipCtx = pipCanvas.getContext('2d');
@@ -97,7 +94,6 @@ export function createMonitor(root) {
 
   return {
     bottomLeft,
-    pipRow,
     pip,
     animBtn,
     draw,

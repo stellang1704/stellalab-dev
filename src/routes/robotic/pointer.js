@@ -27,11 +27,12 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
   const hitPt = new THREE.Vector3();
   let downPt = null;
   let draggingStation = null;
+  let dragPointerId = null;
   let dragLastValid = null;
   let dragStartPos = null;
 
   const onDown = (e) => {
-    if (e.button !== 0 || e.target !== renderer.domElement) {
+    if (draggingStation || e.button !== 0 || e.target !== renderer.domElement) {
       downPt = null;
       return;
     }
@@ -41,6 +42,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
     const stHit = raycaster.intersectObjects(stations.pickables, false)[0];
     if (stHit?.object?.userData?.stationId) {
       draggingStation = stations.byId[stHit.object.userData.stationId];
+      dragPointerId = e.pointerId;
       dragLastValid = [...draggingStation.pos];
       dragStartPos = [...draggingStation.pos];
       // The jaws let go before the station moves out from between them.
@@ -60,7 +62,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
 
   const onMove = (e) => {
     if (!draggingStation || !draggingStation.obj) {
-      if (e.target === renderer.domElement && stations.pickables.length > 0) {
+      if (e.pointerType === 'mouse' && e.target === renderer.domElement && stations.pickables.length > 0) {
         const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
         ndc.set(p.x, p.y);
         raycaster.setFromCamera(ndc, view.camera);
@@ -69,6 +71,7 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
       }
       return;
     }
+    if (e.pointerId !== dragPointerId) return;
     const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
     ndc.set(p.x, p.y);
     raycaster.setFromCamera(ndc, view.camera);
@@ -101,8 +104,10 @@ export function createPointerControls({ root, renderer, view, angles, arm, stati
 
   const onUp = (e) => {
     if (draggingStation) {
+      if (e && e.pointerId !== dragPointerId) return;
       const st = draggingStation;
       draggingStation = null;
+      dragPointerId = null;
       view.controls.enabled = true;
       renderer.domElement.style.cursor = '';
       stations.ring.visible = false;

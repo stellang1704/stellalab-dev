@@ -157,7 +157,8 @@ function setupGalleryInteractions(root, project) {
   let dragged = false;
 
   const onPointerDown = (e) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Touch uses native momentum scrolling; only desktop mouse drags scrollLeft manually.
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
     isDown = true;
     dragged = false;
     startX = e.clientX;

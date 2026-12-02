@@ -1,9 +1,12 @@
+import { gsap } from 'gsap';
+
 /** Shared HTML helpers for the 6-stage case-study layout. */
 export const STAGES = ['Problem', 'Objective', 'Technical Approach', 'Implementation', 'Evaluation', 'Limitations'];
 
 export function caseStudy({ name, kicker, title, subtitle, stages, controls = '' }) {
   const collapsed = typeof window !== 'undefined' && isCompactOrPortrait();
-  const toggleLabel = collapsed ? `${name} · Controls` : 'Minimize HUD';
+  const collapsedLabel = 'Info & Controls';
+  const toggleLabel = collapsed ? collapsedLabel : 'Minimize HUD';
   return `
   <div class="hud-shell${collapsed ? ' is-collapsed' : ''}">
     <button type="button" class="hud-toggle" aria-expanded="${!collapsed}" aria-label="${toggleLabel}">
@@ -14,7 +17,7 @@ export function caseStudy({ name, kicker, title, subtitle, stages, controls = ''
         <path d="M9.5 6.5L13.5 2.5M9.5 2.5h4v4" />
         <path d="M6.5 9.5L2.5 13.5M6.5 13.5h-4v-4" />
       </svg>
-      <span class="hud-toggle-label" aria-hidden="true">${name} · Controls</span>
+      <span class="hud-toggle-label" aria-hidden="true">${collapsedLabel}</span>
       <span class="hud-toggle-tip" aria-hidden="true">${toggleLabel}</span>
     </button>
     <section class="panel case">
@@ -61,12 +64,39 @@ export const fmt = (x, digits = 4) =>
 
 export const isCompactOrPortrait = (w = window.innerWidth, h = window.innerHeight) => w <= 900 || h > w;
 
+const viewOffsetTweens = new WeakMap();
+
+/** Smoothly eases camera view-offset changes on HUD/mode toggles; applies instantly on mount or resize. */
+export function setSmoothViewOffset(camera, w, h, x, y) {
+  const prev = viewOffsetTweens.get(camera);
+  prev?.tween?.kill();
+  const v = camera.view;
+  const reduced = typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const canEase = !reduced && v && v.fullWidth === w && v.fullHeight === h
+    && (Math.abs(v.offsetX - x) >= 1 || Math.abs(v.offsetY - y) >= 1);
+  if (!canEase) {
+    viewOffsetTweens.delete(camera);
+    camera.setViewOffset(w, h, x, y, w, h);
+    return;
+  }
+  const cur = { x: v.offsetX, y: v.offsetY };
+  const tween = gsap.to(cur, {
+    x,
+    y,
+    duration: 0.24,
+    ease: 'power2.out',
+    onUpdate: () => camera.setViewOffset(w, h, Math.round(cur.x), Math.round(cur.y), w, h),
+    onComplete: () => viewOffsetTweens.delete(camera),
+  });
+  viewOffsetTweens.set(camera, { tween });
+}
+
 /** Shifts camera frustum clear of the expanded HUD (left on desktop, up above the mobile sheet). */
 export function applyHudViewOffset(camera, root, w, h) {
   const hudCollapsed = root.querySelector('.hud-shell')?.classList.contains('is-collapsed');
-  const offsetY = w <= 900 && !hudCollapsed ? Math.round(h * 0.145) : -Math.round(h * 0.045);
+  const offsetY = w <= 900 && !hudCollapsed ? Math.round(h * 0.175) : -Math.round(h * 0.045);
   const hudW = !isCompactOrPortrait(w, h) && !hudCollapsed ? (root.querySelector('.panel.case')?.getBoundingClientRect().width || 480) : 0;
-  camera.setViewOffset(w, h, Math.round(hudW * 0.45), offsetY, w, h);
+  setSmoothViewOffset(camera, w, h, Math.round(hudW * 0.45), offsetY);
 }
 
 /** Projects a horizontal world forward vector onto the camera screen plane (deg clockwise from screen up). */
@@ -285,10 +315,7 @@ if (typeof document !== 'undefined') {
     }
     return tipEl;
   };
-  const showTip = (e) => {
-    const btn = e.target?.closest?.('button[data-tip]');
-    if (!btn || !btn.dataset.tip) return;
-    if (e.type === 'pointerover' && window.matchMedia?.('(hover: none)').matches) return;
+  const displayTip = (btn) => {
     activeBtn = btn;
     const el = ensureTip();
     el.textContent = btn.dataset.tip;
@@ -300,6 +327,13 @@ if (typeof document !== 'undefined') {
     const top = r.top - th - 8 >= 8 ? r.top - th - 8 : r.bottom + 8;
     el.style.left = `${Math.round(left)}px`;
     el.style.top = `${Math.round(top)}px`;
+  };
+  const showTip = (e) => {
+    const btn = e.target?.closest?.('button[data-tip]');
+    if (!btn || !btn.dataset.tip) return;
+    if (e.type === 'pointerover' && (e.pointerType !== 'mouse' || window.matchMedia?.('(hover: none)').matches)) return;
+    if (e.type === 'focusin' && !btn.matches?.(':focus-visible')) return;
+    displayTip(btn);
   };
   const hideTip = (e) => {
     if (!tipEl || !activeBtn) return;
@@ -313,14 +347,131 @@ if (typeof document !== 'undefined') {
   document.addEventListener('focusout', hideTip, true);
   document.addEventListener('scroll', hideTip, true);
 
-  // Mobile bottom-sheet handle (half <-> full) delegation
+  // Touch long-press: hold a button to inspect its tooltip; release hides it without firing click.
+  let holdTip = null;
+  let suppressNextClick = false;
+  const clearHoldTip = () => {
+    if (!holdTip) return;
+    clearTimeout(holdTip.timer);
+    if (holdTip.shown) hideTip();
+    holdTip = null;
+  };
+  document.addEventListener('pointerdown', (e) => {
+    suppressNextClick = false;
+    if (e.pointerType === 'mouse') return;
+    clearHoldTip();
+    const btn = e.target?.closest?.('button[data-tip]');
+    if (!btn || !btn.dataset.tip) return;
+    const state = { id: e.pointerId, x: e.clientX, y: e.clientY, shown: false, timer: 0 };
+    state.timer = setTimeout(() => {
+      if (holdTip !== state) return;
+      state.shown = true;
+      suppressNextClick = true;
+      displayTip(btn);
+    }, 380);
+    holdTip = state;
+  }, true);
+  document.addEventListener('pointermove', (e) => {
+    if (!holdTip || e.pointerId !== holdTip.id) return;
+    if (Math.hypot(e.clientX - holdTip.x, e.clientY - holdTip.y) > 10) clearHoldTip();
+  }, true);
+  document.addEventListener('pointerup', (e) => {
+    clearHoldTip();
+    if (e.pointerType !== 'mouse') {
+      const btn = e.target?.closest?.('button, .btn');
+      if (btn) requestAnimationFrame(() => btn.blur());
+    }
+  }, true);
+  document.addEventListener('pointercancel', clearHoldTip, true);
+  document.addEventListener('contextmenu', (e) => {
+    if ((holdTip || suppressNextClick) && e.target?.closest?.('button[data-tip]')) e.preventDefault();
+  }, true);
   document.addEventListener('click', (e) => {
-    const handle = e.target?.closest?.('.hud-sheet-handle');
-    if (!handle) return;
-    const shell = handle.closest('.hud-shell');
-    if (!shell) return;
-    const full = shell.classList.toggle('is-sheet-full');
-    handle.setAttribute('aria-expanded', String(full));
+    if (!suppressNextClick) return;
+    suppressNextClick = false;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  }, true);
+
+  // Mobile bottom-sheet 3-detent drag + tap (collapsed <-> mini 40dvh <-> full)
+  let sheetDrag = null;
+  const setSheetFull = (shell, full) => {
+    shell.classList.toggle('is-sheet-full', full);
+    shell.querySelector('.hud-sheet-handle')?.setAttribute('aria-expanded', String(full));
     window.dispatchEvent(new Event('resize'));
+  };
+  document.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const bar = e.target?.closest?.('.hud-sheet-bar');
+    if (!bar) return;
+    const shell = bar.closest('.hud-shell');
+    const panel = shell?.querySelector('.panel.case');
+    if (!shell || !panel) return;
+    const minH = Math.round(window.innerHeight * 0.4);
+    const maxH = Math.max(minH + 60, window.innerHeight - 128);
+    sheetDrag = {
+      id: e.pointerId,
+      bar,
+      shell,
+      panel,
+      toggle: shell.querySelector('button.hud-toggle'),
+      startY: e.clientY,
+      startH: panel.getBoundingClientRect().height,
+      minH,
+      maxH,
+      moved: false,
+    };
+    bar.setPointerCapture?.(e.pointerId);
+  });
+  document.addEventListener('pointermove', (e) => {
+    if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+    const dy = e.clientY - sheetDrag.startY;
+    if (!sheetDrag.moved && Math.abs(dy) < 6) return;
+    if (!sheetDrag.moved) {
+      sheetDrag.moved = true;
+      sheetDrag.panel.style.transition = 'none';
+      if (sheetDrag.toggle) sheetDrag.toggle.style.transition = 'none';
+    }
+    const h = Math.max(0, Math.min(sheetDrag.maxH, Math.round(sheetDrag.startH - dy)));
+    sheetDrag.panel.style.height = `${h}px`;
+    sheetDrag.panel.style.maxHeight = `${h}px`;
+    if (sheetDrag.toggle) sheetDrag.toggle.style.bottom = `${h + 10}px`;
+  });
+  const endSheetDrag = (e) => {
+    if (!sheetDrag || e.pointerId !== sheetDrag.id) return;
+    const d = sheetDrag;
+    sheetDrag = null;
+    d.bar.releasePointerCapture?.(e.pointerId);
+    d.panel.style.transition = '';
+    d.panel.style.height = '';
+    d.panel.style.maxHeight = '';
+    if (d.toggle) {
+      d.toggle.style.transition = '';
+      d.toggle.style.bottom = '';
+    }
+    const dy = e.clientY - d.startY;
+    const wasFull = d.shell.classList.contains('is-sheet-full');
+    if (!d.moved || Math.abs(dy) < 12) {
+      setSheetFull(d.shell, !wasFull);
+      return;
+    }
+    const endH = d.startH - dy;
+    const closeThreshold = d.minH * 0.65;
+    if (endH < closeThreshold || (!wasFull && dy > 48)) {
+      setHudCollapsed(d.shell, true);
+      window.dispatchEvent(new Event('resize'));
+      return;
+    }
+    const mid = (d.minH + d.maxH) / 2;
+    const full = wasFull ? !(dy > 32 || endH < mid) : (dy < -32 || endH > mid);
+    setSheetFull(d.shell, full);
+  };
+  document.addEventListener('pointerup', endSheetDrag);
+  document.addEventListener('pointercancel', endSheetDrag);
+  document.addEventListener('click', (e) => {
+    if (e.detail !== 0) return; // keyboard activation only; pointer handled above
+    const handle = e.target?.closest?.('.hud-sheet-handle');
+    const shell = handle?.closest('.hud-shell');
+    if (shell) setSheetFull(shell, !shell.classList.contains('is-sheet-full'));
   });
 }

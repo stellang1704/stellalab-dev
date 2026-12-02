@@ -115,7 +115,7 @@ export function createTour({ scene, camera, controls, renderer, root, state, sur
   const ndc = new THREE.Vector2();
   let downPt = null;
   const onPointerMove = (e) => {
-    if (state.navMode !== 'click') { reticle.visible = false; return; }
+    if (state.navMode !== 'click' || e.pointerType !== 'mouse') { reticle.visible = false; return; }
     const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
     ndc.set(p.x, p.y);
     raycaster.setFromCamera(ndc, camera);

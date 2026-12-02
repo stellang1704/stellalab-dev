@@ -10,6 +10,7 @@ export function roboticMarkup() {
     title: 'Articulated Robotic Arm',
     subtitle: 'Studio-lit 4-DOF arm visualizer on an optical breadboard &mdash; Float64 FK/IK, draggable calibration stations, a cutaway view, and horizontal reach &amp; nominal static-moment telemetry.',
     controls: `
+      <p class="muted mono" style="margin:0 0 6px;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></p>
       ${ARM_SPEC.joints.map((j, i) => `<label>${j.name}<input type="range" data-j="${i}" min="${j.limitsDeg[0]}" max="${j.limitsDeg[1]}" value="${START_ANGLES_DEG[i]}" step="1"/><output id="ra-o${i}">${START_ANGLES_DEG[i]}°</output></label>`).join('')}
       <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
       <div class="hud-cta-row">
@@ -31,10 +32,9 @@ export function roboticMarkup() {
         </div>
       </div>
       <p id="ra-cutaway-note" class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)" hidden>Illustrative internals, not an engineering design.</p>
-      <p class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom · Drag stations</span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom · Drag stations</span></p>
       <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
       <table class="metrics" id="ra-metrics"></table>
-      <table class="metrics metrics-fit" id="ra-hud"><tr><td class="muted">Click the arm to inspect a link</td><td></td></tr></table>`,
+      <table class="metrics metrics-fit" id="ra-hud"><tr><td colspan="2" class="muted">Click the arm to inspect a link</td></tr></table>`,
     stages: {
       Problem: '<p>Articulated mechanisms chain local transforms where any frame error propagates to the end-effector, while closed housings hide how the joints are driven and static presets fail to show how workspace limits and reach reshape joint lever-arm loads.</p>',
       Objective: '<p>Build a studio-lit 4-DOF arm visualizer combining live Float64 FK validation, closed-form 4-DOF IK over draggable breadboard stations, a cutaway view with kinematic overlays, and per-link telemetry.</p>',

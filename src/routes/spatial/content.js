@@ -9,6 +9,7 @@ export function spatialMarkup() {
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud across 4 maquette test dioramas.',
     controls: `
+      <p class="muted mono" style="margin:0 0 6px;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom<span data-mode-only="scan" hidden> · WASD/QE: fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass stick to fly</span></span></p>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Mode</span>
         <div class="row" id="si-mode"><button data-m="cal" class="on" data-tip="Move a 4.0 × 3.0 m planar target and check RMSE &amp; spans">Accuracy test</button><button data-m="scan" data-tip="Flyable 4-sector urban maquette dioramas">Diorama scan</button></div>
@@ -46,7 +47,6 @@ export function spatialMarkup() {
       <label data-mode-only="scan" hidden>Gimbal pitch <input id="si-pitch" type="range" min="-90" max="30" step="1" value="0" /><output id="si-pitch-o">0°</output></label>
       <label data-mode-only="scan" hidden>Drone heading <input id="si-yaw" type="range" min="-180" max="180" step="1" value="0" /><output id="si-yaw-o">0°</output></label>
       <label>Scan resolution <input id="si-stride" type="range" min="0" max="4" step="1" value="1" /><output id="si-stride-o">320×240</output></label>
-      <p class="muted mono" style="margin:4px 0 0;font-size:11px;color:var(--text-subtle)">Controls: <span class="hint-fine">Drag: orbit · Right-drag: pan · Scroll: zoom<span data-mode-only="scan" hidden> · WASD/QE: fly</span></span><span class="hint-coarse">1-finger orbit · 2-finger pan &amp; zoom<span data-mode-only="scan" hidden> · Drag compass stick to fly</span></span></p>
       <div class="hud-section-divider" data-mode-only="cal">// GEOMETRIC ACCURACY</div>
       <table class="metrics" id="si-metrics" data-mode-only="cal"></table>`,
     stages: {

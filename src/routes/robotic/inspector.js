@@ -118,7 +118,7 @@ export function createInspector({ root, angles, arm }) {
     },
     clear() {
       deselect();
-      root.querySelector('#ra-hud').innerHTML = '<tr><td class="muted">Click the arm to inspect a link</td><td></td></tr>';
+      root.querySelector('#ra-hud').innerHTML = '<tr><td colspan="2" class="muted">Click the arm to inspect a link</td></tr>';
     },
     deselect,
     /** Rebuilds the highlight from the current materials, after a theme change. */
