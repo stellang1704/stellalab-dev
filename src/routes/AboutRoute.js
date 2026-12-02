@@ -44,7 +44,7 @@ export default {
             <span aria-hidden="true">&middot;</span>
             <span>Ho Chi Minh City, Vietnam</span>
           </div>
-          <p class="timeline">Interior Architecture (Yonsei) &rarr; Product CGI &amp; Mixed Reality &rarr; Real-Time 3D &amp; Technical Art &rarr; Imaging &amp; Light for XR</p>
+          <p class="timeline">Interior Architecture (Yonsei University) &rarr; Product CGI &amp; Mixed Reality &rarr; Real-Time 3D &amp; Technical Art &rarr; Imaging &amp; Light for XR</p>
         </div>
 
         <div class="panel">
