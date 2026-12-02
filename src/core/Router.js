@@ -1,32 +1,8 @@
 import { gsap } from 'gsap';
 import { setCurrentRoute } from './telemetry.js';
 import { getHudRevealTargets, isCompactOrPortrait, setHudCollapsed } from './hudShell.js';
-import { getCgiProjectBySlug } from '../data/cgiProjects.js';
+import { BOOT_ROUTE_TITLES, formatDocumentTitle, isHudRouteId, isValidRouteParams, resolveNavLabel } from './routeManifest.js';
 import { renderRouteErrorMarkup } from './notFoundView.js';
-
-const ROUTE_LABELS = {
-  '/': 'HOME',
-  '/lightspace': 'LIGHTSPACE',
-  '/spatial-imaging': 'SPATIAL IMAGING',
-  '/robotic-arm': 'ROBOTIC ARM',
-  '/cgi': 'CGI',
-  '/about': 'ABOUT',
-};
-
-const ROUTE_TITLES = {
-  '/': 'stellalab.dev',
-  '/lightspace': 'Lightspace',
-  '/spatial-imaging': 'Spatial Imaging',
-  '/robotic-arm': 'Robotic Arm',
-  '/cgi': 'CGI',
-  '/about': 'About',
-};
-
-const HUD_ROUTE_IDS = new Set(['lightspace', 'spatial-imaging', 'robotic-arm']);
-
-function formatDocumentTitle(pageTitle) {
-  return !pageTitle || pageTitle === 'stellalab.dev' ? 'stellalab.dev' : `${pageTitle} | stellalab.dev`;
-}
 
 /**
  * History-API SPA router supporting exact and parameterized routes (e.g. `/cgi/:slug`).
@@ -67,7 +43,7 @@ export class Router {
       });
       window.addEventListener('resize', () => {
         const nextCompact = isCompactOrPortrait();
-        if (nextCompact && !wasCompact && HUD_ROUTE_IDS.has(this.current?.id)) {
+        if (nextCompact && !wasCompact && isHudRouteId(this.current?.id)) {
           setHudCollapsed(this.root?.querySelector('.hud-shell'), true);
         }
         wasCompact = nextCompact;
@@ -105,9 +81,9 @@ export class Router {
       document.title = formatDocumentTitle('404');
       return;
     }
-    const immediate = ROUTE_TITLES[path];
+    const immediate = BOOT_ROUTE_TITLES[path];
     if (immediate) {
-      document.title = formatDocumentTitle(immediate);
+      document.title = immediate;
     }
   }
 
@@ -160,8 +136,7 @@ export class Router {
   isKnownRoute(path) {
     const { loader, params } = this._matchRoute(Router.normalize(path));
     if (loader === this.notFound) return false;
-    if (params?.slug && !getCgiProjectBySlug(params.slug)) return false;
-    return true;
+    return isValidRouteParams(params);
   }
 
   async _swap(path) {
@@ -251,7 +226,7 @@ export class Router {
         loadingManager: this.loadingManager,
       });
 
-      const isHudRoute = HUD_ROUTE_IDS.has(mod.id);
+      const isHudRoute = isHudRouteId(mod.id);
       if (isHudRoute && typeof window !== 'undefined' && isCompactOrPortrait()) {
         setHudCollapsed(this.root?.querySelector('.hud-shell'), true);
       }
@@ -297,11 +272,7 @@ export class Router {
 
     const shouldTrackLoader = this.loader && typeof this.loader.trackTask === 'function' && isKnown;
     if (shouldTrackLoader) {
-      const navLabel =
-        ROUTE_LABELS[path] ??
-        (path.startsWith('/cgi/')
-          ? getCgiProjectBySlug(path.slice(5))?.title.toUpperCase() ?? ROUTE_LABELS['/cgi']
-          : path);
+      const navLabel = resolveNavLabel(path);
       await this.loader.trackTask(swapOrShowError, `NAVIGATING // ${navLabel}`, isFirstNavigationVisit ? 0 : 150);
     } else {
       await swapOrShowError();
@@ -309,7 +280,7 @@ export class Router {
 
     if (typeof gsap !== 'undefined' && typeof document !== 'undefined') {
       const glCanvas = document.getElementById('gl');
-      const isProjectHudRoute = HUD_ROUTE_IDS.has(this.current?.id);
+      const isProjectHudRoute = isHudRouteId(this.current?.id);
 
       if (glCanvas) {
         const glTween = gsap.to(glCanvas, {

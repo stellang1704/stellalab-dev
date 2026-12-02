@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { Router } from '../src/core/Router.js';
+import { BOOT_ROUTE_TITLES, resolveNavLabel } from '../src/core/routeManifest.js';
 
 test('Router.normalize redirects /home (case-insensitive) and empty paths to /', () => {
   assert.equal(Router.normalize(''), '/');
@@ -67,4 +69,13 @@ test('a WebGL route explains itself instead of mounting without a renderer', asy
 test('a malformed percent-encoded slug is treated as unknown', () => {
   const { router } = makeRouter({ '/cgi/:slug': route() });
   assert.equal(router.isKnownRoute('/cgi/%'), false);
+});
+
+test('routeManifest matches index.html pre-paint titles and resolves dynamic CGI nav labels', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const [path, title] of Object.entries(BOOT_ROUTE_TITLES)) {
+    assert.ok(html.includes(`'${path}': '${title}'`), `Missing pre-paint title for ${path}`);
+  }
+  assert.equal(resolveNavLabel('/cgi'), 'CGI');
+  assert.equal(resolveNavLabel('/cgi/core-axis'), 'CORE AXIS');
 });
