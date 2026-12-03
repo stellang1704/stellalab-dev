@@ -109,8 +109,8 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
     raycaster.setFromCamera(ndc, view.camera);
     const hit = raycaster.intersectObjects(arm.pickables, false).find((h) => isShown(h.object));
     if (hit) {
-      // Keep the mobile bottom sheet open so the newly selected link's telemetry remains visible.
-      e.stopPropagation();
+      // Signal hudShell not to dismiss the mobile bottom sheet without blocking OrbitControls' pointerup.
+      e.keepHudOpen = true;
       inspector.select(hit.object);
     } else {
       inspector.clear();

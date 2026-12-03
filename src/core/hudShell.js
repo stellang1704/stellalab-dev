@@ -253,7 +253,7 @@ export function initHudShell(onLayoutChange = () => window.dispatchEvent(new Eve
     if (!glTap || e.pointerId !== glTap.id) return;
     const t = glTap;
     glTap = null;
-    if (Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6 && !t.shell.classList.contains('is-collapsed')) {
+    if (!e.keepHudOpen && Math.hypot(e.clientX - t.x, e.clientY - t.y) < 6 && !t.shell.classList.contains('is-collapsed')) {
       setHudCollapsed(t.shell, true);
       onLayoutChange();
     }

@@ -1,5 +1,5 @@
 import { caseStudy } from '../../core/ui.js';
-import { ARM_POSES_DEG, ARM_SPEC, START_ANGLES_DEG } from '../../math/roboticArmFK.js';
+import { ARM_SPEC, START_ANGLES_DEG } from '../../math/roboticArmFK.js';
 import { POSE_LABELS, POSE_TIPS } from './constants.js';
 
 /** Case-study panel markup for Pillar 03. */
@@ -15,7 +15,7 @@ export function roboticMarkup() {
       <div id="ra-station-warn" class="hud-warn" style="display:none;"></div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Target pose</span>
-        <div class="hud-cta-grid-4" id="ra-poses">${Object.keys(ARM_POSES_DEG).map((p) => `<button data-p="${p}" data-tip="${POSE_TIPS[p]}">${POSE_LABELS[p]}</button>`).join('')}</div>
+        <div class="hud-cta-grid-4" id="ra-poses">${['Home', 'Pick', 'Reach', 'Inspect'].map((p) => `<button data-p="${p}" data-tip="${POSE_TIPS[p]}">${POSE_LABELS[p]}</button>`).join('')}</div>
       </div>
       <div class="hud-cta-row">
         <span class="hud-cta-label">Overlays</span>
