@@ -33,8 +33,10 @@ test('the asset budget figures match the shipped model files', () => {
       { triangles, drawCalls: primitives.length, sizeKB: Math.round(statSync(publicFile(asset.file)).size / 1024) },
       asset.file,
     );
+    // Detail-first assets (no numeric budget) are listed with their measured figures only.
+    if (!asset.budget) continue;
     assert.ok(triangles <= asset.budget, `${asset.file} is over its triangle budget`);
-    assert.ok(exporter.includes(`max_tris=${asset.budget}`), `${asset.file}: the export script has no ${asset.budget} budget`);
+    assert.match(exporter, new RegExp(`max_tris=${asset.budget}`), `${asset.file}: the export script has no ${asset.budget} budget`);
   }
 });
 

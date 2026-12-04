@@ -5,10 +5,10 @@
 
 export const CGI_CATEGORIES = [
   'All',
-  'Game Projects',
+  'Game Prototypes',
   'Interior Archviz',
   'Exterior Archviz',
-  'Commercial Projects',
+  'Commercial TVCs',
   'Mixed-Reality',
   'Real-Time Assets',
 ];
@@ -16,13 +16,15 @@ export const CGI_CATEGORIES = [
 const BREAKDOWN_DIR = '/images/cgi/beneath-the-surface';
 const themedRender = (name) => ({ imageUrl: `${BREAKDOWN_DIR}/${name}-light.webp`, darkImageUrl: `${BREAKDOWN_DIR}/${name}-dark.webp` });
 
-// Measured from the shipped files (tests/cgi.test.js checks them); budgets come from export_spatial_glb.py.
+// Measured from the shipped files (tests/cgi.test.js checks them); budgets of the drone and dioramas come from export_spatial_glb.py.
 const BREAKDOWN_ASSETS = [
   { id: 'drone', name: 'Drone', file: '/models/spatial/drone.glb', triangles: 37340, budget: 60000, drawCalls: 15, sizeKB: 214 },
   { id: 'sector-fi', name: 'Diorama FI', file: '/models/spatial/sector_fi.glb', triangles: 27250, budget: 35000, drawCalls: 14, sizeKB: 249 },
   { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 25432, budget: 35000, drawCalls: 19, sizeKB: 278 },
   { id: 'sector-be', name: 'Diorama BE', file: '/models/spatial/sector_be.glb', triangles: 30088, budget: 35000, drawCalls: 14, sizeKB: 283 },
   { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 31394, budget: 35000, drawCalls: 15, sizeKB: 259 },
+  { id: 'robotic-arm', name: 'Robotic Arm', file: '/models/robotic/robotic_arm.glb', triangles: 200170, budget: null, target: 'Detail-first', drawCalls: 34, sizeKB: 2091 },
+  { id: 'workcell', name: 'Workcell', file: '/models/robotic/workcell.glb', triangles: 44714, budget: null, target: 'Detail-first', drawCalls: 26, sizeKB: 1553 },
 ];
 const breakdownTotal = (key) => BREAKDOWN_ASSETS.reduce((sum, a) => sum + a[key], 0);
 
@@ -32,7 +34,7 @@ export const CGI_PROJECTS = [
     slug: 'core-axis',
     title: 'Core Axis',
     subtitle: 'A showcase of engine-ready environments and optimized assets for real-time prototypes.',
-    category: 'Game Projects',
+    category: 'Game Prototypes',
     client: 'Real-Time Prototypes (Unity / Mobile & Web)',
     year: '2025',
     summary: 'Optimizing complex 3D assets and environments for high-performance, real-time game engines while sustaining 60 FPS on mobile and web.',
@@ -41,7 +43,7 @@ export const CGI_PROJECTS = [
     videoUrl: 'https://www.youtube.com/watch?v=SUwkiN_nKk4',
     featured: true,
     accent: '#826DF6',
-    overview: `This selection showcases a collection of game-ready prototypes, focusing on the critical balance between high-fidelity visuals and rigid performance constraints. Each environment and asset is engineered for seamless integration into industry-standard engines like Unity, with a primary focus on technical art and efficient pipeline management.`,
+    overview: `This collection showcases game-ready prototypes, focusing on the critical balance between high-fidelity visuals and rigid performance constraints. Each environment and asset is engineered for seamless integration into industry-standard engines like Unity, with a primary focus on technical art and efficient pipeline management.`,
     challenge: `Maintaining crisp PBR visual fidelity and readable silhouettes on target mobile and web platforms without exceeding strict frame-time, draw-call, and texture memory budgets.`,
     technicalApproach: `Advanced optimization techniques, including strategic polycount reduction, texture atlasing, and draw-call management, ensure a consistent 60 FPS experience on target mobile and web platforms.`,
     specs: {
@@ -90,7 +92,7 @@ export const CGI_PROJECTS = [
     videoUrl: 'https://www.youtube.com/watch?v=jkp5x3lDbrk',
     featured: true,
     accent: '#A899FA',
-    overview: `This project captures a luxurious penthouse defined by expansive floor-to-ceiling windows, open-plan layouts, and sweeping city views that flood the interiors with soft, natural light throughout the day. Each element, from the polished stone floors and textured fabrics to the curated furniture and accent pieces, is carefully considered to enhance realism and tactile quality.`,
+    overview: `This collection captures a luxurious penthouse defined by expansive floor-to-ceiling windows, open-plan layouts, and sweeping city views that flood the interiors with soft, natural light throughout the day. Each element, from the polished stone floors and textured fabrics to the curated furniture and accent pieces, is carefully considered to enhance realism and tactile quality.`,
     challenge: `Balancing bright exterior daylight streaming through floor-to-ceiling glass against subtle interior shadow gradients without clipping highlights or losing tactile fabric and stone micro-detail.`,
     technicalApproach: `Layered lighting, subtle reflections, and strategic shadowing guide the viewer's eye through the space, emphasizing both depth and scale while highlighting key design features.`,
     specs: {
@@ -136,7 +138,7 @@ export const CGI_PROJECTS = [
     videoUrl: 'https://www.youtube.com/watch?v=lv_nf9uappU',
     featured: false,
     accent: '#6EE7B7',
-    overview: `This project showcases a contemporary structure nestled within rolling hills and dense greenery, where every facade, pathway, and outdoor area is designed to complement the natural topography.`,
+    overview: `This collection showcases a contemporary structure nestled within rolling hills and dense greenery, where every facade, pathway, and outdoor area is designed to complement the natural topography.`,
     challenge: `Integrating dense vegetation scattering and reflective water planes with crisp architectural geometry while keeping natural sun-sky contrast believable across wide outdoor vistas.`,
     technicalApproach: `Carefully selected materials, such as stone, wood, and glass, interact with daylight and shadow to highlight textures and create depth, while landscaping and water features guide the viewer through outdoor spaces.`,
     specs: {
@@ -167,8 +169,8 @@ export const CGI_PROJECTS = [
     id: '04',
     slug: 'synthetic-visions',
     title: 'Synthetic Visions',
-    subtitle: 'A collection of high-impact commercial visuals blending cinematic storytelling with striking design.',
-    category: 'Commercial Projects',
+    subtitle: 'High-impact commercial visuals blending cinematic storytelling with striking design.',
+    category: 'Commercial TVCs',
     client: 'Tech & Luxury Brand Campaigns',
     year: '2024',
     summary: 'Transforming brand concepts into visually compelling TVC campaigns spanning tech gadgets to luxury products.',
@@ -218,7 +220,7 @@ export const CGI_PROJECTS = [
     id: '05',
     slug: 'between-worlds',
     title: 'Between Worlds',
-    subtitle: 'A collection of mixed-reality projects seamlessly integrating CG with live-action footage.',
+    subtitle: 'Mixed-reality pieces seamlessly integrating CG with live-action footage.',
     category: 'Mixed-Reality',
     client: 'Mixed-Reality & FOOH Campaigns',
     year: '2024',
@@ -259,29 +261,30 @@ export const CGI_PROJECTS = [
     id: '06',
     slug: 'beneath-the-surface',
     title: 'Beneath the Surface',
-    subtitle: 'Geometry and delivery budgets of the models behind the Spatial Imaging prototype.',
+    subtitle: 'Geometry and delivery budgets of the models behind the Spatial Imaging and Robotic Arm prototypes.',
     category: 'Real-Time Assets',
-    client: 'Spatial Imaging research prototype',
+    client: 'Spatial Imaging & Robotic Arm research prototypes',
     year: '2026',
-    summary: 'A drone and four miniature city dioramas shown as clay and wireframe renders, with triangle counts, draw calls and file sizes measured from the shipped files.',
+    summary: 'A drone, four miniature city dioramas, a robotic arm and its workcell shown through three shader looks (hologram-style wireframe, clay with ambient occlusion and a cinematic PBR render built from the web app materials), with triangle counts, draw calls and file sizes measured from the shipped files.',
     skills: ['Design Direction', 'Real-Time Budgets', 'GLB & Draco Delivery', 'Pivot & Naming Contracts', 'AI-Assisted Scripting'],
-    deliverables: ['Five Real-Time Models', 'Clay & Wireframe Renders', 'Asset Budget Table'],
+    deliverables: ['Seven Real-Time Models', 'Three-Shader Renders', 'Asset Budget Table'],
     videoUrl: '',
     featured: false,
     accent: '#826DF6',
-    overview: `The drone and the four city dioramas that the Spatial Imaging prototype scans in real time. I directed their design and reviewed each model; the Blender Python scripts that generate and export them were written with AI assistance.`,
-    challenge: `Each file has to load quickly in a browser and stay readable at miniature scale, within a budget of 60,000 triangles for the drone and 35,000 for each diorama.`,
-    technicalApproach: `Blender Python scripts build the source files. The export script checks required nodes, unit scale and the rotor and gimbal pivots, then writes Draco-compressed GLB files without materials, which the web app assigns at run time. The renders here come from those shipped files under neutral studio lighting; parked vehicles are left out of the images but included in the counts.`,
+    overview: `The drone and four city dioramas that the Spatial Imaging prototype scans in real time, plus the robotic arm and workcell of the Robotic Arm prototype. The Blender Python scripts that generate and export them were written with AI assistance.`,
+    challenge: `Each file has to load quickly in a browser and stay readable at miniature scale. The drone and the dioramas target 60,000 and 35,000 triangles each; the arm and workcell are detail-first models, built for close-up inspection with textured materials and joint-ready parts.`,
+    technicalApproach: `Blender Python scripts build the source files. The export script checks required nodes, unit scale and the rotor and gimbal pivots, then writes Draco-compressed GLB files. The drone and dioramas ship without materials, which the web app assigns at run time; the arm and workcell carry their own textured materials. The renders here come from those shipped files: each image cuts one view into three equal pinwheel wedges of wireframe, clay and render around the frame centre, and the cover is one finished render of the whole ensemble, with the arm shown mid-reach beside the three workcell station objects.`,
     headings: { challenge: 'Budget & Readability Challenge', approach: 'Build & Export Pipeline' },
     specRows: [
       ['Authoring', 'Blender Python scripts'],
       ['Delivery Format', 'GLB, Draco compression'],
       ['Geometry', `${breakdownTotal('triangles').toLocaleString('en-US')} triangles, ${breakdownTotal('drawCalls')} draw calls`],
-      ['Textures & Materials', 'None in the files'],
+      ['Textures & Materials', 'None on drone and dioramas; textured on arm and workcell'],
     ],
     assets: BREAKDOWN_ASSETS,
     hero: themedRender('hero'),
-    gallery: BREAKDOWN_ASSETS.map(({ id }) => ({ id: `rt-${id}`, ...themedRender(`${id}-split`) })),
+    // The workcell objects share the arm's image, so only the other assets get their own render.
+    gallery: BREAKDOWN_ASSETS.filter(({ id }) => id !== 'workcell').map(({ id }) => ({ id: `rt-${id}`, ...themedRender(`${id}-split`) })),
   },
 ];
 

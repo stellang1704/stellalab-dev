@@ -38,13 +38,13 @@ function renderAssetBudget(assets) {
       <div class="cgi-budget-wrap">
         <table class="cgi-budget">
           <thead>
-            <tr><th scope="col">Asset</th><th scope="col">Triangles</th><th scope="col">Budget</th><th scope="col">Draw Calls</th><th scope="col">Size</th></tr>
+            <tr><th scope="col">Asset</th><th scope="col">Triangles</th><th scope="col">Target</th><th scope="col">Draw Calls</th><th scope="col">Size</th></tr>
           </thead>
           <tbody>
-            ${assets.map((a) => `<tr><th scope="row">${a.name}</th><td>${format(a.triangles)}</td><td>${format(a.budget)}</td><td>${a.drawCalls}</td><td>${a.sizeKB} KB</td></tr>`).join('')}
+            ${assets.map((a) => `<tr><th scope="row">${a.name}</th><td>${format(a.triangles)}</td><td>${a.budget ? format(a.budget) : a.target}</td><td>${a.drawCalls}</td><td>${a.sizeKB} KB</td></tr>`).join('')}
           </tbody>
           <tfoot>
-            <tr><th scope="row">Total</th><td>${total('triangles')}</td><td>${total('budget')}</td><td>${total('drawCalls')}</td><td>${total('sizeKB')} KB</td></tr>
+            <tr><th scope="row">Total</th><td>${total('triangles')}</td><td>&mdash;</td><td>${total('drawCalls')}</td><td>${total('sizeKB')} KB</td></tr>
           </tfoot>
         </table>
       </div>
@@ -70,10 +70,10 @@ function toWebflowThumbUrl(url) {
 
 /** One side of the project pager; without a project it renders as an inactive placeholder. */
 function renderPagerLink(project, rel) {
-  const label = rel === 'next' ? 'Next Project →' : '← Previous Project';
+  const label = rel === 'next' ? 'Next Collection →' : '← Previous Collection';
   if (!project) return `<span class="cgi-pager-off" aria-disabled="true">${label}</span>`;
   const direction = rel === 'next' ? 'Next' : 'Previous';
-  return `<a class="cgi-pager-link" href="/cgi/${project.slug}" data-link rel="${rel}" data-title="${project.title}" aria-label="${direction} project: ${project.title}">${label}</a>`;
+  return `<a class="cgi-pager-link" href="/cgi/${project.slug}" data-link rel="${rel}" data-title="${project.title}" aria-label="${direction} collection: ${project.title}">${label}</a>`;
 }
 
 /**
@@ -541,10 +541,10 @@ export default {
       }
       root.innerHTML = renderNotFoundMarkup({
         kicker: 'ERR // 404 &middot; Case Study Not Found',
-        title: 'Project Not Located',
+        title: 'Collection Not Located',
         description: `The requested CGI case study <code class="not-found-path">${safePath}</code> does not exist in this catalog. Return to the CGI gallery or jump directly to an active module below.`,
         actionsHtml: `
-          <a class="btn on" href="/cgi" data-link>&larr; All CGI Projects</a>
+          <a class="btn on" href="/cgi" data-link>&larr; All CGI Collections</a>
           <a class="btn" href="/" data-link>Back to Home</a>
         `,
       });
@@ -573,11 +573,11 @@ export default {
       <div class="cgi-dot-bg" aria-hidden="true"></div>
       <div class="cgi-detail">
         <nav class="cgi-detail-nav">
-          <a class="cgi-back-btn" href="/cgi" data-link>← All CGI Projects</a>
+          <a class="cgi-back-btn" href="/cgi" data-link>← All CGI Collections</a>
         </nav>
 
         <header class="cgi-detail-header">
-          <p class="kicker">Project ${project.id} // ${project.category}</p>
+          <p class="kicker">Collection ${project.id} // ${project.category}</p>
           <h1>${project.title}</h1>
           <p class="lead">${project.subtitle}</p>
 
@@ -614,7 +614,7 @@ export default {
         <div class="cgi-content-grid">
           <div class="cgi-main-content">
             <section class="cgi-section">
-              <h2>Project Overview</h2>
+              <h2>Collection Overview</h2>
               <p>${project.overview}</p>
             </section>
 
@@ -650,7 +650,7 @@ export default {
         <!-- Project Gallery -->
         <section class="cgi-gallery">
           <div class="cgi-gallery-head">
-            <h2>Project Gallery</h2>
+            <h2>Collection Gallery</h2>
             <div class="cgi-gallery-controls">
               <button type="button" class="cgi-gallery-arrow" data-dir="-1" aria-label="Scroll gallery left">
                 <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 8H3M7 4L3 8l4 4" /></svg>
@@ -661,7 +661,7 @@ export default {
             </div>
           </div>
           <div class="cgi-gallery-track-wrap">
-            <div class="cgi-gallery-track" tabindex="0" aria-label="Project gallery">
+            <div class="cgi-gallery-track" tabindex="0" aria-label="Collection gallery">
               ${project.gallery
                 .map(
                   (g, idx) => `
@@ -676,7 +676,7 @@ export default {
           </div>
         </section>
 
-        <nav class="cgi-pager" aria-label="More CGI projects">
+        <nav class="cgi-pager" aria-label="More CGI collections">
           ${renderPagerLink(prev, 'prev')}
           ${renderPagerLink(next, 'next')}
         </nav>
