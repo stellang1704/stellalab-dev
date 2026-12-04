@@ -695,6 +695,8 @@ code {
   margin-left: auto;
   overflow-x: hidden;
   overflow-y: auto;
+  /* Keeps the room for the scrollbar, so that content does not shift when it first appears. */
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   touch-action: pan-y;
 }
@@ -2522,6 +2524,11 @@ a.cgi-pager-link:focus-visible {
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   border: var(--border-hairline);
+}
+
+/* An odd last card (Languages) spans both columns instead of sitting alone. */
+.about-stack-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .about-stack-card h3 {
@@ -4659,6 +4666,7 @@ html.is-theme-switching *::after {
     flex: 1 1 auto;
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     padding: 4px 18px calc(20px + env(safe-area-inset-bottom));
   }
 
