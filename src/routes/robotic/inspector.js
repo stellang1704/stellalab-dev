@@ -1,5 +1,6 @@
 import { getTheme } from '../../core/theme.js';
 import { computeJointTelemetry, NOMINAL_PAYLOAD_N } from '../../math/roboticArmFK.js';
+import { setHudCollapsed } from '../../core/hudShell.js';
 import { D2R, LINK_NAMES } from './constants.js';
 
 const PAYLOAD_KG = (NOMINAL_PAYLOAD_N / 9.81).toFixed(1);
@@ -108,13 +109,35 @@ export function createInspector({ root, angles, arm }) {
     link = null;
   };
 
+  /** Opens the panel if it is folded away. Returns true when it had to. */
+  const openPanel = () => {
+    const shell = root.querySelector('.hud-shell');
+    if (!shell?.classList.contains('is-collapsed')) return false;
+    setHudCollapsed(shell, false);
+    window.dispatchEvent(new Event('resize'));
+    return true;
+  };
+
   return {
+    /** The link that is selected, or null. */
+    get link() {
+      return link;
+    },
+    /** Selects link `index` (wrapping), or the first/last one when nothing is selected yet. */
+    step(direction) {
+      const count = LINK_NAMES.length;
+      const next = link === null ? (direction > 0 ? 0 : count - 1) : (link + direction + count) % count;
+      const mesh = arm.pickables.find((m) => m.userData.link === next);
+      if (mesh) this.select(mesh);
+    },
     select(mesh) {
       clearHighlight();
       link = mesh.userData.link;
       highlight();
       showHud();
-      reveal();
+      // A panel that was folded away is still sliding open: scroll once it has settled.
+      if (openPanel()) setTimeout(reveal, 320);
+      else reveal();
     },
     clear() {
       deselect();

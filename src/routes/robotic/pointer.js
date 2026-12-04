@@ -29,8 +29,34 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
   let dragPointerId = null;
   let dragLastValid = null;
   let dragStartPos = null;
+  // A finger that lands on a station may be starting an orbit: it has to rest there before it drags.
+  const HOLD_MS = 250;
+  const HOLD_SLOP = 8;
+  let pendingGrab = null;
+
+  const cancelGrab = () => {
+    clearTimeout(pendingGrab?.timer);
+    pendingGrab = null;
+  };
+
+  const beginDrag = (stationId, pointerId) => {
+    draggingStation = stations.byId[stationId];
+    dragPointerId = pointerId;
+    dragLastValid = [...draggingStation.pos];
+    dragStartPos = [...draggingStation.pos];
+    motion.beginStationDrag(draggingStation.id);
+    view.controls.enabled = false;
+    // Keeps move and release events coming when the pointer leaves the canvas.
+    renderer.domElement.setPointerCapture(pointerId);
+    renderer.domElement.style.cursor = 'grabbing';
+    stations.ring.position.set(draggingStation.pos[0], 0.006, draggingStation.pos[2]);
+    stations.ring.material.color.setHex(0x6ee7b7);
+    stations.ring.visible = true;
+    downPt = null;
+  };
 
   const onDown = (e) => {
+    cancelGrab();
     if (draggingStation || e.button !== 0 || e.target !== renderer.domElement) {
       downPt = null;
       return;
@@ -40,25 +66,28 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
     raycaster.setFromCamera(ndc, view.camera);
     const stHit = raycaster.intersectObjects(stations.pickables, false)[0];
     if (stHit?.object?.userData?.stationId) {
-      draggingStation = stations.byId[stHit.object.userData.stationId];
-      dragPointerId = e.pointerId;
-      dragLastValid = [...draggingStation.pos];
-      dragStartPos = [...draggingStation.pos];
-      motion.beginStationDrag(draggingStation.id);
-      view.controls.enabled = false;
-      // Keeps move and release events coming when the pointer leaves the canvas.
-      renderer.domElement.setPointerCapture(e.pointerId);
-      renderer.domElement.style.cursor = 'grabbing';
-      stations.ring.position.set(draggingStation.pos[0], 0.006, draggingStation.pos[2]);
-      stations.ring.material.color.setHex(0x6ee7b7);
-      stations.ring.visible = true;
-      downPt = null;
-      return;
+      const stationId = stHit.object.userData.stationId;
+      if (e.pointerType === 'mouse') {
+        beginDrag(stationId, e.pointerId);
+        return;
+      }
+      pendingGrab = {
+        x: e.clientX,
+        y: e.clientY,
+        id: e.pointerId,
+        timer: setTimeout(() => {
+          const { id } = pendingGrab;
+          pendingGrab = null;
+          navigator.vibrate?.(12);
+          beginDrag(stationId, id);
+        }, HOLD_MS),
+      };
     }
     downPt = { x: e.clientX, y: e.clientY };
   };
 
   const onMove = (e) => {
+    if (pendingGrab && e.pointerId === pendingGrab.id && Math.hypot(e.clientX - pendingGrab.x, e.clientY - pendingGrab.y) > HOLD_SLOP) cancelGrab();
     if (!draggingStation || !draggingStation.obj) {
       if (e.pointerType === 'mouse' && e.target === renderer.domElement && stations.pickables.length > 0) {
         const p = clientToNdc(e.clientX, e.clientY, renderer.domElement.getBoundingClientRect());
@@ -89,6 +118,7 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
   };
 
   const onUp = (e) => {
+    cancelGrab();
     if (draggingStation) {
       if (e && e.pointerId !== dragPointerId) return;
       const st = draggingStation;
@@ -108,11 +138,14 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
     ndc.set(p.x, p.y);
     raycaster.setFromCamera(ndc, view.camera);
     const hit = raycaster.intersectObjects(arm.pickables, false).find((h) => isShown(h.object));
+    // Taps peel back one layer at a time: first the selection, and only an empty tap with nothing
+    // selected falls through to hudShell, which folds the mobile sheet away.
     if (hit) {
-      // Signal hudShell not to dismiss the mobile bottom sheet without blocking OrbitControls' pointerup.
       e.keepHudOpen = true;
-      inspector.select(hit.object);
-    } else {
+      if (hit.object.userData.link === inspector.link) inspector.clear();
+      else inspector.select(hit.object);
+    } else if (inspector.link !== null) {
+      e.keepHudOpen = true;
       inspector.clear();
     }
   };
@@ -125,6 +158,17 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
   };
   window.addEventListener('blur', onBlur);
 
+  // Esc drops the selection; [ and ] step through the links, for those who cannot point at them.
+  const onKey = (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'Escape' && inspector.link !== null) inspector.clear();
+    else if (e.key === '[' || e.key === ']') {
+      e.preventDefault();
+      inspector.step(e.key === ']' ? 1 : -1);
+    }
+  };
+  window.addEventListener('keydown', onKey);
+
   return {
     dispose() {
       renderer.domElement.removeEventListener('pointerdown', onDown);
@@ -132,6 +176,8 @@ export function createPointerControls({ root, renderer, view, arm, stations, mot
       renderer.domElement.removeEventListener('pointerup', onUp);
       renderer.domElement.removeEventListener('pointercancel', onUp);
       window.removeEventListener('blur', onBlur);
+      window.removeEventListener('keydown', onKey);
+      cancelGrab();
     },
   };
 }
