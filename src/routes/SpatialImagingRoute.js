@@ -81,7 +81,11 @@ export default {
     cleanup.push(() => scanner.dispose());
 
     // ── camera & controls ──
-    // Nothing comes closer than the 2.2 m orbit limit, and a farther near plane gives 5x finer depth.
+    // Orbit distance is measured from the target, so the camera can still end up beside the drone. The near
+    // plane therefore follows the distance to the drone: close up it shrinks to 3 cm so nothing is cut, and
+    // anywhere else it stays at 0.5 m, which keeps the depth buffer five times finer for the dioramas.
+    const NEAR_FAR_AWAY = 0.5;
+    const NEAR_CLOSEST = 0.03;
     const initAspect = innerWidth / Math.max(innerHeight, 1);
     const initPull = responsiveCameraDistanceScale(initAspect);
     const camera = new THREE.PerspectiveCamera(50, initAspect, 0.5, 500);
@@ -152,6 +156,7 @@ export default {
     await droneReady;
     if (!alive) return;
 
+    let warmedScan = false;
     sm.setView({
       scene,
       camera,
@@ -162,11 +167,24 @@ export default {
         scanner.syncCloudAppearance();
       },
       render: () => {
+        const near = THREE.MathUtils.clamp(camera.position.distanceTo(rig.drone.position) * 0.12, NEAR_CLOSEST, NEAR_FAR_AWAY);
+        if (Math.abs(near - camera.near) > camera.near * 0.02) {
+          camera.near = near;
+          camera.updateProjectionMatrix();
+        }
+        // The hologram's glass materials only exist on screen in scan mode: build their dark variants then.
+        if (state.mode === 'scan' && !warmedScan) {
+          warmedScan = true;
+          bloom.precompile().catch(() => {});
+        }
         if (getTheme() === 'dark' && state.mode === 'scan') bloom.render();
         else renderer.render(scene, camera);
       },
       update: createFlight({ state, camera, controls, rig, keys, compass, dioramas, scanner, modes: session, hud: session, marker }),
     });
+    // The dark theme's bloom shaders compile in the background now, not at the first switch to it.
+    const warmUp = setTimeout(() => bloom.precompile().catch(() => {}), 1200);
+    cleanup.push(() => clearTimeout(warmUp));
   },
   unmount() {
     // Newest first, so listeners and tweens stop before the scene they touch is disposed.

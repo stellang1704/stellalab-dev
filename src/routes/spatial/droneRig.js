@@ -58,7 +58,8 @@ function createSensorFrustum(fovDeg, aspect) {
       varying float vT;
       varying vec2 vDir;
       void main() {
-        float fade = pow(1.0 - vT, 1.65);
+        // Multisampled edges can interpolate past 1; pow() of a negative is NaN, which bloom spreads
+        float fade = pow(max(1.0 - vT, 0.0), 1.65);
         float angle = atan(vDir.y, vDir.x);
         float rays = 0.72 + 0.28 * sin(angle * 14.0);
         float core = mix(1.45, 0.85, vT);

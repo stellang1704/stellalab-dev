@@ -38,7 +38,9 @@ export function createSceneTheme({ scene, floorGrid, hemi, key, calPlane, calBor
     drone.body.metalness = dark ? 0.15 : 0.75;
     drone.body.roughness = dark ? 0.32 : 0.38;
     drone.body.clearcoat = 0.45;
-    drone.body.iridescence = dark ? 0.18 : 0;
+    // Never exactly 0: three compiles a different, larger shader once iridescence is off, so toggling it
+    // recompiles the drone paint at every theme switch.
+    drone.body.iridescence = dark ? 0.18 : 0.001;
     // Black base colour keeps the emissive hue saturated through ACES tone mapping.
     drone.led.color.setHex(0x000000);
     drone.led.emissive.setHex(dark ? 0x0fbfff : 0x6346e8);

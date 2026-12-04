@@ -101,7 +101,7 @@ function makeGlassMaterial({ floors = false, contours = false, clipped = false }
       void main() {
         #include <clipping_planes_fragment>
         vec3 n = normalize(vNormalWorld);
-        float rim = pow(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 2.4);
+        float rim = pow(max(1.0 - abs(dot(n, normalize(cameraPosition - vWorld))), 0.0), 2.4);
         float alpha = uFill + rim * uRim;
         // Floors and window bays on walls, generated from world position (the models have no UVs)
         float wall = step(abs(n.y), 0.5);
