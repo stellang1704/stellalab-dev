@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { STATION_CONSTRAINTS, STATION_DEFAULTS } from '../../math/roboticArmFK.js';
 
 /** The gripper-down reach ring, plus a simple table and stations that show only if workcell.glb fails. */
@@ -13,15 +16,22 @@ export function buildOpticalBreadboard(mats) {
   replaceable.add(plate);
 
   // Dashed violet workspace reach ring
+  const r = STATION_CONSTRAINTS.maxReachRadius;
+  // A whole number of dashes around the ring, and a closing point instead of a LineLoop (whose last
+  // segment restarts the dash distance), so the dash pattern meets cleanly where the circle closes.
+  const period = (2 * Math.PI * r) / Math.round((2 * Math.PI * r) / 0.2);
+  const SEGMENTS = 256;
   const envPts = [];
-  for (let i = 0; i < 128; i++) {
-    const a = (i / 128) * Math.PI * 2;
-    const r = STATION_CONSTRAINTS.maxReachRadius;
-    envPts.push(new THREE.Vector3(Math.cos(a) * r, 0.003, Math.sin(a) * r));
+  for (let i = 0; i <= SEGMENTS; i++) {
+    const a = (i / SEGMENTS) * Math.PI * 2;
+    envPts.push(Math.cos(a) * r, 0.003, Math.sin(a) * r);
   }
-  const envLine = new THREE.LineLoop(
-    new THREE.BufferGeometry().setFromPoints(envPts),
-    new THREE.LineDashedMaterial({ color: 0x826df6, dashSize: 0.12, gapSize: 0.08, transparent: true, opacity: 0.85 }),
+  // A screen-space line a few pixels wide: plain GL lines are always one pixel and vanish at distance.
+  const envGeometry = new LineGeometry();
+  envGeometry.setPositions(envPts);
+  const envLine = new Line2(
+    envGeometry,
+    new LineMaterial({ color: 0x826df6, linewidth: 2.6, dashed: true, dashSize: period * 0.6, gapSize: period * 0.4, transparent: true, opacity: 0.9 }),
   );
   envLine.computeLineDistances();
   group.add(envLine);
