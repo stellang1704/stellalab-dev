@@ -175,12 +175,16 @@ def tower(bm, w, d, h, style):
         for k in range(floors):
             add_box(bm, (0, 0, 4.0 + k * 2.2), (w + 0.28, d + 0.28, 0.55))
     elif style == "fin":
-        for i in range(int(w / 1.5) + 1):
-            x = -w / 2 + 0.2 + i * (w - 0.4) / int(w / 1.5)
-            add_box(bm, (x, 0, (h + 2.8) / 2), (0.4, d + 0.5, h - 2.8))
+        # Fins stop 6 cm under the roof and the outer pair stands 4 cm proud of the walls, so no fin face
+        # lies in the plane of the body's roof or sides (coplanar layers flicker in the hologram).
+        fins = int(w / 1.5)
+        for i in range(fins + 1):
+            x = -w / 2 + 0.2 + i * (w - 0.4) / fins
+            x += 0.04 * ((i == fins) - (i == 0))
+            add_box(bm, (x, 0, (h + 2.74) / 2), (0.4, d + 0.5, h - 2.86))
         for i in range(1, int(d / 1.8)):
             y = -d / 2 + i * d / int(d / 1.8)
-            add_box(bm, (0, y, (h + 2.8) / 2), (w + 0.5, 0.4, h - 2.8))
+            add_box(bm, (0, y, (h + 2.74) / 2), (w + 0.5, 0.4, h - 2.86))
         for k in range(1, 3):
             add_box(bm, (0, 0, 2.8 + k * (h - 2.8) / 3), (w + 0.7, d + 0.7, 0.45))
     elif style == "slab":
@@ -188,9 +192,9 @@ def tower(bm, w, d, h, style):
             z = 3.7 + k * 2.2
             for face in (-1, 1):
                 add_box(bm, (0, face * (d / 2 + 0.4), z), (w - 0.5, 0.85, 0.4))
-                add_box(bm, (0, face * (d / 2 + 0.75), z + 0.5), (w - 0.5, 0.16, 0.6))
+                add_box(bm, (0, face * (d / 2 + 0.7), z + 0.5), (w - 0.5, 0.16, 0.6))  # parapet 4.5 cm inside the slab edge
         for x in (-w / 2, 0.0, w / 2):
-            add_box(bm, (x, 0, h / 2 + 1.4), (0.4, d + 1.7, h - 2.8))
+            add_box(bm, (x, 0, h / 2 + 1.37), (0.4, d + 1.7, h - 2.86))  # 6 cm under the roof plane
     if rng.random() < 0.35:
         add_box(bm, (w / 2 + 0.5, -d * 0.22, h * rng.uniform(0.4, 0.62)), (0.7, 0.9, h * rng.uniform(0.2, 0.34)))
     roof_plant(bm, w, d, h, rng.choice(("tank", "mast", "units", "units", "pad")))
@@ -220,7 +224,7 @@ def station(bm):
         add_box(bm, (0, 0, k), (w + 0.35, d + 0.35, 0.45))
     for i in range(12):
         x = -w / 2 + 0.7 + i * (w - 1.4) / 11
-        add_box(bm, (x, 0, h / 2 + 0.2), (0.4, d + 0.5, h - 0.4))
+        add_box(bm, (x, 0, h / 2 + 0.175), (0.4, d + 0.5, h - 0.45))  # top 5 cm under the roof plane
     for i in range(7):
         x = -w / 2 + 1.6 + i * (w - 3.2) / 6
         add_cylinder(bm, (x, 0, h), 0.75, d * 0.8, segments=10, rot=(math.pi / 2, 0, 0))

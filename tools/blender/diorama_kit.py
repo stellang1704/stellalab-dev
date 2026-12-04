@@ -10,6 +10,7 @@ import math
 
 import bmesh
 import bpy
+import mathutils.geometry
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
@@ -128,6 +129,95 @@ def add_plinth(bm):
         for s in (-1, 1):
             add_box(bm, (t, s * 36.44, -0.682), (0.44, 0.32, 1.116))
             add_box(bm, (s * 36.44, t, -0.682), (0.32, 0.44, 1.116))
+
+
+def resolve_coplanar(bm, step=0.05, tolerance=0.012, passes=3):
+    """
+    Pulls apart faces of different loose parts that face the same way in (almost) the same plane and
+    overlap, such as a fin whose top is flush with the roof it stands on. The smaller part has the verts
+    on that plane moved `step` metres into its own body, so the larger part's face is the only one there.
+    The millimetre offsets of `separate_skins` are too fine to hold against depth-buffer precision.
+    Returns the number of overlapping pairs found in the first pass.
+    """
+    found_first = None
+    for _ in range(passes):
+        bm.normal_update()
+        bm.verts.index_update()
+        island_of, islands = {}, []
+        for start in bm.verts:
+            if start.index in island_of:
+                continue
+            island_of[start.index] = len(islands)
+            stack, group = [start], []
+            while stack:
+                v = stack.pop()
+                group.append(v)
+                for e in v.link_edges:
+                    o = e.other_vert(v)
+                    if o.index not in island_of:
+                        island_of[o.index] = len(islands)
+                        stack.append(o)
+            islands.append(group)
+
+        def volume(group):
+            lo = [min(v.co[i] for v in group) for i in range(3)]
+            hi = [max(v.co[i] for v in group) for i in range(3)]
+            return (hi[0] - lo[0]) * (hi[1] - lo[1]) * (hi[2] - lo[2])
+        volumes = [volume(g) for g in islands]
+
+        groups = {}
+        for loops in bm.calc_loop_triangles():
+            face = loops[0].face
+            n = face.normal
+            if n.z < -0.5:  # undersides are never seen
+                continue
+            co = [l.vert.co.copy() for l in loops]
+            d = n.dot(co[0])
+            key = (round(n.x * 200), round(n.y * 200), round(n.z * 200), round(d / 0.03))
+            lo = [min(c[i] for c in co) - tolerance for i in range(3)]
+            hi = [max(c[i] for c in co) + tolerance for i in range(3)]
+            groups.setdefault(key, []).append((co, n, d, island_of[loops[0].vert.index], lo, hi))
+
+        def inside(tri, p):
+            r = mathutils.geometry.intersect_point_tri(p, *tri)
+            return r is not None and (p - r).length < tolerance
+
+        def probes(co):
+            c = (co[0] + co[1] + co[2]) / 3
+            return [c] + [v.lerp(c, 0.25) for v in co]
+
+        shifts = {}  # island -> {(rounded normal, rounded d): (normal, d)}
+        pairs = 0
+        for tris in groups.values():
+            if len(tris) < 2:
+                continue
+            for i in range(len(tris)):
+                for j in range(i + 1, len(tris)):
+                    a, b = tris[i], tris[j]
+                    if a[3] == b[3] or a[1].dot(b[1]) < 0.999 or abs(a[1].dot(b[0][0]) - a[2]) > tolerance:
+                        continue
+                    if any(a[4][k] > b[5][k] or b[4][k] > a[5][k] for k in range(3)):
+                        continue
+                    if not (any(inside(a[0], p) for p in probes(b[0])) or any(inside(b[0], p) for p in probes(a[0]))):
+                        continue
+                    pairs += 1
+                    for mover in sorted((a[3], b[3]), key=lambda k: volumes[k]):
+                        n = a[1]
+                        along = [v.co.dot(n) for v in islands[mover]]
+                        if max(along) - min(along) > 0.13:  # thick enough to give 5 cm
+                            shifts.setdefault(mover, {})[(round(n.x * 200), round(n.y * 200), round(n.z * 200), round(a[2] / 0.03))] = (n.copy(), a[2])
+                            break
+        if found_first is None:
+            found_first = pairs
+        if not shifts:
+            break
+        moves = []
+        for island, planes in shifts.items():
+            for n, d in planes.values():
+                moves.extend((v, -n * step) for v in islands[island] if abs(v.co.dot(n) - d) < 0.004)
+        for v, move in moves:
+            v.co += move
+    return found_first
 
 
 def separate_skins(bm):
@@ -606,6 +696,9 @@ class Sector:
             bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
             # Ground and water stay exact: vehicles ride only millimetres above them.
             if not name.startswith(("Terrain_", "Water_")):
+                pairs = resolve_coplanar(bm)
+                if pairs:
+                    print(f"  {name}: pulled apart {pairs} coplanar overlaps")
                 separate_skins(bm)
             self.statics.append(self.emit(name, bm))
         box = bmesh.new()

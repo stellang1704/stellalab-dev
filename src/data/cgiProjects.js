@@ -18,9 +18,9 @@ const themedRender = (name) => ({ imageUrl: `${BREAKDOWN_DIR}/${name}-light.webp
 
 // Measured from the shipped files (tests/cgi.test.js checks them); budgets come from export_spatial_glb.py.
 const BREAKDOWN_ASSETS = [
-  { id: 'drone', name: 'Drone', file: '/models/spatial/drone.glb', triangles: 37340, budget: 60000, drawCalls: 15, sizeKB: 214 },
+  { id: 'drone', name: 'Drone', file: '/models/spatial/drone.glb', triangles: 37340, budget: 60000, drawCalls: 15, sizeKB: 215 },
   { id: 'sector-fi', name: 'Diorama FI', file: '/models/spatial/sector_fi.glb', triangles: 27250, budget: 35000, drawCalls: 14, sizeKB: 249 },
-  { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 25432, budget: 35000, drawCalls: 19, sizeKB: 278 },
+  { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 25432, budget: 35000, drawCalls: 19, sizeKB: 280 },
   { id: 'sector-be', name: 'Diorama BE', file: '/models/spatial/sector_be.glb', triangles: 30088, budget: 35000, drawCalls: 14, sizeKB: 283 },
   { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 31394, budget: 35000, drawCalls: 15, sizeKB: 259 },
 ];
