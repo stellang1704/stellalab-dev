@@ -48,40 +48,42 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">02 // Capabilities</p>
-          <h2>Full 3D/CG Pipeline &amp; Languages</h2>
-          <div class="about-stack-grid">
-            <div class="about-stack-card">
-              <h3>Modeling &amp; Rigging</h3>
-              <p>Blender (strongest): product and hard-surface modeling from CAD, stylized characters and props, rigging and skinning, UV optimization. Revit (BIM) and SketchUp.</p>
+          <p class="kicker">02 // Academic &amp; Foundations</p>
+          <h2>Education &amp; Honors</h2>
+
+          <article class="about-exp">
+            <div class="about-exp-head">
+              <div>
+                <h3>BSc, Interior Architecture &amp; Built Environment</h3>
+                <p class="about-exp-org">Yonsei University (College of Human Ecology), Seoul, South Korea &middot; Conferred as Nguyen Thi Tram Anh</p>
+              </div>
+              <span class="about-exp-date">Sep 2017 &ndash; Aug 2021</span>
             </div>
-            <div class="about-stack-card">
-              <h3>Materials &amp; Texturing</h3>
-              <p>PBR texturing and layered shaders for wood, fabric, and metal; Photoshop.</p>
+            <ul>
+              <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits; semester GPA 3.93 (1st semester 2020) and 3.85 (final semester) on the 4.30 scale. Integrated Graduation Project: A0.</li>
+              <li>Coursework taken in English and Korean, both foreign languages.</li>
+              <li>Admission Scholarship for Excellent Foreign Student; Retirement Faculty Association Scholarship.</li>
+              <li>More than four years in Seoul, including six months of work there.</li>
+            </ul>
+          </article>
+
+          <h2>Coursework &amp; Training</h2>
+          <div class="about-skill-list">
+            <div class="about-skill-item">
+              <h3>Mathematics</h3>
+              <p>Mathematics for Machine Learning and Data Science, DeepLearning.AI / Coursera (Nov 2026): linear algebra, calculus, probability and statistics. Yonsei: Introduction to Statistics (A0). Matrix methods applied in camera-projection and kinematics code; statistics in benchmark error metrics.</p>
             </div>
-            <div class="about-stack-card">
-              <h3>Lighting &amp; Rendering</h3>
-              <p>Cycles, plus 3ds Max, V-Ray, and Chaos Vantage. Product, interior, and exterior visualization.</p>
+            <div class="about-skill-item">
+              <h3>Programming &amp; Algorithms</h3>
+              <p>CS50x, Harvard (Nov 2026): ten problem sets and a final project covering C with manual memory management, data structures, algorithmic complexity, Python, and SQL. Yonsei: Computational Thinking and Software Programming (B+).</p>
             </div>
-            <div class="about-stack-card">
-              <h3>Animation &amp; VFX</h3>
-              <p>Blender animation and effects, Unity particle systems, After Effects motion graphics, FOOH.</p>
+            <div class="about-skill-item">
+              <h3>Graphics, Lighting &amp; Perception</h3>
+              <p>Yonsei: Digital Fabrication (A+), Digital Design Media (A0), Digital Design Studio (A0), Visual Information Design (A0), Interactive Media Design (A&minus;), Building Illumination (B+), Environmental Psychology (A+).</p>
             </div>
-            <div class="about-stack-card">
-              <h3>Compositing &amp; Post</h3>
-              <p>Camera matchmoving, color matching, multi-pass linear compositing, Premiere Pro, retouching.</p>
-            </div>
-            <div class="about-stack-card">
-              <h3>Real-Time &amp; XR</h3>
-              <p>Unity (URP, Shader Graph), Unreal Engine 5, Three.js / WebGL with GLSL, WebXR.</p>
-            </div>
-            <div class="about-stack-card">
-              <h3>Technical Art &amp; Code</h3>
-              <p>Python (Blender API, pymxs), JavaScript, GLSL, C, SQL; performance budgets and art-to-engine pipelines.</p>
-            </div>
-            <div class="about-stack-card">
-              <h3>Languages</h3>
-              <p>Vietnamese (native), English (IELTS 8.0, 2026), Korean (conversational), Chinese (elementary), Japanese (basic).</p>
+            <div class="about-skill-item">
+              <h3>Physics &amp; Electronics (Self-Study)</h3>
+              <p>No formal coursework. Ongoing study of illuminance (inverse-square and cosine laws), the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
             </div>
           </div>
         </div>
@@ -100,6 +102,7 @@ export default {
             </div>
             <ul>
               <li>Produce photorealistic visualizations in 3ds Max and V-Ray, and real-time ray-traced presentations in Chaos Vantage.</li>
+              <li>Define a color-management standard (linear workflow, ACES and sRGB) across V-Ray, Chaos Vantage, and Blender, so renders stay consistent from tool to tool.</li>
               <li>Built Python (pymxs) scripts that automate layer states and render workflows, shortening render time.</li>
               <li>Lead workflow R&amp;D, evaluating and introducing new techniques and tools to the team; recognized by colleagues within the first six months.</li>
             </ul>
@@ -154,42 +157,40 @@ export default {
         </div>
 
         <div class="panel">
-          <p class="kicker">04 // Academic &amp; Foundations</p>
-          <h2>Education &amp; Honors</h2>
-
-          <article class="about-exp">
-            <div class="about-exp-head">
-              <div>
-                <h3>BSc, Interior Architecture &amp; Built Environment</h3>
-                <p class="about-exp-org">Yonsei University, Seoul, South Korea &middot; Conferred as Nguyen Thi Tram Anh</p>
-              </div>
-              <span class="about-exp-date">Sep 2017 &ndash; Aug 2021</span>
+          <p class="kicker">04 // Capabilities</p>
+          <h2>Full 3D/CG Pipeline &amp; Languages</h2>
+          <div class="about-stack-grid">
+            <div class="about-stack-card">
+              <h3>Real-Time Graphics, Shaders &amp; XR</h3>
+              <p>Three.js / WebGL 2, custom GLSL shaders, WebXR; Unity (URP, Shader Graph), Unreal Engine 5; real-time optimization (draw calls, polygon and texture budgets, glTF / Draco asset pipelines).</p>
             </div>
-            <ul>
-              <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits; final-semester GPA 3.85 / 4.30. Integrated Graduation Project: A0.</li>
-              <li>Coursework taken in English and Korean.</li>
-              <li>Admission Scholarship for Excellent Foreign Student.</li>
-              <li>Retirement Faculty Association Scholarship.</li>
-            </ul>
-          </article>
-
-          <h2>Coursework &amp; Training</h2>
-          <div class="about-skill-list">
-            <div class="about-skill-item">
-              <h3>Mathematics</h3>
-              <p>Mathematics for Machine Learning and Data Science, DeepLearning.AI / Coursera (2026): linear algebra, calculus, probability and statistics. Yonsei: Introduction to Statistics. Applied in camera-projection and kinematics code and numerical error metrics.</p>
+            <div class="about-stack-card">
+              <h3>Lighting, Color Management &amp; Rendering</h3>
+              <p>Linear-space lighting and compositing, ACES Filmic and sRGB color workflows, PBR material pipelines; Blender Cycles (path tracing), 3ds Max, V-Ray, Chaos Vantage; analytical illuminance checks (inverse-square and cosine laws).</p>
             </div>
-            <div class="about-skill-item">
-              <h3>Programming &amp; Algorithms</h3>
-              <p>CS50x, Harvard (2026): C with manual memory management, data structures, algorithmic complexity, Python, and SQL. Yonsei: Computational Thinking and Software Programming.</p>
+            <div class="about-stack-card">
+              <h3>Programming &amp; Math</h3>
+              <p>Python (Blender bpy, pymxs, NumPy), JavaScript (ES6+), C, SQL; 3D coordinate transforms, pinhole camera projection, forward and inverse kinematics (Float64); Git, Vite.</p>
             </div>
-            <div class="about-skill-item">
-              <h3>Graphics, Lighting &amp; Perception</h3>
-              <p>Yonsei: Digital Fabrication, Digital Design Media, Digital Design Studio, Visual Information Design, Interactive Media Design, Building Illumination, Environmental Psychology.</p>
+            <div class="about-stack-card">
+              <h3>Verification &amp; Testing</h3>
+              <p>Results checked against analytical or independent references: inverse-square and cosine illuminance checks, a held-out path-traced benchmark, calibration planes with a negative control, statistical error benchmarking, and automated tests in Node.js.</p>
             </div>
-            <div class="about-skill-item">
-              <h3>Physics &amp; Optics (Self-Study)</h3>
-              <p>Inverse-square and cosine illuminance laws, the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
+            <div class="about-stack-card">
+              <h3>3D Production, BIM &amp; VFX</h3>
+              <p>Blender (strongest): hard-surface and CAD modeling, stylized characters and props, rigging, UV optimization, animation. Revit (BIM), SketchUp; Unity particle systems; FOOH and mixed-reality matchmoving, multi-pass compositing, and motion graphics (After Effects, Premiere Pro, Photoshop).</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>CGI &amp; TVC Production</h3>
+              <p>Product TVCs for technical products (robot vacuums, 3D printers, robotic lawn mowers, laser cutters); stylized character and brand CGI; CGI integrated into live-action footage for commercials; mechanism and feature explainer animations.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Graphic &amp; Visual Design</h3>
+              <p>Photoshop, Illustrator, Figma, InDesign; key visuals, posters, social media content, UI layouts, brand identity, and presentation design.</p>
+            </div>
+            <div class="about-stack-card">
+              <h3>Languages</h3>
+              <p>Vietnamese (native), English (IELTS 8.0, 2026), Korean (conversational), Chinese (elementary), Japanese (basic).</p>
             </div>
           </div>
         </div>

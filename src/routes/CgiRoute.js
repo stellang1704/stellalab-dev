@@ -276,7 +276,7 @@ export default {
           </div>
           <div class="cgi-card-body">
             <div class="cgi-card-meta">
-              <span>PROJECT ${p.id}</span>
+              <span>COLLECTION ${p.id}</span>
               <span>${p.year}</span>
             </div>
             <h3>${p.title}</h3>
