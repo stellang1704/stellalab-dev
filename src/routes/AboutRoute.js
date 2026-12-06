@@ -30,10 +30,10 @@ export default {
           </p>
           <p class="subtitle">
             Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and a mathematics
-            specialization while working full-time, and built three WebGL research projects on lighting, depth sensing,
-            and kinematics, each tested against analytical or independent references. Aiming for research-level depth
-            in imaging and light for XR, and bringing a habit of turning ideas into working, well-tested real-time
-            prototypes.
+            specialization while working full-time, and built three independent WebGL projects on spectral lighting and
+            color, depth sensing, and kinematics, each tested against analytical or independent references. Aiming to build
+            research-level depth in imaging and light for XR, and to contribute an existing strength: turning ideas
+            into working, well-tested real-time prototypes.
           </p>
           <div class="about-meta">
             <a href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV">stella.ng1704@gmail.com</a>
@@ -61,7 +61,7 @@ export default {
             </div>
             <ul>
               <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits; semester GPA 3.93 (1st semester 2020) and 3.85 (final semester) on the 4.30 scale. Integrated Graduation Project: A0.</li>
-              <li>Coursework taken in English and Korean, both foreign languages.</li>
+              <li>Coursework taken in English and Korean, both non-native languages (transcript: English Certification, Advanced).</li>
               <li>Admission Scholarship for Excellent Foreign Student; Retirement Faculty Association Scholarship.</li>
               <li>More than four years in Seoul, including six months of work there.</li>
             </ul>
@@ -83,7 +83,7 @@ export default {
             </div>
             <div class="about-skill-item">
               <h3>Physics &amp; Electronics (Self-Study)</h3>
-              <p>No formal coursework. Ongoing study of illuminance (inverse-square and cosine laws), the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
+              <p>No formal coursework. Ongoing study of light spectra and blackbody radiation, colorimetry, the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
             </div>
           </div>
         </div>
@@ -101,10 +101,11 @@ export default {
               <span class="about-exp-date">May 2026 &ndash; Present</span>
             </div>
             <ul>
-              <li>Produce photorealistic visualizations in 3ds Max and V-Ray, and real-time ray-traced presentations in Chaos Vantage.</li>
+              <li>Produce photorealistic visuals of structural connectors, anchors, and installation scenes for catalogs, websites, and trade shows in the US and European markets (3ds Max, V-Ray, Chaos Vantage), plus animated product intros in a new stylized direction.</li>
+              <li>Work directly with US-based teams as clients, turning engineering and marketing briefs into visuals.</li>
               <li>Define a color-management standard (linear workflow, ACES and sRGB) across V-Ray, Chaos Vantage, and Blender, so renders stay consistent from tool to tool.</li>
-              <li>Built Python (pymxs) scripts that automate layer states and render workflows, shortening render time.</li>
-              <li>Lead workflow R&amp;D, evaluating and introducing new techniques and tools to the team; recognized by colleagues within the first six months.</li>
+              <li>Built Python (pymxs) tools for layer states and render workflows, now used by the six-person 3D team.</li>
+              <li>Lead workflow R&amp;D: evaluate and introduce new tools and workflows, including Chaos Vantage and Blender-based pipelines; recognized by colleagues within the first six months.</li>
             </ul>
           </article>
 
@@ -118,7 +119,7 @@ export default {
             </div>
             <ul>
               <li>Built an optimized Blender workflow and delivered stylized props and characters (modeling, rigging, texturing) for rapid mobile iterations under tight deadlines.</li>
-              <li>Integrated assets into a Unity mobile prototype with a developer, keeping hierarchy and meshes optimized for real-time performance.</li>
+              <li>Integrated assets into a Unity mobile prototype with a developer, with correct hierarchy and mesh optimization for real-time performance.</li>
               <li>Produced engine-ready assets for user-acquisition videos.</li>
             </ul>
           </article>
@@ -132,11 +133,14 @@ export default {
               <span class="about-exp-date">Nov 2022 &ndash; Present</span>
             </div>
             <ul>
-              <li>Main artist on product CGI for the Dreame Pocket Pro, Bambu Lab R1, and Navimow X4. Studio clients also include Lamborghini, Samsung, Roborock, Eagle Brand, and Dentsu Redder.</li>
-              <li>Produced most of the studio&rsquo;s visuals (renders, FOOH, event and web content) from engineering CAD models, keeping geometry and materials true to the real product, plus animations explaining how mechanisms work.</li>
+              <li>Main artist on product launch films and CGI for the Dreame Pocket Pro, Bambu Lab H2D and R1, Navimow X4, and Narwal Flow series. Studio clients also include Lamborghini, Samsung, Roborock, Eagle Brand, and Dentsu Redder.</li>
+              <li>Contributed to the studio&rsquo;s internal R&amp;D on real-time and interactive visualization: procedural shaders and setups, viewport performance tuning, and product configurators built on transform and spatial math.</li>
+              <li>Streamlined the hand-off from Blender to real-time platforms with clean asset hierarchies, UV and texture-baking workflows, and geometry optimization, removing recurring production bottlenecks.</li>
+              <li>Produced most of the studio&rsquo;s visuals (renders, fake out-of-home (FOOH) videos, event and web content) from engineering CAD models, keeping geometry and materials true to the real product, plus animations explaining how mechanisms work.</li>
               <li>Owned shots end to end over four years: modeling, texturing, lighting, rendering, and compositing, in realistic and stylized looks.</li>
-              <li>Placed CGI into real footage for FOOH and mixed-reality pieces, matching light, perspective, camera motion, and color.</li>
-              <li>Shaped look and lighting with creative directors and turned their direction into concrete technical requirements.</li>
+              <li>Range spans explainer films for robot vacuums, 3D printers, robotic lawn mowers, and laser cutters, as well as stylized brand CGI such as Eagle Brand.</li>
+              <li>Created FOOH and mixed-reality pieces by placing CGI into real footage, matching light, perspective, camera motion, and color so it sits naturally in the scene.</li>
+              <li>Shaped look and lighting with creative directors, aiming for cinematic realism and emotion, and turned their direction into concrete technical requirements.</li>
             </ul>
           </article>
 
@@ -149,9 +153,11 @@ export default {
               <span class="about-exp-date">Jan 2022 &ndash; Dec 2025</span>
             </div>
             <ul>
-              <li>Built interactive real-time 3D experiences in Unity and Blender, including metaverse environments shared by large numbers of simultaneous users.</li>
+              <li>Built interactive real-time 3D experiences in Unity and Blender, including metaverse environments for web and PC shared by many simultaneous users; one, made for the World Cup season, let a global audience watch matches live together with low latency.</li>
+              <li>Set up baked lighting, lightmaps, and URP shaders for Unity scenes, balancing image quality against real-time frame rates.</li>
               <li>Optimized real-time assets and materials (draw calls, polygon count, texture budget) and integrated them into software builds with developers.</li>
-              <li>Rendered high volumes of photorealistic furniture, electronics, and consumer-goods visuals for global e-commerce campaigns from technical specifications, with PBR wood, fabric, and metal materials.</li>
+              <li>Rendered photorealistic furniture, electronics, and consumer-goods visuals for global e-commerce campaigns from technical specifications, with PBR wood, fabric, and metal materials, at high volume with consistent quality.</li>
+              <li>Wrote Python scripts that procedurally generated thousands of unique 3D NFT assets, and a second, generative-art NFT collection in p5.js; one project connected the NFTs to an AI back end so that holders could interact with them.</li>
             </ul>
           </article>
         </div>
@@ -166,15 +172,15 @@ export default {
             </div>
             <div class="about-stack-card">
               <h3>Lighting, Color Management &amp; Rendering</h3>
-              <p>Linear-space lighting and compositing, ACES Filmic and sRGB color workflows, PBR material pipelines; Blender Cycles (path tracing), 3ds Max, V-Ray, Chaos Vantage; analytical illuminance checks (inverse-square and cosine laws).</p>
+              <p>Spectral rendering and CIE colorimetry (XYZ, chromatic adaptation, &Delta;E00), ACES Filmic and sRGB color workflows, linear-space lighting and compositing, PBR material pipelines; Blender Cycles (path tracing), 3ds Max, V-Ray, Chaos Vantage.</p>
             </div>
             <div class="about-stack-card">
               <h3>Programming &amp; Math</h3>
-              <p>Python (Blender bpy, pymxs, NumPy), JavaScript (ES6+), C, SQL; 3D coordinate transforms, pinhole camera projection, forward and inverse kinematics (Float64); Git, Vite.</p>
+              <p>Python (Blender bpy, pymxs, NumPy), JavaScript (ES6+, p5.js), C, SQL; 3D coordinate transforms, pinhole camera projection, forward and inverse kinematics (Float64); Git, Vite.</p>
             </div>
             <div class="about-stack-card">
               <h3>Verification &amp; Testing</h3>
-              <p>Results checked against analytical or independent references: inverse-square and cosine illuminance checks, a held-out path-traced benchmark, calibration planes with a negative control, statistical error benchmarking, and automated tests in Node.js.</p>
+              <p>Results checked against analytical or independent references: ColorChecker colors and illuminant chromaticities against an independent colorimetry library and CIE tables, band-count convergence, calibration planes, negative controls, statistical error benchmarking, and automated tests in Node.js.</p>
             </div>
             <div class="about-stack-card">
               <h3>3D Production, BIM &amp; VFX</h3>
