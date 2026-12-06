@@ -23,16 +23,15 @@ export default {
           </div>
           <p class="about-role">3D/CG Generalist &middot; Technical Artist &rarr; Real-Time Graphics, Imaging &amp; XR</p>
           <p class="subtitle">
-            A 3D/CG generalist with a technical-artist mindset, strongest in Blender, pairing an architecture-trained
+            A 3D/CG generalist with a technical-artist mindset, strongest in Blender. Combines an architecture-trained
             eye for space and light with the habit of checking results against the math. Five years of production work
-            span product CGI, mixed-reality visuals, and real-time 3D in Unity and Unreal Engine 5, with pipeline
-            automation in Python.
+            in product CGI, mixed-reality visuals, and real-time 3D (Unity, Unreal Engine 5), with Python automation.
           </p>
           <p class="subtitle">
             Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and a mathematics
-            specialization while working full-time, and built three independent WebGL projects on spectral lighting and
-            color, depth sensing, and kinematics, each tested against analytical or independent references. Aiming to build
-            research-level depth in imaging and light for XR, and to contribute an existing strength: turning ideas
+            specialization while working full-time, and built three independent WebGL projects on spectral lighting,
+            depth sensing, and kinematics, each tested against analytical or independent references. Aims to build
+            research-level depth in imaging and light for XR, and brings a proven strength: turning ideas
             into working, well-tested real-time prototypes.
           </p>
           <div class="about-meta">
@@ -83,7 +82,7 @@ export default {
             </div>
             <div class="about-skill-item">
               <h3>Physics &amp; Electronics (Self-Study)</h3>
-              <p>No formal coursework. Ongoing study of light spectra and blackbody radiation, colorimetry, the pinhole camera model, and static joint moments, each applied and tested in the projects on this site.</p>
+              <p>In progress: Physics of Light and Materials and Physics of Geometrical and Physical Optics, Rice University / Coursera; Introduction to Electronics, Georgia Tech / Coursera. Ongoing self-study of light spectra and blackbody radiation, colorimetry, the pinhole camera model, and static joint moments, each applied and tested in personal projects.</p>
             </div>
           </div>
         </div>
