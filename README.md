@@ -137,6 +137,18 @@ npm run build
 npm run preview
 ```
 
+### Spectrum Reference Data
+
+The spectral math in `src/math/spectral.js` is checked against `data/reference.json`, generated offline with `colour-science` (Python 3.13):
+
+```bash
+uv venv --python 3.13 tools/spectrum/.venv
+uv pip install --python tools/spectrum/.venv/Scripts/python.exe -r tools/spectrum/requirements.txt
+tools/spectrum/.venv/Scripts/python.exe tools/spectrum/generate_reference.py
+```
+
+The CIE 1931 observer data (`data/cie/ciexyz31_1.csv`) comes from CVRL (http://cvrl.ioo.ucl.ac.uk); `d65_5nm.csv` is the CIE D65 table as shipped in colour-science 0.4.7. Node tests need no Python.
+
 ---
 
 ## License & Credits

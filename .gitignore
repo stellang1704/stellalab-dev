@@ -44,3 +44,6 @@ walkthrough.md
 .claude/
 CLAUDE.md
 .mcp.json
+
+# Spectrum offline reference environment
+tools/spectrum/.venv/
