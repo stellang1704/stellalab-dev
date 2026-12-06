@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createJakobTable } from '../src/math/jakob.js';
 import {
-  SOURCE_NAMES, bandError, comparePatches, metamerPair, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
+  SOURCE_NAMES, bandError, comparePatches, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
 } from '../src/routes/spectrum/model.js';
 
 const bytes = readFileSync(new URL('../data/spectrum/jakob_srgb.bin', import.meta.url));
@@ -51,4 +51,21 @@ test('V4 lists every source with its three worst patches', () => {
   const rows = verifyBaseline();
   assert.equal(rows.length, SOURCE_NAMES.length);
   assert.ok(rows.every((r) => r.worst.length === 3 && r.max >= r.mean));
+});
+
+const albedos = { Mat_Cloth_Measured: [0.027, 0.048, 0.309], Mat_Cloth_Upsampled: [0.027, 0.048, 0.309], Mat_Glaze: [0.005, 0.1, 0.13], Mat_ColorChecker: [1, 1, 1] };
+
+test('sceneColours: the two cloths look the same to the RGB baseline (within the LUT round trip) but split spectrally under LED-RGB1', () => {
+  const c = sceneColours({ source: 'LED-RGB1', bands: null, table, albedos });
+  const { Mat_Cloth_Measured: a, Mat_Cloth_Upsampled: b } = c.materials;
+  assert.ok(a.baseline.every((v, i) => Math.abs(v - b.baseline[i]) < 1.5), 'baselines differ by under 1.5 / 255');
+  assert.ok(a.spectral.some((v, i) => Math.abs(v - b.spectral[i]) > 10), 'spectral colours differ clearly');
+  assert.equal(c.patches.length, 24);
+  assert.ok(!('Mat_ColorChecker' in c.materials), 'the chart is drawn from the 24 patches');
+});
+
+test('sceneColours: under D65 the baseline and the spectral path agree on the measured cloth', () => {
+  const c = sceneColours({ source: 'D65', bands: null, table, albedos });
+  assert.ok(c.materials.Mat_Cloth_Measured.de < 0.3);
+  assert.throws(() => sceneColours({ source: 'D65', albedos }), /table/);
 });

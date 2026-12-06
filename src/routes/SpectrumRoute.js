@@ -1,9 +1,12 @@
+import * as THREE from 'three';
+import { showAssetRetryBanner } from '../core/assets.js';
 import { createJakobTable } from '../math/jakob.js';
 import { onThemeChange } from '../core/theme.js';
 import lutUrl from '../../data/spectrum/jakob_srgb.bin?url';
 import { spectrumMarkup } from './spectrum/content.js';
+import { createStillLife, heatColour } from './spectrum/scene3d.js';
 import {
-  SOURCE_NAMES, bandError, comparePatches, metamerPair, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
+  SOURCE_NAMES, bandError, comparePatches, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
 } from './spectrum/model.js';
 
 /**
@@ -22,7 +25,7 @@ const f = (v, d = 2) => v.toFixed(d);
 export default {
   id: 'spectrum',
   title: 'Spectrum',
-  async mount({ root, sm }) {
+  async mount({ root, sm, loadingManager }) {
     sm.clearView?.();
     root.innerHTML = spectrumMarkup({ defaults: DEFAULTS });
     const $ = (s) => root.querySelector(s);
@@ -30,10 +33,26 @@ export default {
     const canvas = $('#sp-canvas');
     const ctx = canvas.getContext('2d');
     const spdCanvas = $('#sp-spd');
-    const state = { ...DEFAULTS, adapted: true, integration: 'bands', meta: true, values: true, split: 0.5, table: null };
+    const state = { ...DEFAULTS, adapted: true, integration: 'bands', meta: true, values: true, split: 0.5, table: null, view: 'patches', cmp: 'split', heat: false };
 
     const lut = await fetch(lutUrl).then((r) => r.arrayBuffer()).catch(() => null);
     if (lut) state.table = createJakobTable(lut);
+
+    // Zero pop-in: the still life is awaited here, so the route is revealed with the final scene.
+    let still = null;
+    let alive = true;
+    cleanup.push(() => { alive = false; });
+    if (state.table && sm?.renderer) {
+      try {
+        still = await createStillLife({ root, renderer: sm.renderer, loadingManager, isAlive: () => alive });
+        state.view = '3d';
+      } catch (err) {
+        console.warn('Spectrum still life failed to load', err);
+        showAssetRetryBanner(root, 'still_life.glb', () => location.reload());
+      }
+    }
+    if (!alive) { still?.dispose(); return; }
+    const toneMapping = sm?.renderer?.toneMapping;
 
     // Verification that does not depend on the controls is computed once.
     const v0 = state.table ? verifyRoundTrip(state.table) : null;
@@ -69,7 +88,7 @@ export default {
     }
 
     function draw() {
-      if (!result) return;
+      if (!result || state.view !== 'patches') return;
       const { width: W, height: H } = stage.getBoundingClientRect();
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = css('--bg-surface-elevated') || '#eee';
@@ -129,6 +148,24 @@ export default {
       }
     }
 
+    const asSide = (c, kind) => ({
+      materials: Object.fromEntries(Object.entries(c.materials).map(([k, v]) => [k, kind === 'heat' ? heatColour(v.de) : v[kind]])),
+      patches: c.patches.map((v) => (kind === 'heat' ? heatColour(v.de) : v[kind])),
+    });
+    const sceneAt = (source) => sceneColours({ source, elevation: state.elevation, bands: bands(), adapted: state.adapted, table: state.table, albedos: still.albedos });
+
+    /** Each half of the 3D view gets its own colour set: RGB baseline vs spectral, or D65 vs the chosen source (both spectral). */
+    function updateScene() {
+      if (!still) return;
+      const cur = sceneAt(state.source);
+      const light = state.cmp === 'light';
+      const heat = state.heat && !light;
+      still.setSides(light ? asSide(sceneAt('D65'), 'spectral') : asSide(cur, 'baseline'), asSide(cur, heat ? 'heat' : 'spectral'));
+      $('#sp-tag-l').textContent = light ? 'D65 · SPECTRAL' : 'RGB BASELINE';
+      $('#sp-tag-r').textContent = heat ? 'ΔE00 HEATMAP' : light ? `${state.source.toUpperCase()} · SPECTRAL` : 'SPECTRAL PATH';
+      $('#sp-legend').hidden = !heat;
+    }
+
     function refresh() {
       result = comparePatches({ source: state.source, elevation: state.elevation, bands: bands(), adapted: state.adapted });
       const band = bandError({ source: state.source, elevation: state.elevation, bands: state.bands });
@@ -144,6 +181,7 @@ export default {
         [`Band error vs 5 nm (N = ${state.bands}), mean / max ΔE00`, `${f(band.mean)} / ${f(band.max)}`],
       ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
       drawSpd();
+      updateScene();
       draw();
     }
 
@@ -178,11 +216,30 @@ export default {
       else if (b.closest('#sp-mode')) { state.adapted = b.dataset.adapted === '1'; setOn(b.parentElement, b); }
       else if (b.closest('#sp-integ')) { state.integration = b.dataset.i; setOn(b.parentElement, b); }
       else if (b.closest('#sp-bands')) { state.bands = +b.dataset.n; setOn(b.parentElement, b); }
+      else if (b.closest('#sp-view')) { state.view = b.dataset.v; setOn(b.parentElement, b); applyView(); }
+      else if (b.closest('#sp-cmp')) { state.cmp = b.dataset.c; setOn(b.parentElement, b); }
+      else if (b.id === 'sp-heat') toggle(b, 'heat');
       else if (b.id === 'sp-meta') toggle(b, 'meta');
       else if (b.id === 'sp-values') toggle(b, 'values');
       else return;
       refresh();
     };
+    const view = still && {
+      scene: still.scene,
+      camera: still.camera,
+      update: () => still.update(),
+      resize: (w, h) => still.resize(w, h),
+      render: (r) => { const box = stage.getBoundingClientRect(); still.render(r, box.left + state.split * box.width); },
+    };
+    const applyView = () => {
+      const three = Boolean(still) && state.view === '3d';
+      stage.dataset.view = three ? '3d' : 'patches';
+      $('#sp-cmp-row').classList.toggle('sp-dim', !three);
+      $('#sp-heat').classList.toggle('sp-dim', !three);
+      if (sm?.renderer) { if (three) sm.setView(view); else sm.clearView(); }
+      layout();
+    };
+    if (!still) $('#sp-view').closest('.hud-cta-row').hidden = true;
     root.addEventListener('click', onClick);
     $('#sp-elev').addEventListener('input', (e) => {
       state.elevation = +e.target.value;
@@ -227,11 +284,15 @@ export default {
       removeEventListener('pointerup', onUp);
       root.removeEventListener('click', onClick);
       offTheme();
+      sm?.clearView?.();
+      still?.dispose();
+      if (toneMapping !== undefined) sm.renderer.toneMapping = toneMapping;
     });
 
     $('#sp-presets').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.e === state.elevation));
+    if (still) sm.renderer.toneMapping = THREE.NoToneMapping; // plain white lights: the colour is already in the materials
     refresh();
-    layout();
+    applyView();
   },
   unmount() {
     cleanup.forEach((fn) => fn());
