@@ -38,6 +38,19 @@ lib = colour.MSDS_CMFS["CIE 1931 2 Degree Standard Observer"].copy().align(SHAPE
 assert np.abs(lib.values - cmf_rows[:, 1:]).max() < 1e-6, "CVRL CSV and colour-science CMFs differ"
 
 
+def read_table(path):
+    """CSV with a header row: returns (column names, array of shape (81, columns)) restricted to the reference grid."""
+    lines = path.read_text().split()
+    names = lines[0].split(",")[1:]
+    rows = np.array([[float(c) for c in line.split(",")] for line in lines[1:]])
+    return names, rows[np.isin(rows[:, 0], WL), 1:]
+
+
+src_names, src_cols = read_table(ROOT / "data/cie/illuminants_5nm.csv")
+SOURCES = {"D65": d65, **{n: src_cols[:, i] for i, n in enumerate(src_names)}}
+_, s_cols = read_table(ROOT / "data/cie/d_series_s.csv")
+
+
 def js_array(values):
     return "[" + ", ".join(f"{v:.9g}" for v in values) + "]"
 
@@ -48,7 +61,11 @@ def js_array(values):
     f"export const CMF_X = {js_array(cmf_rows[:, 1])};\n"
     f"export const CMF_Y = {js_array(cmf_rows[:, 2])};\n"
     f"export const CMF_Z = {js_array(cmf_rows[:, 3])};\n"
-    f"export const D65 = {js_array(d65)};\n",
+    f"export const D65 = {js_array(d65)};\n"
+    "export const SOURCES = {\n" + "".join(f"  '{n}': {js_array(v)},\n" for n, v in SOURCES.items()) + "};\n"
+    f"export const S0 = {js_array(s_cols[:, 0])};\n"
+    f"export const S1 = {js_array(s_cols[:, 1])};\n"
+    f"export const S2 = {js_array(s_cols[:, 2])};\n",
     newline="\n",
 )
 
@@ -98,6 +115,66 @@ for name, refl in SPECTRA.items():
         "linearSrgb": np.asarray(rgb).tolist(),
         "xyzBands": {str(n): xyz_bands(refl, n).tolist() for n in BAND_COUNTS},
     }
+
+# ---- light sources, daylight path, adaptation and CIEDE2000 (ticket: light sources) ----
+WHITE_D65 = xyz_reference(np.ones(81))
+XY_D65 = colour.XYZ_to_xy(WHITE_D65)
+
+
+def y_normalised(values):
+    """Scales a source so a perfect white diffuser has Y = 1 (Equal luminance)."""
+    return values / (values * cmf_rows[:, 2]).sum()
+
+
+def xyz_under(refl, spd):
+    return colour.sd_to_XYZ(SpectralDistribution(refl, WL), lib, SpectralDistribution(spd, WL), method="Integration") / 100.0
+
+
+out["sources"] = {}
+for name, spd in SOURCES.items():
+    white = xyz_under(np.ones(81), spd)
+    xy = colour.XYZ_to_xy(white)
+    entry = {
+        "xy": xy.tolist(),
+        "cctMcCamy": float(colour.xy_to_CCT(xy, method="McCamy 1992")),
+        "white": white.tolist(),
+        "spectra": {},
+    }
+    for sname, refl in SPECTRA.items():
+        xyz = xyz_under(refl, spd)
+        adapted = colour.adaptation.chromatic_adaptation_VonKries(xyz, white, WHITE_D65, transform="Bradford")
+        entry["spectra"][sname] = {
+            "xyz": xyz.tolist(),
+            "xyzAdapted": adapted.tolist(),
+            "labAdapted": colour.XYZ_to_Lab(adapted, XY_D65).tolist(),
+        }
+    out["sources"][name] = entry
+
+out["planck"] = {}
+for T in (2000, 2856, 3500, 3999):
+    sd = colour.sd_blackbody(T, SHAPE)
+    out["planck"][str(T)] = y_normalised(np.asarray(sd.values)).tolist()
+
+out["dSeries"] = {}
+for T in (4000, 5000, 6504, 7500, 10000):
+    xy = colour.temperature.CCT_to_xy_CIE_D(T)
+    sd = colour.sd_CIE_illuminant_D_series(xy).copy().align(SHAPE)
+    out["dSeries"][str(T)] = {"xy": xy.tolist(), "spd": y_normalised(np.asarray(sd.values)).tolist()}
+
+# CIEDE2000 on Lab pairs that exercise hue-angle wrap, the blue region and near-neutrals
+rng = np.random.default_rng(1)
+pairs = [
+    [[50, 2.6772, -79.7751], [50, 0, -82.7485]],
+    [[50, 3.1571, -77.2803], [50, 0, -82.7485]],
+    [[50, 2.8361, -74.0200], [50, 0, -82.7485]],
+    [[50, 0, 0], [50, -1, 2]],
+    [[50, 2.5, 0], [73, 25, -18]],
+    [[50, 2.5, 0], [61, -5, 29]],
+    [[50, 2.5, 0], [56, -27, -3]],
+    [[50, 2.5, 0], [58, 24, 15]],
+]
+pairs += [[[float(v) for v in a], [float(v) for v in b]] for a, b in zip(rng.uniform([10, -80, -80], [95, 80, 80], (40, 3)), rng.uniform([10, -80, -80], [95, 80, 80], (40, 3)))]
+out["deltaE2000"] = [{"lab1": a, "lab2": b, "de": float(colour.delta_E(np.array(a), np.array(b), method="CIE 2000"))} for a, b in pairs]
 
 (ROOT / "data/reference.json").write_text(json.dumps(out, indent=1) + "\n", newline="\n")
 print("wrote src/math/spectralData.js and data/reference.json")

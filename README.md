@@ -147,7 +147,7 @@ uv pip install --python tools/spectrum/.venv/Scripts/python.exe -r tools/spectru
 tools/spectrum/.venv/Scripts/python.exe tools/spectrum/generate_reference.py
 ```
 
-The CIE 1931 observer data (`data/cie/ciexyz31_1.csv`) comes from CVRL (http://cvrl.ioo.ucl.ac.uk); `d65_5nm.csv` is the CIE D65 table as shipped in colour-science 0.4.7. Node tests need no Python.
+The CIE 1931 observer data (`data/cie/ciexyz31_1.csv`) comes from CVRL (http://cvrl.ioo.ucl.ac.uk); `d65_5nm.csv`, `illuminants_5nm.csv` (A, D50, F2, F11, LED-B3, LED-RGB1) and `d_series_s.csv` (S0, S1, S2) are the CIE tables as shipped in colour-science 0.4.7. Node tests need no Python.
 
 ---
 
