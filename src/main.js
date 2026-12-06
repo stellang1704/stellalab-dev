@@ -7,8 +7,10 @@ import { LoaderController } from './core/LoaderController.js';
 import { syncThemeToggleUI, toggleTheme } from './core/theme.js';
 import { initHudShell } from './core/hudShell.js';
 import { initTooltips } from './core/tooltips.js';
+import { watchForNewBuild } from './core/freshness.js';
 
 inject();
+watchForNewBuild();
 
 const loader = new LoaderController();
 if (typeof window !== 'undefined') {
