@@ -1,6 +1,6 @@
 # Pillar 01: Spectrum
 
-Status: accepted. Supersedes `time-of-day-lightmap-interpolation.md` (Lightspace) and issues #1 to #6 and #24. See `docs/adr/0001-replace-lightspace-with-spectrum.md` and `GLOSSARY.md` for terms.
+Status: accepted. Replaces the earlier lightmap-based Pillar 01; see `docs/adr/0001-spectrum-as-pillar-01.md` and `GLOSSARY.md` for terms.
 
 ## Goal
 
@@ -22,13 +22,12 @@ A route `/spectrum` that measures how far three-number (RGB) rendering is from s
 
 ## Out of scope (v2+)
 
-XR, CRI, and any remaining Lightspace work (horizon, golden/night keyframes, bake).
+XR, CRI, and sky or lightmap work.
 
 ## Key decisions
 
 - Content quality and parity with Pillars 02 and 03 over schedule.
-- Lightspace was replaced, archived (private archive repo and local backup) and removed from `main` on 2026-12-06.
-- The penthouse is archived to the private repo before anything is deleted; this is the first ticket.
+- The earlier Pillar 01 prototype was retired and removed from `main` on 2026-12-06; its sources are kept outside this repository.
 - Hand-written JS colorimetry; libraries are used only offline as the second implementation.
 
 ## Acceptance criteria
@@ -37,7 +36,7 @@ XR, CRI, and any remaining Lightspace work (horizon, golden/night keyframes, bak
 2. Under LED-RGB1 the two metamer cloths differ on the spectral path while the RGB baseline renders them the same (negative control); numbers are consistent with the G0 spike.
 3. Colour error versus N is reported for every N in the lattice, in Adapted and Unadapted mode.
 4. `/spectrum` renders with no WebGL or console errors; GLB and textures are within the stated budget.
-5. After the swap PR, CV, About, Home, README and the Master Plan make no claim about Lightspace, and its code, tests and `verify-math` P01 block are gone.
+5. CV, About, Home and README describe only what is built, and the retired route, its code and tests are gone.
 
 ## Delivery
 
@@ -53,8 +52,4 @@ One GitHub issue per ticket on `stellang1704/stellalab-dev`. The owner is the on
 - **H1 (smooth sources keep RGB close) holds only in part.** Daylight and D50 give a mean RGB-baseline error under 1.5 dE00, but illuminant A, a smooth blackbody, gives a mean of 4.6 (max 15). The multiplicative RGB model fails under strongly coloured light even when the spectrum is smooth. Wording must say "close to daylight", not "smooth sources".
 - **H2 holds.** F2, F11, LED-B3 and LED-RGB1 give a mean RGB-baseline error above 3 dE00 (largest on saturated oranges and yellows).
 - **H3 holds.** The measured ColorChecker blue and its upsampled twin differ by 0.1 to 0.2 dE00 under D65, 3.5 under A and 6.5 under LED-RGB1.
-- **Data licences.** BabelColor spectra are used offline for a sensitivity check only (not committed; mean 0.82, max 1.92 dE00 against Ohta). The Ohta spectra are committed with a citation; their licence is unconfirmed.
-
-## Open checks
-
-- Licence terms of the Ohta and ColorChecker data files.
+- **Data sources.** Ohta (1997) ColorChecker spectra are included with a citation. BabelColor spectra (credit: BabelColor ColorChecker data, Copyright 2004-2012 Danny Pascale) are used offline for a sensitivity check only (mean 0.82, max 1.92 dE00 against Ohta).
