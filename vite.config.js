@@ -1,9 +1,33 @@
+import { createHash } from 'node:crypto';
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { defineConfig } from 'vite';
+
+// A deploy that only changes files in public/ (a re-exported .glb, an AO map) keeps the hashed entry script, so the freshness check
+// also compares this stamp: a hash over every public/ file's path, size and mtime, written into index.html at build time.
+function publicStamp(dir = 'public') {
+  const hash = createHash('sha1');
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).forEach((e) => {
+    const full = join(d, e.name);
+    if (e.isDirectory()) return walk(full);
+    const { size, mtimeMs } = statSync(full);
+    hash.update(`${full}:${size}:${Math.round(mtimeMs)}`);
+  });
+  walk(dir);
+  return hash.digest('hex').slice(0, 12);
+}
+
+const assetStamp = () => ({
+  name: 'asset-stamp',
+  transformIndexHtml: (html) => html.replace('</head>', `<meta name="asset-stamp" content="${publicStamp()}" />
+  </head>`),
+});
 
 // 3D binary formats served as static assets (never inlined as base64).
 const ASSET_3D = /\.(glb|gltf|hdr|exr|ktx2|bin)$/i;
 
 export default defineConfig({
+  plugins: [assetStamp()],
   // Treat 3D formats as assets so `import url from './scene.glb?url'` works and they get hashed.
   assetsInclude: ['**/*.glb', '**/*.gltf', '**/*.hdr', '**/*.exr', '**/*.ktx2', '**/*.bin'],
   // Files in public/ (models, CV, favicon) are copied verbatim to dist/.
