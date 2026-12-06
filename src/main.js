@@ -35,7 +35,7 @@ const router = new Router({
   loader,
   routes: {
     '/': () => import('./routes/HomeRoute.js'),
-    '/lightspace': () => import('./routes/LightspaceRoute.js'),
+    '/spectrum': () => import('./routes/SpectrumRoute.js'),
     '/spatial-imaging': () => import('./routes/SpatialImagingRoute.js'),
     '/robotic-arm': () => import('./routes/RoboticArmRoute.js'),
     '/cgi': () => import('./routes/CgiRoute.js'),

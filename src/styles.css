@@ -2714,7 +2714,7 @@ button.back-to-top:focus-visible .back-to-top-tip {
    window and scroll only when their content is taller)
    ========================================================================== */
 @media (min-width: 901px) {
-  body[data-route="lightspace"],
+  body[data-route="spectrum"],
   body[data-route="spatial-imaging"],
   body[data-route="robotic-arm"] {
     height: 100vh;
@@ -2722,7 +2722,7 @@ button.back-to-top:focus-visible .back-to-top-tip {
     overflow: hidden;
   }
 
-  body[data-route="lightspace"] #app,
+  body[data-route="spectrum"] #app,
   body[data-route="spatial-imaging"] #app,
   body[data-route="robotic-arm"] #app {
     flex: 1 1 0;
@@ -2864,7 +2864,7 @@ body[data-route="not-found"] #app {
   opacity: 0.75;
 }
 
-body[data-route="lightspace"] .site-footer,
+body[data-route="spectrum"] .site-footer,
 body[data-route="spatial-imaging"] .site-footer,
 body[data-route="robotic-arm"] .site-footer {
   display: none;
@@ -3219,7 +3219,7 @@ body[data-route="robotic-arm"] .site-footer {
   }
 }
 
-body[data-route="lightspace"] #gl,
+body[data-route="spectrum"] #gl,
 body[data-route="spatial-imaging"] #gl,
 body[data-route="robotic-arm"] #gl {
   touch-action: none;
@@ -4740,3 +4740,129 @@ html.is-theme-switching *::after {
     display: none;
   }
 }
+
+/* ==========================================================================
+   Pillar 01 // Spectrum
+   ========================================================================== */
+.sp-stage {
+  position: fixed;
+  top: var(--sp-top, 0);
+  right: var(--sp-right, 0);
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+}
+
+.sp-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.sp-tag {
+  position: absolute;
+  top: 14px;
+  padding: 6px 9px;
+  border-radius: 4px;
+  background: rgba(17, 17, 17, 0.62);
+  color: #fff;
+  font: 600 11px/1 var(--font-mono, "JetBrains Mono", monospace);
+  letter-spacing: 0.14em;
+  pointer-events: none;
+}
+
+.sp-tag-left { left: 14px; }
+.sp-tag-right { right: 14px; }
+
+.sp-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 3px;
+  margin-left: -1px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.3);
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.sp-bar::after {
+  content: "\2039  \203A";
+  position: absolute;
+  top: 50%;
+  left: -17px;
+  width: 36px;
+  height: 36px;
+  margin-top: -18px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  color: #222;
+  font: 600 14px var(--font-mono, monospace);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.sp-bar:focus-visible { outline: 2px solid var(--accent-primary); outline-offset: 3px; }
+
+.sp-spd {
+  width: 100%;
+  height: 96px;
+  display: block;
+  margin: 6px 0 8px;
+  border: var(--border-hairline);
+  border-radius: 6px;
+}
+
+.sp-dim { opacity: 0.4; pointer-events: none; }
+
+.sp-grid { grid-template-columns: repeat(4, 1fr); }
+
+.hud-cta-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+
+.sp-explain {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--accent-primary);
+  background: var(--accent-glow);
+  font-size: 12.5px;
+}
+
+@media (max-width: 900px), (orientation: portrait) {
+  .sp-stage { bottom: auto; height: 46vh; right: 0; }
+}
+
+body[data-route="spectrum"] #gl { visibility: hidden; }
+
+body[data-route="spectrum"] .controls .hud-cta-row { display: flex; flex-direction: column; align-items: stretch; gap: 6px; }
+body[data-route="spectrum"] .controls .row { display: flex; flex-wrap: wrap; gap: 6px; }
+body[data-route="spectrum"] .controls .hud-cta-grid-4 button,
+body[data-route="spectrum"] .controls .hud-cta-grid-5 button,
+body[data-route="spectrum"] .controls .row button { white-space: nowrap; padding-inline: 8px; }
+.sp-tag-right { right: 64px; }
+
+body[data-route="spectrum"] .controls,
+body[data-route="spectrum"] .controls .hud-cta-row,
+body[data-route="spectrum"] .controls label { min-width: 0; max-width: 100%; }
+body[data-route="spectrum"] .controls .hud-cta-grid-4,
+body[data-route="spectrum"] .controls .hud-cta-grid-5 { grid-template-columns: repeat(var(--sp-cols, 4), minmax(0, 1fr)); }
+body[data-route="spectrum"] .controls .hud-cta-grid-5 { --sp-cols: 5; }
+body[data-route="spectrum"] .controls .hud-cta-grid-4 button,
+body[data-route="spectrum"] .controls .hud-cta-grid-5 button { white-space: normal; padding-inline: 4px; font-size: 11.5px; overflow-wrap: anywhere; }
+body[data-route="spectrum"] .controls .row button { white-space: normal; }
+body[data-route="spectrum"] .controls .hud-controls-hint { white-space: normal; }
+
+body[data-route="spectrum"] .controls { grid-template-columns: minmax(0, 1fr); }
+body[data-route="spectrum"] .controls .sp-spd { width: 100%; min-width: 0; }
+
+body[data-route="spectrum"] #sp-live td:last-child { white-space: nowrap; text-align: right; }
+body[data-route="spectrum"] #sp-verify tr, body[data-route="spectrum"] #sp-verify td { display: block; text-align: left; width: 100%; }
+body[data-route="spectrum"] #sp-verify tr { padding: 5px 0; border-bottom: var(--border-hairline); }
+body[data-route="spectrum"] #sp-verify td:last-child { color: var(--text-muted); font-size: 11.5px; }
+
+body[data-route="spectrum"] #sp-live { table-layout: fixed; width: 100%; }
+body[data-route="spectrum"] #sp-live td:first-child { width: 58%; white-space: normal; }
+body[data-route="spectrum"] #sp-verify td { white-space: normal; overflow-wrap: anywhere; }

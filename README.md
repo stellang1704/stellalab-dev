@@ -14,7 +14,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 
 | No. | Project | Domain | Core Technical Highlights |
 | :--- | :--- | :--- | :--- |
-| **01** | **Hybrid Architectural Lighting** | Real-Time Lighting & Spatial Illumination | `uv1` lightmap switching across 4 curated lighting states (`High Noon`, `Natural Daylight`, `Golden Hour`, `Night Gathering`), runtime direct solar irradiance (`PCFShadowMap`) + smooth horizon fade, 3-mode interactive tour (`Cutaway`, `Raycast`, `FPS`) + WebXR `immersive-vr` teleportation, relative illuminance false-color heatmap (visualization proxy, clay override, `aoMap = null`), and linear-space $1/d^2 \cdot \cos\theta$ validation |
+| **01** | **Spectrum** | Spectral Rendering & Colorimetry | RGB baseline versus spectral path on the 24 measured ColorChecker patches under seven real light sources (daylight, A, D50, D65, F2, F11, LED-B3, LED-RGB1), band-integrated CIE 1931 colorimetry with Bradford adaptation, CIEDE2000 colour error, a metamer pair through a Jakob-Hanika reflectance LUT, and V0-V4 verification against a Python `colour-science` reference (the still-life 3D scene is in development) |
 | **02** | **Drone Spatial Scanning & Reconstruction** | Computational Imaging & Depth Reconstruction | Real-time `FloatType` depth pass ($D(u,v) = -z_{\text{view}}$), 4-sector matte maquette dioramas, live 2D Z-depth sensor feed, OpenGL pixel-center (`+0.5`) back-projection ($-Z$ fwd, $+Y$ up) with preallocated scan buffers, and `FloatType` calibration-plane invertibility ($4.0 \times 3.0\text{ m}$ at $0^\circ / 30^\circ$) RMSE / $\Delta X \cdot \Delta Y$ verification |
 | **03** | **Articulated Robotic Arm** | Forward & Inverse Kinematics | Studio-lit 4-DOF optical breadboard arm visualizer, Float64 $4 \times 4$ FK chain ($T_0^n$) & closed-form 4-DOF positional IK cross-checked against analytic poses & `matrixWorld` ($\|P_{\text{FK}} - P_{\text{three}}\|_2 \le 10^{-9}\text{ m}$), collision-checked motion between draggable stations, cutaway view with kinematic skeleton, trajectory trail overlay, and click-to-inspect horizontal reach & nominal static-moment HUD |
 | **04** | **CGI & LookDev Portfolio** | CGI Portfolio · Archviz · Mixed-Reality | Curated 6-project production archive (`Core Axis` game environments, `The Glass Horizon` interior archviz, `Echoes of Nature` exterior archviz, `Synthetic Visions` commercial TVCs, `Between Worlds` mixed-reality VFX, and `Beneath the Surface` real-time asset breakdown) with YouTube reels & horizontal lightbox gallery |
@@ -43,7 +43,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 ├── package.json                 # Project dependencies & verification scripts
 ├── public/
 │   ├── images/cgi/              # Curated CGI gallery drop-zone per project slug
-│   ├── models/                  # Draco-compressed .glb 3D assets (lightspace, spatial, robotic)
+│   ├── models/                  # Draco-compressed .glb 3D assets (spatial, robotic)
 │   ├── Stella-Nguyen-CV.pdf     # Downloadable CV linked from hero CTA
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
@@ -71,16 +71,19 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     ├── data/                    # Structured portfolio catalogs
     │   └── cgiProjects.js       # 6 CGI & LookDev case studies (Game, Archviz, Commercial, Mixed-Reality, Real-Time Assets)
     ├── math/                    # Pure-JS mathematical engines (Node & browser verified)
-    │   ├── lightspaceMath.js    # Irradiance models, power-law fitting, trend curves
     │   ├── mat4.js              # 4x4 column-major matrix transforms (Float64Array)
     │   ├── roboticArmFK.js      # Forward kinematics chain & Euclidean error evaluation
+    │   ├── spectral.js          # CIE 1931 colorimetry on the 5 nm grid and N bands, sRGB, Equal luminance
+    │   ├── colorimetry.js       # Light sources, daylight path, Bradford adaptation, Lab, CIEDE2000
+    │   ├── jakob.js             # Jakob-Hanika reflectance LUT lookup
+    │   ├── colorCheckerData.js  # Generated ColorChecker N Ohta spectra
     │   └── spatialImagingMath.js# Camera intrinsics, back-projection, calibration metrics
     └── routes/                  # One entry per route; 3D routes keep their modules in a folder
-        ├── lightspace/          # Pillar 01 modules (geometry, surfaces, lighting, tour, WebXR, ...)
+        ├── spectrum/            # Pillar 01 modules (model, markup)
         ├── spatial/             # Pillar 02 modules (drone rig, depth scanner, dioramas, flight, ...)
         ├── robotic/             # Pillar 03 modules (arm, stations, motion, pointer, inspector, ...)
         ├── HomeRoute.js         # / (Overview & project index)
-        ├── LightspaceRoute.js   # /lightspace (01 · Real-Time Lighting)
+        ├── SpectrumRoute.js     # /spectrum (01 · Spectral Rendering)
         ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
         ├── RoboticArmRoute.js   # /robotic-arm (03 · Robotic Kinematics)
         ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Portfolio)
@@ -121,7 +124,7 @@ Open `http://localhost:5173` in your browser.
 
 ### Automated Tests & Math Verification
 
-Run unit tests (router, loader, viewport, theme, input, catalog, and the pillar math) and verify the numerical models across all three 3D pillars (inverse-square falloff exponent $k = -2$, point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
+Run unit tests (router, loader, viewport, theme, input, catalog, and the pillar math) and verify the numerical models across the three pillars (Spectrum: ColorChecker colour error, chromaticity, band convergence and the RGB-baseline negative control; point-to-plane calibration plane RMSE, lateral spans $\Delta X / \Delta Y$, and forward kinematics error $\|P_{\text{FK}} - P_{\text{three}}\|_2$):
 
 ```bash
 npm test

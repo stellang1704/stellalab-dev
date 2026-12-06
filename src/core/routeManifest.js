@@ -8,7 +8,7 @@ import { CGI_PROJECTS, getCgiProjectBySlug } from '../data/cgiProjects.js';
 
 export const ROUTE_MANIFEST = Object.freeze([
   Object.freeze({ path: '/', id: 'home', title: 'stellalab.dev', navLabel: 'HOME', isHud: false }),
-  Object.freeze({ path: '/lightspace', id: 'lightspace', title: 'Lightspace', navLabel: 'LIGHTSPACE', isHud: true }),
+  Object.freeze({ path: '/spectrum', id: 'spectrum', title: 'Spectrum', navLabel: 'SPECTRUM', isHud: true }),
   Object.freeze({ path: '/spatial-imaging', id: 'spatial-imaging', title: 'Spatial Imaging', navLabel: 'SPATIAL IMAGING', isHud: true }),
   Object.freeze({ path: '/robotic-arm', id: 'robotic-arm', title: 'Robotic Arm', navLabel: 'ROBOTIC ARM', isHud: true }),
   Object.freeze({ path: '/cgi', id: 'cgi', title: 'CGI', navLabel: 'CGI', isHud: false }),

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * verify-3d-math — automated numerical verification for the three STELLALAB.DEV projects.
+ * verify-3d-math — automated numerical verification for the three STELLALAB.DEV pillars.
  *
- *   P01  inverse-square (1/d²) + Lambert cos θ model, power-law exponent fit
+ *   P01  Spectrum: V0 round trip, V1a ColorChecker, V2 chromaticity/CCT, V3 band convergence, CIEDE2000, negative control
  *   P02  OpenGL (−Z fwd, +Y up) back-projection: round-trip, point-to-plane RMSE, ΔX/ΔY spans
  *        on a 4.0 × 3.0 m calibration plane at 5.0 m (fronto-parallel + 30° tilt),
  *        and camera.matrixWorld agreement with Three.js
@@ -11,16 +11,21 @@
  * Usage:  node scripts/verify-math.mjs [--json]
  * Exit code 0 = all PASS, 1 = at least one FAIL.
  */
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const imp = (p) => import(pathToFileURL(resolve(root, p)).href);
 
-const L = await imp('src/math/lightspaceMath.js');
 const S = await imp('src/math/spatialImagingMath.js');
 const F = await imp('src/math/roboticArmFK.js');
 const M = await imp('src/math/mat4.js');
+const { D65, xyzReference } = await imp('src/math/spectral.js');
+const { SOURCES, BRADFORD, BRADFORD_INV, cctMcCamy, deltaE2000, whitePoint, xyChromaticity, xyzToLab } = await imp('src/math/colorimetry.js');
+const { COLORCHECKER } = await imp('src/math/colorCheckerData.js');
+const { createJakobTable } = await imp('src/math/jakob.js');
+const { comparePatches, verifyBandConvergence, verifyChromaticity, verifyRoundTrip } = await imp('src/routes/spectrum/model.js');
 
 let THREE = null;
 try {
@@ -39,32 +44,42 @@ function skip(project, name, why) {
   results.push({ project, name, value: NaN, threshold: NaN, status: 'SKIP', extra: why });
 }
 
-// ───────────────────────────── P01 — Lightspace ─────────────────────────────
+// ─────────────────────────────── P01 — Spectrum ───────────────────────────────
 {
-  const I = 10;
-  const distances = [0.5, 1, 1.5, 2, 3, 4, 5, 6];
-  const theory = L.distanceSweep(I, distances);
-  // Independent reference: E ∝ 1/d² normalized at d = 0.5
-  const ref = distances.map((d) => (0.5 * 0.5) / (d * d));
-  const cmp = L.compareTrend(theory, ref);
-  check('P01', '1/d² distance sweep — max |Δ| (peak-normalized)', cmp.maxAbsError, 1e-9);
-  const k = L.fitPowerLawExponent(distances, theory);
-  check('P01', 'Power-law exponent fit |k − (−2)|', Math.abs(k + 2), 1e-9, `k = ${k.toFixed(9)}`);
+  const readJson = (p) => JSON.parse(readFileSync(resolve(root, p), 'utf8'));
+  const ref = readJson('data/reference.json');
+  const table = createJakobTable(new Uint8Array(readFileSync(resolve(root, 'data/spectrum/jakob_srgb.bin'))).buffer);
+  const white = whitePoint(D65);
+  const worst = (pairs) => Math.max(...pairs.map(([a, b]) => Math.abs(a - b)));
 
-  const angles = [0, 15, 30, 45, 60, 75, 85];
-  const angTheory = L.angleSweep(I, 2, angles);
-  const angRef = angles.map((a) => Math.cos(a * L.DEG2RAD));
-  const angCmp = L.compareTrend(angTheory, angRef);
-  check('P01', 'cos θ angle sweep — max |Δ| (peak-normalized)', angCmp.maxAbsError, 1e-9);
+  // V1a: ColorChecker 24 under D65, hand-written JS vs colour-science (reference.json)
+  const de = ref.colorChecker.patches.map((p, i) => deltaE2000(xyzToLab(xyzReference(COLORCHECKER[i], D65), white), p.lab));
+  check('P01', 'V1a ColorChecker under D65 vs colour-science — mean ΔE00', de.reduce((s, v) => s + v, 0) / de.length, 0.05);
 
-  // Absolute Three.js Lambert radiance: albedo/π · I·cosθ/d²
-  const lr = L.lambertRadiance(Math.PI, 1, 0, 1);
-  check('P01', 'Lambert radiance π·(1/π)/1² = 1', Math.abs(lr - 1), 1e-12);
+  // V0: sRGB → spectrum → XYZ under D65
+  const v0 = verifyRoundTrip(table);
+  check('P01', 'V0 round trip — mean ΔE00', v0.mean, 0.1);
+  check('P01', 'V0 round trip — max ΔE00', v0.max, 0.5);
 
-  // Simulated float32 GPU readback (quantize) must stay within 1e-5 of theory
-  const f32 = Float32Array.from(theory);
-  const gpuCmp = L.compareTrend(Array.from(f32), theory);
-  check('P01', 'Float32 readback quantization error', gpuCmp.maxAbsError, 1e-5);
+  // V2: light source chromaticity and CCT
+  check('P01', 'V2 chromaticity A, D50, D65, F2, F11 — max |Δx|,|Δy| vs CIE', verifyChromaticity(), 5e-4);
+  const cct = { A: 2856, D50: 5003, D65: 6504 };
+  check('P01', 'V2 McCamy CCT of A, D50, D65 — max |ΔT| (K)', Math.max(...Object.entries(cct).map(([n, t]) => Math.abs(cctMcCamy(xyChromaticity(whitePoint(SOURCES[n]))) - t))), 10);
+
+  // V3: band convergence
+  const v3 = verifyBandConvergence();
+  check('P01', 'V3 smallest N with max ΔE00 < 1 for every source (N ≤ 40)', v3.smallest ?? Infinity, 40, `N = ${v3.smallest}`);
+
+  // Spectral engine vs reference.json
+  const xyzErr = Math.max(...Object.values(ref.spectra).map((s) => worst(xyzReference(s.reflectance, D65).map((v, i) => [v, s.xyz[i]]))));
+  check('P01', '5 nm XYZ vs colour-science — max |Δ|', xyzErr, 1e-9);
+  const sharma = [2.0425, 2.8615, 3.4412, 2.3669, 27.1492, 22.8977, 31.903, 19.4535];
+  check('P01', 'CIEDE2000 vs Sharma 2005 pairs — max |Δ|', worst(sharma.map((d, i) => [deltaE2000(ref.deltaE2000[i].lab1, ref.deltaE2000[i].lab2), d])), 5e-5);
+  check('P01', 'Bradford matrix times its inverse — max |Δ| from I', Math.max(...BRADFORD.flatMap((row, i) => BRADFORD_INV[0].map((_, j) => Math.abs(row.reduce((s, x, k) => s + x * BRADFORD_INV[k][j], 0) - (i === j ? 1 : 0))))), 1e-6);
+
+  // Negative control: the RGB baseline must fail under a spiky source and hold under D65
+  check('P01', 'Negative control: RGB baseline error under LED-RGB1 must exceed 3 ΔE00 (inverted)', comparePatches({ source: 'LED-RGB1', bands: null }).mean > 3 ? 0 : 1, 0);
+  check('P01', 'RGB baseline equals spectral under D65 — max ΔE00', comparePatches({ source: 'D65', bands: null }).max, 0.5);
 }
 
 // ─────────────────────────── P02 — Spatial Imaging ──────────────────────────

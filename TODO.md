@@ -15,12 +15,8 @@ Tracked in Git for multi-device sync. Ready-to-build items can be promoted to fo
 
 ## 🧪 3D Scenes & R&D Ideas
 
-- [ ] **Pillar 01 — Lightspace (Production Assets & Optimization Checklist):** Replace procedural architectural scaffold with Draco-compressed `.glb` + Cycles `uv1` lightmaps. _(2026-11-17)_
-  - **Optimization reminders when uploading heavy model & maps:**
-    - Use **KTX2 / Basis Universal** texture compression to cut VRAM 4–6× for multiple 1K–2K lightmaps/PBR maps.
-    - Apply **Draco compression** + **merge static meshes** by material/lightmap atlas to minimize draw calls.
-    - Enable `castShadow = true` selectively (major walls, columns, key furniture only; disable on small decor) and tighten `sun.shadow.camera` frustum around the penthouse.
-    - Optional: inject GLSL `mix(lightMapA, lightMapB, uBlend)` via `onBeforeCompile` if cross-fading indirect GI lightmaps between scenarios.
+- [ ] **Pillar 01 — Spectrum (RGB vs spectral rendering):** math core, light sources, ColorChecker + LUT, V0–V4 and the 2D `/spectrum` page are done; next is the window-lit still-life scene (Blender → Draco `.glb`, ≤ 150k triangles, ≤ 12 materials, textures in sRGB gamut) and a 3D `/spectrum` stage, then the CV/About/Master Plan copy. Spec: `docs/specs/spectrum.md`; tickets #71, #72, #76. _(2026-12-06)_
+  - Keep the page honest: disabled controls stay labelled "In development" until built; report the measured results (N = 40, illuminant A fails H1) as they are.
 - [ ] **Project 02 — Spatial Imaging:** Add/refine real scan datasets or interactive camera frustum controls.
 - [ ] **Project 03 — Robotic Arm:** Expand kinematics presets / interactive target picking.
 - [ ] **Project 04 — CGI & LookDev:** Add final renders, turntables, or breakdowns to `src/data/cgiProjects.js`.

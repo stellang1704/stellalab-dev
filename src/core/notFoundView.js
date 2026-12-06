@@ -24,7 +24,7 @@ export function renderNotFoundMarkup({ kicker, title, description, actionsHtml }
         <div class="not-found-actions">${actionsHtml}</div>
         <div class="not-found-links">
           <span class="mono not-found-label">ACTIVE MODULES //</span>
-          <a href="/lightspace" data-link><span>01</span> Lightspace</a>
+          <a href="/spectrum" data-link><span>01</span> Spectrum</a>
           <a href="/spatial-imaging" data-link><span>02</span> Spatial Imaging</a>
           <a href="/robotic-arm" data-link><span>03</span> Robotic Arm</a>
           <a href="/cgi" data-link><span>04</span> CGI</a>

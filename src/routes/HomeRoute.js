@@ -18,18 +18,16 @@ let scene, camera, tl, onMove, onLeave, offTheme, backToTop;
 
 const PROJECTS = [
   {
-    href: '/lightspace',
+    href: '/spectrum',
     no: '01',
-    domain: 'Real-Time Lighting',
-    title: 'Hybrid Architectural Lighting',
-    text: '4-state uv1 lightmap switching + runtime solar irradiance, 3-mode & WebXR VR tour, relative illuminance heatmap, and 1/d² · cos θ validation.',
+    domain: 'Spectral Rendering',
+    title: 'RGB vs Spectral Rendering',
+    text: 'Band-integrated CIE colorimetry of 24 measured materials under seven real light sources, an RGB baseline as the negative control, CIEDE2000 colour error, and independent V0–V4 verification.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M16 2.8v2M7.4 6.1l1.5 1.5M24.6 6.1l-1.5 1.5M3.8 14.7h2.1M28.2 14.7h-2.1M6.4 21.8l1.8-1.1M25.6 21.8l-1.8-1.1" stroke="var(--icon-highlight)" />
-      <path d="M14.3 27a1.7 1.7 0 0 0 3.4 0" fill="var(--bg-surface)" />
-      <path d="M11.8 20.5c-1.7-1.3-2.8-3.4-2.8-5.8a7 7 0 1 1 14 0c0 2.4-1.1 4.5-2.8 5.8-.5.4-.7 1-.7 1.6V23h-7v-.9c0-.6-.2-1.2-.7-1.6z" fill="var(--icon-fill)" />
-      <path d="M16 23v-5.2m0 0l-2.3-2.3M16 17.8l2.3-2.3" stroke="var(--text-primary)" />
-      <rect x="12.5" y="23" width="7" height="2" rx="1" fill="var(--bg-surface)" />
-      <rect x="13" y="25" width="6" height="2" rx="1" fill="var(--bg-surface)" />
+      <path d="M13 6.5L5.5 22.5h15z" fill="var(--icon-fill)" />
+      <path d="M2.5 14.5l7-1.6" stroke="var(--text-primary)" />
+      <path d="M17 14.2l9.5-4.4M17.8 16.4l9.7-.8M18.6 18.6l9.2 3" stroke="var(--icon-highlight)" />
+      <path d="M5.5 26.5h21" />
     </svg>`,
   },
   {
@@ -101,7 +99,7 @@ export default {
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // 3D/CG Generalist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
-        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning real-time architectural lighting, depth-based spatial reconstruction, robotic FK/IK kinematics, and production CGI.</p>
+        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning spectral rendering and colorimetry, depth-based spatial reconstruction, robotic FK/IK kinematics, and production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>

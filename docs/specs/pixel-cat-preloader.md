@@ -2,7 +2,7 @@
 
 ## Problem Statement
 
-As `stellalab-dev` transitions from lightweight procedural geometry scaffolds toward high-density 3D production assets (Draco-compressed `.glb` architectural models, multi-scenario `uv1` Cycles lightmaps, and high-resolution textures), initial application boot and heavy route transitions risk leaving visitors staring at a blank screen or frozen viewport. Conversely, on fast route transitions where assets are already cached or procedural, an unconditional loading screen causes jarring visual flicker. Furthermore, a generic spinner fails to reflect the lab's creative-technology identity.
+As `stellalab-dev` transitions from lightweight procedural geometry scaffolds toward high-density 3D production assets (Draco-compressed `.glb` models and high-resolution textures), initial application boot and heavy route transitions risk leaving visitors staring at a blank screen or frozen viewport. Conversely, on fast route transitions where assets are already cached or procedural, an unconditional loading screen causes jarring visual flicker. Furthermore, a generic spinner fails to reflect the lab's creative-technology identity.
 
 ## Solution
 
@@ -17,7 +17,7 @@ The overlay operates across two coordinated modes:
 1. As a first-time visitor or reviewer opening `stellalab.dev`, I want to immediately see a distinctive, high-craft pixel-art animation of three purple cats running above a technical status readout, so that the application feels responsive, intentional, and memorable from the first millisecond.
 2. As a visitor on initial page load when the default route mounts quickly, I want the preloader to play for a minimum ~1.5-second boot sequence, so that the animation and initialization stages are readable rather than flashing off instantaneously.
 3. As a visitor navigating between lightweight routes that resolve in under `150ms`, I want route transitions to happen directly without triggering the full-screen loading overlay, so that browsing remains fast and uninterrupted.
-4. As a visitor navigating to a heavy 3D route (such as Hybrid Architectural Lighting with `.glb` geometry and `uv1` lightmaps) that takes longer than `150ms`, I want the pixel-cat loading overlay to fade in smoothly and display real-time asset loading status and percentage progress, so that I know the browser is actively processing 3D data.
+4. As a visitor navigating to a heavy 3D route (such as Spatial Imaging or Robotic Arm with large `.glb` files) that takes longer than `150ms`, I want the pixel-cat loading overlay to fade in smoothly and display real-time asset loading status and percentage progress, so that I know the browser is actively processing 3D data.
 5. As a visitor viewing the loading overlay when a slow asset finishes just after the overlay appears, I want the overlay to remain visible for a brief minimum duration (~420ms) before fading out, so that the screen never flickers.
 6. As a user viewing the site on a high-DPI / Retina display or mobile viewport, I want the pixel-art cats to render with crisp, unblurred pixel edges (`pixelated` scaling) and responsive centering, so that the retro pixel aesthetic remains sharp at any screen resolution.
 7. As a user interacting with the 3D viewport after loading completes, I want the preloader's 2D canvas animation loop (`requestAnimationFrame`) and pointer interception to be completely stopped when hidden, so that 100% of frame budget and pointer events belong to the WebGL scene.

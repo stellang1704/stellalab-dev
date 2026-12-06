@@ -9,7 +9,7 @@ test('Router.normalize redirects /home (case-insensitive) and empty paths to /',
   assert.equal(Router.normalize('/'), '/');
   assert.equal(Router.normalize('/home'), '/');
   assert.equal(Router.normalize('/HOME/'), '/');
-  assert.equal(Router.normalize('/lightspace/'), '/lightspace');
+  assert.equal(Router.normalize('/spectrum/'), '/spectrum');
 });
 
 const route = (overrides) => () => Promise.resolve({ default: { id: 't', title: 'T', mount() {}, unmount() {}, ...overrides } });

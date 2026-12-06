@@ -33,7 +33,7 @@ Establish a unified responsive and cross-browser adaptation layer covering **3 c
 8. As a mobile phone visitor (375–430 px), I want the top navigation bar to never overlap the hero heading, case study header, or page content regardless of how links wrap.
 9. As a tablet visitor (768–1024 px), I want the Home pillars and CGI project gallery to arrange into a balanced 2-column grid, so that cards use horizontal space effectively without cramped columns.
 10. As a mobile visitor browsing About, CGI, and 404 routes, I want zero horizontal page overflow and comfortable touch targets (`≥ 40 px`), so that reading and tapping links feel effortless.
-11. As a mobile visitor opening any of the three 3D Pillars (`/lightspace`, `/spatial-imaging`, `/robotic-arm`), I want a toggle button to collapse and expand the control HUD, so that I can inspect and orbit the 3D scene unobstructed.
+11. As a mobile visitor opening any of the three HUD Pillars (`/spectrum`, `/spatial-imaging`, `/robotic-arm`), I want a toggle button to collapse and expand the control HUD, so that I can inspect the scene or colour comparison unobstructed.
 12. As a mobile visitor orbiting or zooming a 3D scene, I want touch gestures on the canvas to control the 3D camera without accidentally triggering browser pull-to-refresh or page bounce.
 13. As a mobile visitor viewing a 3D Pillar with a collapsed HUD, I want the 3D subject to be centered in the viewport rather than offset for a desktop side panel, so that the model stays clearly framed.
 14. As a touch-device visitor (`pointer: coarse`), I want touch-appropriate interaction hints instead of desktop `WASD / Q-E` keyboard prompts, so that on-screen instructions match my device.

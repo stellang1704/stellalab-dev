@@ -61,3 +61,14 @@ export function xyzBands(refl, spd, n) {
 export function xyzToLinearSrgb(xyz) {
   return XYZ_TO_RGB.map((row) => dot(row, xyz));
 }
+
+// IEC 61966-2-1 linear sRGB to XYZ (D65)
+const RGB_TO_XYZ = [
+  [0.4124564, 0.3575761, 0.1804375],
+  [0.2126729, 0.7151522, 0.072175],
+  [0.0193339, 0.119192, 0.9503041],
+];
+
+export function linearSrgbToXyz(rgb) {
+  return RGB_TO_XYZ.map((row) => dot(row, rgb));
+}
