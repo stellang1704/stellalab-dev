@@ -87,7 +87,7 @@ def smooth_profile(points, per_segment=6):
             t = k / per_segment
             out.append(tuple(0.5 * (2 * p1[j] + (-p0[j] + p2[j]) * t + (2 * p0[j] - 5 * p1[j] + 4 * p2[j] - p3[j]) * t * t + (-p0[j] + 3 * p1[j] - 3 * p2[j] + p3[j]) * t ** 3) for j in (0, 1)))
     out.append(points[-1])
-    return [(max(r, 0.001), z) for r, z in out]
+    return [(max(r, 0.001), max(z, 0.0)) for r, z in out]
 
 
 def lathe(profile, segments=48):
@@ -179,6 +179,41 @@ def chart(parent):
     return root
 
 
+def rest_on_table(pivot):
+    """Lift a tilted object so its lowest vertex touches the table top (Z = 0)."""
+    bpy.context.view_layer.update()
+    low = min((c.matrix_world @ v.co).z for c in pivot.children for v in c.data.vertices)
+    pivot.location.z -= low
+
+
+def room(parent):
+    """Backdrop for realism: floor, back wall with a window opening, frame and a bright sky plane. Hidden by the route on demand."""
+    wall = bpy.data.materials.new("Mat_Wall")
+    wall.use_nodes = True
+    next(n for n in wall.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.55, 0.53, 0.5, 1)
+    sky = bpy.data.materials.new("Mat_WindowSky")
+    sky.use_nodes = True
+    next(n for n in sky.node_tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"].default_value = (0.9, 0.93, 0.97, 1)
+    table = bpy.data.materials["Mat_Table"]
+    grp = bpy.data.objects.new("Room_Root", None)
+    grp.parent = parent
+    bpy.context.scene.collection.children["01_STILL_LIFE"].objects.link(grp)
+    y, t = 0.9, 0.1
+    pieces = {  # name: (size, centre) around a 0.9 x 0.7 m window whose sill is 0.25 m above the table
+        "Room_Wall_Left": ((1.55, t, 3.0), (-1.225, y, 0.75)),
+        "Room_Wall_Right": ((1.55, t, 3.0), (1.225, y, 0.75)),
+        "Room_Wall_Below": ((0.9, t, 1.0), (0.0, y, -0.25)),
+        "Room_Wall_Above": ((0.9, t, 1.55), (0.0, y, 1.725)),
+        "Room_Floor": ((4.0, 3.0, 0.05), (0.0, 0.2, -0.775)),
+        "Room_Frame_Sill": ((1.0, 0.16, 0.04), (0.0, y - 0.03, 0.27)),
+        "Room_WindowSky": ((3.0, 0.02, 2.2), (0.0, y + 0.9, 0.6)),
+    }
+    for name, (size, centre) in pieces.items():
+        make(name, box(size), sky if name == "Room_WindowSky" else wall, grp, loc=centre, smooth=False)
+    for i, (x, yy) in enumerate(((-0.55, -0.35), (0.55, -0.35), (-0.55, 0.35), (0.55, 0.35))):
+        make(f"Room_TableLeg_{i}", box((0.06, 0.06, 0.75)), table, grp, loc=(x, yy, -0.415), smooth=False)
+
+
 def add_notes():
     notes = bpy.data.collections.new("00_NOTES (Not Exported)")
     bpy.context.scene.collection.children.link(notes)
@@ -208,19 +243,21 @@ def build():
     }
     make("Table_Top", box((1.2, 0.8, 0.04)), mats["table"], root, loc=(0, 0, -0.02), smooth=False)
     make("Vase_Glazed", lathe([(0.001, 0), (0.05, 0.002), (0.085, 0.05), (0.095, 0.11), (0.07, 0.19), (0.035, 0.235), (0.045, 0.26), (0.04, 0.262)], 48), mats["glaze"], root, loc=(-0.2, 0.12, 0))
-    make("Cup_Brass", lathe([(0.001, 0), (0.03, 0.002), (0.034, 0.01), (0.05, 0.075), (0.052, 0.078), (0.048, 0.078), (0.031, 0.012)], 40), mats["brass"], root, loc=(0.06, 0.1, 0.0))
+    make("Cup_Brass", lathe([(0.001, 0), (0.03, 0.002), (0.034, 0.01), (0.05, 0.075), (0.052, 0.078), (0.048, 0.078), (0.031, 0.012)], 40), mats["brass"], root, loc=(-0.01, 0.1, 0.0))
     make("Cloth_Metamer_A", cloth((0.24, 0.17, 0.014), 0.3), mats["cloth_a"], root, loc=(-0.14, -0.2, 0.007), rot=(0, 0, math.radians(4)))
     make("Cloth_Metamer_B", cloth((0.24, 0.17, 0.014), 1.7), mats["cloth_b"], root, loc=(0.14, -0.2, 0.007), rot=(0, 0, math.radians(-3)))
-    make("Orange_Whole", sphere(0.035, (1, 1, 0.95)), mats["orange"], root, loc=(-0.32, -0.04, 0.034))
+    make("Orange_Whole", sphere(0.035, (1, 1, 0.95)), mats["orange"], root, loc=(-0.38, 0.0, 0.034))
     pivot = bpy.data.objects.new("Orange_Half", None)
-    pivot.parent, pivot.location, pivot.rotation_euler = root, (-0.24, -0.1, 0.034), (math.pi - 0.45, 0, 0.3)
+    pivot.parent, pivot.location, pivot.rotation_euler = root, (-0.30, -0.05, 0.034), (math.pi - 0.45, 0, 0.3)
     still.objects.link(pivot)
     make("Orange_Half_Rind", sphere(0.0345, cut_below=0.0), mats["orange"], pivot)
     disc = bmesh.new()
     bmesh.ops.create_circle(disc, cap_ends=True, segments=32, radius=0.034)
     make("Orange_Half_Flesh", disc, mats["flesh"], pivot, loc=(0, 0, 0.0004), smooth=False)
+    rest_on_table(pivot)
     make("Lemon_Whole", sphere(0.03, (1.25, 0.9, 0.9)), mats["lemon"], root, loc=(-0.08, -0.07, 0.027), rot=(0, 0, math.radians(25)))
     chart(root)
+    room(root)
     add_notes()
     still.hide_render = False
 
