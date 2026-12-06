@@ -1,0 +1,218 @@
+[
+ {
+  "name": "dark skin",
+  "srgb": [
+   116,
+   79,
+   63
+  ],
+  "clipped": false
+ },
+ {
+  "name": "light skin",
+  "srgb": [
+   197,
+   151,
+   130
+  ],
+  "clipped": false
+ },
+ {
+  "name": "blue sky",
+  "srgb": [
+   94,
+   123,
+   157
+  ],
+  "clipped": false
+ },
+ {
+  "name": "foliage",
+  "srgb": [
+   87,
+   107,
+   63
+  ],
+  "clipped": false
+ },
+ {
+  "name": "blue flower",
+  "srgb": [
+   133,
+   131,
+   178
+  ],
+  "clipped": false
+ },
+ {
+  "name": "bluish green",
+  "srgb": [
+   102,
+   190,
+   170
+  ],
+  "clipped": false
+ },
+ {
+  "name": "orange",
+  "srgb": [
+   218,
+   123,
+   42
+  ],
+  "clipped": false
+ },
+ {
+  "name": "purplish blue",
+  "srgb": [
+   74,
+   92,
+   165
+  ],
+  "clipped": false
+ },
+ {
+  "name": "moderate red",
+  "srgb": [
+   197,
+   85,
+   98
+  ],
+  "clipped": false
+ },
+ {
+  "name": "purple",
+  "srgb": [
+   92,
+   59,
+   107
+  ],
+  "clipped": false
+ },
+ {
+  "name": "yellow green",
+  "srgb": [
+   159,
+   188,
+   62
+  ],
+  "clipped": false
+ },
+ {
+  "name": "orange yellow",
+  "srgb": [
+   230,
+   163,
+   45
+  ],
+  "clipped": false
+ },
+ {
+  "name": "blue",
+  "srgb": [
+   46,
+   62,
+   151
+  ],
+  "clipped": false
+ },
+ {
+  "name": "green",
+  "srgb": [
+   69,
+   150,
+   70
+  ],
+  "clipped": false
+ },
+ {
+  "name": "red",
+  "srgb": [
+   178,
+   47,
+   58
+  ],
+  "clipped": false
+ },
+ {
+  "name": "yellow",
+  "srgb": [
+   238,
+   200,
+   26
+  ],
+  "clipped": false
+ },
+ {
+  "name": "magenta",
+  "srgb": [
+   189,
+   84,
+   148
+  ],
+  "clipped": false
+ },
+ {
+  "name": "cyan",
+  "srgb": [
+   0,
+   137,
+   167
+  ],
+  "clipped": true
+ },
+ {
+  "name": "white 9.5 (.05 D)",
+  "srgb": [
+   242,
+   242,
+   240
+  ],
+  "clipped": false
+ },
+ {
+  "name": "neutral 8 (.23 D)",
+  "srgb": [
+   201,
+   201,
+   201
+  ],
+  "clipped": false
+ },
+ {
+  "name": "neutral 6.5 (.44 D)",
+  "srgb": [
+   161,
+   161,
+   161
+  ],
+  "clipped": false
+ },
+ {
+  "name": "neutral 5 (.70 D)",
+  "srgb": [
+   124,
+   124,
+   125
+  ],
+  "clipped": false
+ },
+ {
+  "name": "neutral 3.5 (1.05 D)",
+  "srgb": [
+   85,
+   86,
+   87
+  ],
+  "clipped": false
+ },
+ {
+  "name": "black 2 (1.5 D)",
+  "srgb": [
+   51,
+   51,
+   53
+  ],
+  "clipped": false
+ }
+]

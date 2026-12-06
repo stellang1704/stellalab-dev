@@ -16,6 +16,7 @@
     "build:spatial": "node scripts/run-blender.mjs tools/blender/build_spatial_dioramas.py",
     "export:spatial": "node scripts/run-blender.mjs tools/blender/export_spatial_glb.py",
     "build:robotic": "node scripts/run-blender.mjs tools/blender/build_robotic_assets.py",
+    "export:spectrum": "node scripts/run-blender.mjs tools/blender/export_spectrum_glb.py",
     "export:robotic": "node scripts/run-blender.mjs tools/blender/export_robotic_glb.py",
     "verify:math": "node scripts/verify-math.mjs",
     "test:loader": "node --test tests/loader.test.js",
