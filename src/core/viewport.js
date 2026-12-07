@@ -28,6 +28,11 @@ export function responsiveCameraDistanceScale(aspect, { refAspect = 1.2, maxPull
   return Math.min(maxPull, refAspect / a);
 }
 
+/** Aspect of the part of the viewport the desktop HUD panel leaves free, so a scene framed for it stays clear of the panel. */
+export function hudFreeAspect(w, h, panelWidth = 400) {
+  return w > 900 && w > h ? (w - panelWidth) / h : w / h;
+}
+
 /** Scales a camera eye position along the ray away from target by `scale`. */
 export function scaleCameraFromTarget(pos, target, scale = 1) {
   return [

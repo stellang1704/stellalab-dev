@@ -23,13 +23,16 @@ const SUN = 9; // Blender sun 50 W/m2, the area light 30 W and the lamp 10 W, sc
 const AREA = 6;
 const LAMP = 0.8;
 const ENV = 0.6;
-const METAL_ENV = 1.5; // metal reflects the room only: Blender world light is stronger than the baked environment
+const METAL_AO = 0.55;
+const METAL_ROUGH = 0.45; // a sharp mirror finish looks pasted on; satin metal sits in the room
+const METAL_ENV = 1.2; // metal reflects the room only: Blender world light is stronger than the baked environment
 const SHAFT = 0.01;
 // Look tuning on top of the spectral colours, applied to both halves alike: [saturation, gain] per material name.
-const RUG_CREAM = { colour: [244, 232, 205], mix: 0.45, gain: 1.1 }; // the rug leans cream; both halves get the same shift
+const RUG_CREAM = { colour: [244, 232, 205], mix: 0.55, gain: 1.18 }; // the rug leans cream; both halves get the same shift
 const TUNE = { Mat_Parquet: [0.9, 0.95], Mat_Veneer: [1, 1.2], Mat_VeneerVertical: [1, 1.2] };
 const AO_URL = '/models/spectrum/ao/'; // baked in Blender (tools/blender/bake_spectrum_ao.py): one grey map per mesh on the second UV set, listed in index.json
 const AO_INTENSITY = 1.0;
+const WALL_AO = /^Room_(Wall|Ceiling)/;
 const MAX_ZOOM = 1.3; // farthest camera distance, in focus distances
 const ORBIT_LEFT = 0.08; // radians the camera may swing to the left and to the right of the render's view
 const ORBIT_RIGHT = 0.75;
@@ -112,18 +115,18 @@ const GRADE = {
  * Contact darkening: the baked AO map only dims indirect light in three.js, which is too little on a floor lit by the sun and the window,
  * so it also dims the direct light (mostly where the AO is strong, i.e. in the creases and under objects).
  */
-function contactAo(material) {
+function contactAo(material, strength = 0.6) {
   material.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
       #ifdef USE_AOMAP
       {
-        float contact = mix(1.0, ambientOcclusion, 0.6);
+        float contact = mix(1.0, ambientOcclusion, ${strength.toFixed(2)});
         reflectedLight.directDiffuse *= contact;
         reflectedLight.directSpecular *= contact;
       }
       #endif`);
   };
-  material.customProgramCacheKey = () => 'contact-ao';
+  material.customProgramCacheKey = () => `contact-ao-${strength}`;
 }
 
 /**
@@ -172,11 +175,11 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
       o.renderOrder = 1;
     }
     const baked = bakedName(o);
-    if (baked && aoMaps[baked] && o.geometry.attributes.uv1 && !(m.metalness > 0.5)) { // thin metal parts keep their shine: the baked AO would turn them brown
+    if (baked && aoMaps[baked] && o.geometry.attributes.uv1) {
       m = m.clone();
       m.aoMap = aoMaps[baked];
-      m.aoMapIntensity = AO_INTENSITY;
-      contactAo(m);
+      m.aoMapIntensity = m.metalness > 0.5 ? METAL_AO : AO_INTENSITY; // metal only reflects the room: full AO would turn the thin lamp pole brown
+      contactAo(m, WALL_AO.test(baked) ? 1 : 0.6); // bright walls hide a weak crease: the full baked value dims their direct light
       o.material = m;
     }
     if (o.name === 'Room_Rug') { rugMaterial = m; if (m.map) m.color.multiply(meanColour(m.map)); m.map = null; m.normalMap = null; m.roughnessMap = null; m.needsUpdate = true; } // the fur covers it: no scan pattern at the rim
@@ -189,11 +192,11 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
     }
   });
 
-  // Lighting copied from the Blender scene (Z-up to Y-up): a warm sun and a warm area light outside the window, two lamp points inside.
+  // Lighting copied from the Blender scene (Z-up to Y-up): a sun and an area light outside the window, a lamp point inside; all white, since the colour of the light is the chosen source's.
   RectAreaLightUniformsLib.init();
   const toThree = ([x, y, z]) => new THREE.Vector3(x, z, -y);
-  const warm = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.LinearSRGBColorSpace);
-  const sun = new THREE.DirectionalLight(warm(1, 0.732, 0.491), SUN);
+  const white = new THREE.Color(1, 1, 1);
+  const sun = new THREE.DirectionalLight(white, SUN * 0.771); // white lights at the luminance of the warm ones they replace: the colour of the light comes from the chosen source
   const sunDir = toThree([-0.933, 0.253, -0.255]).normalize();
   sun.target.position.set(0, 0.6, 0);
   sun.position.copy(sun.target.position).addScaledVector(sunDir, -10);
@@ -202,10 +205,10 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
   Object.assign(sun.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 22 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
-  const area = new THREE.RectAreaLight(warm(1, 0.774, 0.611), AREA, 2.71, 2.39);
+  const area = new THREE.RectAreaLight(white, AREA * 0.81, 2.71, 2.39);
   area.position.copy(toThree([3.858, -1.127, 1.689]));
   area.lookAt(area.position.clone().add(toThree([-0.616, 0.704, -0.353])));
-  const lamp = new THREE.PointLight(warm(1, 0.68, 0.403), LAMP, 0, 2);
+  const lamp = new THREE.PointLight(white, LAMP * 0.728, 0, 2);
   lamp.position.copy(toThree([-0.284, 0.728, 0.821]));
   scene.add(sun, sun.target, area, lamp);
   const previousShadowType = renderer.shadowMap.type;
@@ -215,19 +218,19 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
 
   // Bounce light and reflections: render the room itself once from its middle, so the surfaces see the bright window and the coloured walls.
   const pmrem = new THREE.PMREMGenerator(renderer);
-  glass.color.setRGB(1.0, 0.8, 0.58).multiplyScalar(WINDOW_WHITE); // the light that enters is warm (warm sun and area light): so is the bounce light
+  glass.color.setScalar(WINDOW_WHITE); // white light enters, so the bounce light is white
   const env = pmrem.fromScene(scene, 0.02, 0.05, 20, { size: 256, position: new THREE.Vector3(0, 1.1, -0.5) });
-  glass.color.setScalar(WINDOW_WHITE); // seen from inside the window is plain white, as in the render
   scene.environment = env.texture;
   scene.environmentIntensity = ENV;
   // Metal only shows its reflections: a per-material envMap (envMapIntensity is ignored without one) lifts brass and bronze to what Blender shows.
   for (const list of instances.values()) for (const m of list) {
+    if (m.metalness > 0.5) m.roughness = Math.max(m.roughness, METAL_ROUGH);
     if (m.metalness > 0.5 || m.transparent) { m.envMap = env.texture; m.envMapIntensity = m.transparent ? 1.5 : METAL_ENV; m.needsUpdate = true; }
   }
 
   const lampShade = gltf.scene.getObjectByName('LampFabric')?.material;
   if (lampShade) { // the render's shade glows from the bulb inside: glow through the albedo map so the weave stays visible
-    lampShade.emissive.setRGB(1.0, 0.78, 0.5, THREE.LinearSRGBColorSpace); // the bulb inside is warm
+    lampShade.emissive.setRGB(1, 1, 1, THREE.LinearSRGBColorSpace); // the bulb is white: the shade's own colour does the tinting
     lampShade.emissiveMap = lampShade.map;
     lampShade.emissiveIntensity = 0.5;
     lampShade.needsUpdate = true;

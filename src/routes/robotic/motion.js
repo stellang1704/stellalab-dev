@@ -89,7 +89,7 @@ export function createMotion({ root, angles, arm, stations, overlays, inspector 
     const res = clampJointSweep(angles, jIdx, +s.value, { stations: stations.list() });
     if (res.clamped) {
       s.value = res.angleDeg;
-      setWarning(res.message);
+      setWarning(labelStations(res.message));
     } else {
       setWarning('');
     }

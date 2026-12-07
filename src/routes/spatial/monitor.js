@@ -7,13 +7,13 @@ export function createMonitor(root) {
   bottomLeft.className = 'si-bottom-left';
   root.appendChild(bottomLeft);
 
-  // Floating 2D Z-Depth Sensor Feed monitor
+  // Floating 2D Z-depth sensor feed monitor
   const pip = document.createElement('div');
   pip.className = 'si-depth-pip';
   pip.innerHTML = `
     <div class="si-pip-head">
       <span class="si-pip-title">Z-DEPTH · <span id="si-pip-sector">TEST</span></span>
-      <button id="si-pip-close" class="si-pip-close" type="button" aria-label="Hide Z-Depth Feed">&times;</button>
+      <button id="si-pip-close" class="si-pip-close" type="button" aria-label="Hide Z-depth feed">&times;</button>
     </div>
     <button type="button" class="si-pip-canvas-wrap" aria-expanded="false" aria-label="Enlarge depth image">
       <canvas id="si-depth-canvas" width="160" height="120"></canvas>
@@ -40,7 +40,7 @@ export function createMonitor(root) {
   animBtn.className = 'si-anim-pill is-hidden';
   animBtn.setAttribute('aria-pressed', 'false');
   animBtn.dataset.tip = 'Pause or resume diorama traffic animation and live re-scan';
-  animBtn.innerHTML = `<span class="si-anim-dot" aria-hidden="true"></span><span class="si-anim-label">Pause Anim</span>`;
+  animBtn.innerHTML = `<span class="si-anim-dot" aria-hidden="true"></span><span class="si-anim-label">Pause animation</span>`;
   root.appendChild(animBtn);
 
   const pipCanvas = pip.querySelector('#si-depth-canvas');

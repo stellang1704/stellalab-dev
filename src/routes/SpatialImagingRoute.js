@@ -5,7 +5,7 @@ import { createHeldKeys } from '../core/heldKeys.js';
 import { renderRouteErrorMarkup } from '../core/notFoundView.js';
 import { getTheme, onThemeChange } from '../core/theme.js';
 import { applyHudViewOffset, createWasdCompass, isCompactOrPortrait } from '../core/ui.js';
-import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../core/viewport.js';
+import { hudFreeAspect, responsiveCameraDistanceScale, scaleCameraFromTarget } from '../core/viewport.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
 import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_CENTER_Y, CAL_DIST } from './spatial/constants.js';
@@ -87,7 +87,7 @@ export default {
     const NEAR_FAR_AWAY = 0.5;
     const NEAR_CLOSEST = 0.03;
     const initAspect = innerWidth / Math.max(innerHeight, 1);
-    const initPull = responsiveCameraDistanceScale(initAspect);
+    const initPull = responsiveCameraDistanceScale(hudFreeAspect(innerWidth, innerHeight));
     const camera = new THREE.PerspectiveCamera(50, initAspect, 0.5, 500);
     camera.position.set(...scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, initPull));
     const controls = new OrbitControls(camera, renderer.domElement);

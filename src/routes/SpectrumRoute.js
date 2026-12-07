@@ -15,7 +15,9 @@ import {
  */
 
 // N = 40 is the smallest N in the lattice whose worst error against the 5 nm grid stays under 1 dE00 for every source (V3)
-const DEFAULTS = Object.freeze({ source: 'Daylight', elevation: 40, bands: 40 });
+// Unadapted F2 by default: Daylight is almost D65, where RGB and spectral agree by definition (largest dE00 about 1); F2 is where they differ most
+// and Adapted white-balances every light to D65, which hides most of what a light source does to the room
+const DEFAULTS = Object.freeze({ source: 'F2', cct: 5503, bands: 40, adapted: false });
 let cleanup = [];
 
 const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -33,7 +35,7 @@ export default {
     const canvas = $('#sp-canvas');
     const ctx = canvas.getContext('2d');
     const spdCanvas = $('#sp-spd');
-    const state = { ...DEFAULTS, adapted: true, integration: 'bands', meta: true, values: true, split: 0.5, table: null, view: 'patches', cmp: 'split', heat: false };
+    const state = { ...DEFAULTS, integration: 'bands', meta: true, values: true, split: 0.5, table: null, view: 'patches', cmp: 'split', heat: false };
 
     const lut = await fetch(lutUrl).then((r) => r.arrayBuffer()).catch(() => null);
     if (lut) state.table = createJakobTable(lut);
@@ -59,13 +61,13 @@ export default {
     const v2 = verifyChromaticity();
     const v3 = verifyBandConvergence();
     $('#sp-verify').innerHTML = [
-      ['V0 · sRGB → spectrum → XYZ (D65)', v0 ? `mean ${f(v0.mean, 3)} · max ${f(v0.max, 3)} ΔE00 ${v0.mean < 0.1 && v0.max < 0.5 ? '✓' : '✗'}` : 'LUT unavailable'],
+      ['V0 · sRGB → spectrum → XYZ (D65)', v0 ? `mean ${f(v0.mean, 3)} · max ${f(v0.max, 3)} ΔE00` : 'LUT unavailable', v0 && (v0.mean < 0.1 && v0.max < 0.5 ? 'pass' : 'fail')],
       ['V1a · ColorChecker vs colour-science', 'checked in node --test'],
-      ['V2 · xy of A, D50, D65, F2, F11', `max |Δ| ${v2.toFixed(5)} ${v2 < 5e-4 ? '✓' : '✗'}`],
-      ['V3 · band convergence (max ΔE00 < 1)', `smallest N: ${v3.smallest ?? 'none'} ${v3.smallest ? '✓' : '✗'} · ${v3.table.map((r) => `${r.bands}: ${f(r.max)}`).join(' · ')}`],
+      ['V2 · xy of A, D50, D65, F2, F11', `max |Δ| ${v2.toFixed(5)}`, v2 < 5e-4 ? 'pass' : 'fail'],
+      ['V3 · band convergence (max ΔE00 < 1)', `smallest N: ${v3.smallest ?? 'none'} · ${v3.table.map((r) => `${r.bands}: ${f(r.max)}`).join(' · ')}`, v3.smallest ? 'pass' : 'fail'],
       ['V1b · published sRGB values', 'not included'],
       ...verifyBaseline().map((r) => [`V4 · RGB baseline vs spectral · ${r.source}`, `mean ${f(r.mean)} · max ${f(r.max)} ΔE00 · worst: ${r.worst.join(', ')}`]),
-    ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+    ].map(([k, v, cls]) => `<tr><td>${k}</td><td${cls ? ` class="${cls}"` : ''}>${v}</td></tr>`).join('');
 
     const bands = () => (state.integration === 'bands' ? state.bands : null);
     let result = null;
@@ -138,10 +140,10 @@ export default {
       ctx.restore();
 
       if (state.meta) {
-        const pair = metamerPair({ source: state.source, elevation: state.elevation, bands: bands(), adapted: state.adapted, table: state.table });
+        const pair = metamerPair({ source: state.source, cct: state.cct, bands: bands(), adapted: state.adapted, table: state.table });
         const my = y0 + cell * 4 + 22;
         const sw = Math.min(cell * 1.3, (W - 2 * pad) / 3);
-        const sh = Math.max(24, Math.min(metaH - 44, cell));
+        const sh = Math.max(24, Math.min(metaH - 62, cell)); // leaves two text lines under the swatches
         const text = css('--text-primary') || '#111';
         ctx.fillStyle = text;
         ctx.font = '600 10px JetBrains Mono, monospace';
@@ -153,8 +155,8 @@ export default {
           ctx.fillRect(x0 + sw + 8, my, sw, sh);
           ctx.fillStyle = text;
           ctx.font = '500 11px JetBrains Mono, monospace';
-          ctx.fillText(`ΔE00 ${f(pair.current.de, 1)} under ${state.source}`, x0 + 2 * sw + 24, my + sh / 2 - 4);
-          ctx.fillText(`ΔE00 ${f(pair.d65.de, 1)} under D65`, x0 + 2 * sw + 24, my + sh / 2 + 12);
+          ctx.fillText(`ΔE00 ${f(pair.current.de, 1)} under ${state.source}`, x0, my + sh + 15); // under the swatches, left-aligned, clear of the split bar at its default place
+          ctx.fillText(`ΔE00 ${f(pair.d65.de, 1)} under D65`, x0, my + sh + 31);
         }
       }
     }
@@ -163,7 +165,7 @@ export default {
       materials: Object.fromEntries(Object.entries(c.materials).map(([k, v]) => [k, kind === 'heat' ? heatColour(v.de) : v[kind]])),
       patches: c.patches.map((v) => (kind === 'heat' ? heatColour(v.de) : v[kind])),
     });
-    const sceneAt = (source) => sceneColours({ source, elevation: state.elevation, bands: bands(), adapted: state.adapted, table: state.table, albedos: still.albedos });
+    const sceneAt = (source) => sceneColours({ source, cct: state.cct, bands: bands(), adapted: state.adapted, table: state.table, albedos: still.albedos });
 
     /** Each half of the 3D view gets its own colour set: RGB baseline vs spectral, or D65 vs the chosen source (both spectral). */
     let lastScene = null;
@@ -173,25 +175,42 @@ export default {
       lastScene = cur;
       const light = state.cmp === 'light';
       const heat = state.heat && !light;
-      still.setSides(light ? asSide(sceneAt('D65'), 'spectral') : asSide(cur, 'baseline'), asSide(cur, heat ? 'heat' : 'spectral'));
+      const left = light ? asSide(sceneAt('D65'), 'spectral') : asSide(cur, 'baseline');
+      const right = asSide(cur, heat ? 'heat' : 'spectral');
+      still.setSides(left, right);
       $('#sp-tag-l').textContent = light ? 'D65 · SPECTRAL' : 'RGB BASELINE';
       $('#sp-tag-r').textContent = heat ? 'ΔE00 HEATMAP' : light ? `${state.source.toUpperCase()} · SPECTRAL` : 'SPECTRAL PATH';
       $('#sp-legend').hidden = !heat;
+      const worst = Object.entries(cur.materials).reduce((a, b) => (b[1].de > a[1].de ? b : a));
+      const nice = { Mat_Cloth_Upsampled: 'cloth B', Mat_Cloth_Measured: 'cloth A' }[worst[0]] ?? worst[0].replace(/^Mat_/, '').replace(/[_.]/g, ' ');
+      $('#sp-diff').textContent = light
+        ? `Both halves are spectral: the right half is lit by ${state.source}, the left by D65.`
+        : worst[1].de < 2
+          ? `Under ${state.source} the RGB baseline is almost exact here (largest error ΔE00 ${f(worst[1].de, 1)}, ${nice}). Try A or LED-RGB1${state.adapted ? ', or Unadapted,' : ''} to see where RGB fails.`
+          : `Largest RGB-vs-spectral error in this scene: ${nice}, ΔE00 ${f(worst[1].de, 1)} under ${state.source}. Plain surfaces stay close; saturated ones drift.`;
       still.setLabeler((i, side) => {
         const [name, material, kind] = i === 0 ? ['A', 'Mat_Cloth_Measured', 'measured'] : ['B', 'Mat_Cloth_Upsampled', 'upsampled'];
         if (light) return `${name} · ${kind}`;
-        if (side === 'left') return `${name} · RGB colour`;
+        if (side === 'left') return `${name} · RGB color`;
         return heat ? `${name} · ΔE00 ${f(lastScene.materials[material].de, 1)}` : `${name} · ${kind}`;
       });
     }
 
     function refresh() {
-      result = comparePatches({ source: state.source, elevation: state.elevation, bands: bands(), adapted: state.adapted });
-      const band = bandError({ source: state.source, elevation: state.elevation, bands: state.bands });
-      const sun = state.source === 'Daylight';
-      $('#sp-sun').classList.toggle('sp-dim', !sun);
-      $('#sp-bands-row').classList.toggle('sp-dim', state.integration !== 'bands');
-      $('#sp-elev-o').textContent = `${state.elevation}°`;
+      result = comparePatches({ source: state.source, cct: state.cct, bands: bands(), adapted: state.adapted });
+      const band = bandError({ source: state.source, cct: state.cct, bands: state.bands });
+      // controls that change nothing in the current view are dimmed and disabled (no click, no keyboard focus)
+      const gate = (el, off) => {
+        el.classList.toggle('sp-dim', off);
+        for (const b of el.matches('button') ? [el] : el.querySelectorAll('button')) b.disabled = off;
+      };
+      const three = is3d();
+      gate($('#sp-cmp-row'), !three);
+      gate($('#sp-heat'), !three || state.cmp === 'light');
+      gate($('#sp-meta'), three);
+      gate($('#sp-values'), three);
+      gate($('#sp-bands-row'), state.integration !== 'bands');
+      $('#sp-cct-o').textContent = `${state.cct} K`;
       $('#sp-live').innerHTML = [
         ['Chromaticity x, y', `${f(result.xy[0], 4)}, ${f(result.xy[1], 4)}`],
         ['CCT (McCamy)', `${Math.round(result.cct)} K`],
@@ -225,22 +244,24 @@ export default {
     }
 
     const setOn = (group, btn) => group.querySelectorAll('button').forEach((b) => { const v = b === btn; b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); });
+    /** Moving the temperature controls selects Daylight, so they never look dead while another source is on. */
+    const useDaylight = () => {
+      if (state.source === 'Daylight') return;
+      state.source = 'Daylight';
+      setOn($('#sp-src'), $('#sp-src [data-s="Daylight"]'));
+    };
     const tagL = $('#sp-tag-l');
     const tagR = $('#sp-tag-r');
     let frame = 0;
     /** In the 3D view the bar, both tags and the cloth labels are placed every frame from the free area, so a HUD that opens or closes never leaves them behind. */
     function place() {
-      if (is3d()) {
-        const a = free();
-        const x = a.left + state.split * a.width;
-        bar.style.left = `${x}px`;
-        const room = (w) => Math.max(0, w - 24);
-        Object.assign(tagL.style, { left: `${x - 10}px`, right: 'auto', transform: 'translateX(-100%)', maxWidth: `${room(x - a.left)}px` });
-        Object.assign(tagR.style, { left: `${x + 10}px`, right: 'auto', transform: 'none', maxWidth: `${room(a.left + a.width - x)}px` });
-      } else {
-        bar.style.left = `${state.split * 100}%`;
-        for (const t of [tagL, tagR]) Object.assign(t.style, { left: '', right: '', transform: '', maxWidth: '' });
-      }
+      // both views: the bar and the two tags follow the split, so the right tag never sits under the HUD button in the corner
+      const a = is3d() ? free() : stage.getBoundingClientRect();
+      const x = a.left + state.split * a.width;
+      bar.style.left = is3d() ? `${x}px` : `${state.split * 100}%`;
+      const room = (w) => Math.max(0, w - 24);
+      Object.assign(tagL.style, { left: `${x - a.left - 10}px`, right: 'auto', transform: 'translateX(-100%)', maxWidth: `${room(x - a.left)}px` });
+      Object.assign(tagR.style, { left: `${x - a.left + 10}px`, right: 'auto', transform: 'none', maxWidth: `${room(a.left + a.width - x)}px` });
       frame = requestAnimationFrame(place);
     }
 
@@ -250,7 +271,6 @@ export default {
       const b = e.target.closest('button');
       if (!b || b.disabled || !root.contains(b)) return;
       if (b.closest('#sp-src')) { state.source = b.dataset.s; setOn(b.parentElement, b); }
-      else if (b.closest('#sp-presets')) { state.elevation = +b.dataset.e; $('#sp-elev').value = state.elevation; setOn(b.parentElement, b); }
       else if (b.closest('#sp-mode')) { state.adapted = b.dataset.adapted === '1'; setOn(b.parentElement, b); }
       else if (b.closest('#sp-integ')) { state.integration = b.dataset.i; setOn(b.parentElement, b); }
       else if (b.closest('#sp-bands')) { state.bands = +b.dataset.n; setOn(b.parentElement, b); }
@@ -272,16 +292,14 @@ export default {
     const applyView = () => {
       const three = Boolean(still) && state.view === '3d';
       stage.dataset.view = three ? '3d' : 'patches';
-      $('#sp-cmp-row').classList.toggle('sp-dim', !three);
-      $('#sp-heat').classList.toggle('sp-dim', !three);
       if (sm?.renderer) { if (three) sm.setView(view); else sm.clearView(); }
       layout();
     };
     if (!still) $('#sp-view').closest('.hud-cta-row').hidden = true;
     root.addEventListener('click', onClick);
-    $('#sp-elev').addEventListener('input', (e) => {
-      state.elevation = +e.target.value;
-      $('#sp-presets').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.e === state.elevation));
+    $('#sp-cct').addEventListener('input', (e) => {
+      useDaylight();
+      state.cct = +e.target.value;
       refresh();
     });
 
@@ -332,7 +350,6 @@ export default {
       if (toneMapping !== undefined) sm.renderer.toneMapping = toneMapping;
     });
 
-    $('#sp-presets').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.e === state.elevation));
     if (still) sm.renderer.toneMapping = THREE.AgXToneMapping; // the tone curve of the Blender render
     refresh();
     applyView();

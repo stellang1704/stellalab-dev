@@ -5,7 +5,7 @@ import {
   D65, GRID, xyzBands, xyzReference, xyzToLinearSrgb, linearSrgbToXyz,
 } from '../../math/spectral.js';
 import {
-  SOURCES, adaptToD65, cctMcCamy, daylightSpd, deltaE2000, elevationToCct, whitePoint, xyChromaticity, xyzToLab,
+  SOURCES, adaptToD65, cctMcCamy, daylightSpd, deltaE2000, whitePoint, xyChromaticity, xyzToLab,
 } from '../../math/colorimetry.js';
 import { rgbToReflectance } from '../../math/jakob.js';
 
@@ -14,7 +14,8 @@ export const BAND_COUNTS = [4, 8, 16, 20, 40];
 const D65_WHITE = whitePoint(D65);
 const BLUE = COLORCHECKER_NAMES.indexOf('blue');
 
-export const sourceSpd = (name, elevation = 40) => (name === 'Daylight' ? daylightSpd(elevationToCct(elevation)) : SOURCES[name]);
+/** Daylight is the CIE D-series at a chosen correlated colour temperature (4000-25000 K); the other names are tabulated illuminants. */
+export const sourceSpd = (name, cct = 6504) => (name === 'Daylight' ? daylightSpd(cct) : SOURCES[name]);
 
 const encode = (v) => { const c = Math.min(Math.max(v, 0), 1); return 255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055); };
 /** Display colour [r, g, b] in 0-255 for a relative XYZ (white diffuser Y = 1) shown on a D65 sRGB display. */
@@ -42,8 +43,8 @@ function renderPatch(refl, spd, white, { adapted, bands }) {
 const stats = (values) => ({ mean: values.reduce((a, v) => a + v, 0) / values.length, max: Math.max(...values) });
 
 /** The 24 ColorChecker patches for the current controls. bands = null means the 5 nm reference grid. */
-export function comparePatches({ source, elevation = 40, bands = 16, adapted = true }) {
-  const spd = sourceSpd(source, elevation);
+export function comparePatches({ source, cct = 6504, bands = 16, adapted = true }) {
+  const spd = sourceSpd(source, cct);
   const white = whitePoint(spd);
   const patches = COLORCHECKER.map((refl, i) => {
     const p = renderPatch(refl, spd, white, { adapted, bands });
@@ -56,8 +57,8 @@ export function comparePatches({ source, elevation = 40, bands = 16, adapted = t
 }
 
 /** Colour error of the N-band render grid against the 5 nm reference grid over all patches (Adapted). */
-export function bandError({ source, elevation = 40, bands }) {
-  const spd = sourceSpd(source, elevation);
+export function bandError({ source, cct = 6504, bands }) {
+  const spd = sourceSpd(source, cct);
   const white = whitePoint(spd);
   const de = COLORCHECKER.map((refl) => {
     const a = adaptToD65(xyzBands(refl, spd, bands), white);
@@ -68,13 +69,13 @@ export function bandError({ source, elevation = 40, bands }) {
 }
 
 /** The metamer pair: the measured ColorChecker blue and an upsampled cloth with the same D65 colour. Null until the LUT is loaded. */
-export function metamerPair({ source, elevation = 40, bands = 16, adapted = true, table }) {
+export function metamerPair({ source, cct = 6504, bands = 16, adapted = true, table }) {
   if (!table) return null;
   const measured = COLORCHECKER[BLUE];
   const albedo = xyzToLinearSrgb(xyzReference(measured, D65)).map((v) => Math.min(Math.max(v, 0), 1));
   const upsampled = rgbToReflectance(albedo, table);
   const at = (name) => {
-    const spd = sourceSpd(name, elevation);
+    const spd = sourceSpd(name, cct);
     const white = whitePoint(spd);
     const m = spectralXyz(measured, spd, bands);
     const u = spectralXyz(upsampled, spd, bands);
@@ -112,20 +113,27 @@ export function verifyRoundTrip(table) {
   return stats(de);
 }
 
-/** V3: smallest N whose worst colour error against the 5 nm reference stays below 1 dE00 for every source (Daylight at 40 deg). */
+/** The tabulated sources: Daylight is a continuous model (at 6504 K it is D65 again), so the checks list it by its end points instead. */
+const TABULATED = SOURCE_NAMES.filter((name) => name !== 'Daylight');
+const DAYLIGHT_ENDS = [4000, 7600]; // both ends of the colour temperature control
+
+/** V3: smallest N whose worst colour error against the 5 nm reference stays below 1 dE00 for every tabulated source and both ends of Daylight. */
 export function verifyBandConvergence() {
   const table = BAND_COUNTS.map((bands) => ({
     bands,
-    max: Math.max(...SOURCE_NAMES.map((source) => bandError({ source, bands }).max)),
+    max: Math.max(
+      ...TABULATED.map((source) => bandError({ source, bands }).max),
+      ...DAYLIGHT_ENDS.map((cct) => bandError({ source: 'Daylight', cct, bands }).max),
+    ),
   }));
   return { table, smallest: table.find((row) => row.max < 1)?.bands ?? null };
 }
 
 export { GRID };
 
-/** V4: RGB baseline against the 5 nm spectral reference per source (Adapted): mean, max and the three worst patches. */
+/** V4: RGB baseline against the 5 nm spectral reference per tabulated source (Adapted): mean, max and the three worst patches. */
 export function verifyBaseline() {
-  return SOURCE_NAMES.map((source) => {
+  return TABULATED.map((source) => {
     const r = comparePatches({ source, bands: null });
     const worst = [...r.patches].sort((a, b) => b.de - a.de).slice(0, 3).map((p) => p.name);
     return { source, mean: r.mean, max: r.max, worst };
@@ -145,9 +153,9 @@ const albedoOf = (refl) => xyzToLinearSrgb(xyzReference(refl, D65)).map((v) => M
  * and the 24 measured patches; every other material is upsampled from its albedo with the Jakob-Hanika table.
  * Returns { materials: { name: { baseline, spectral, de } }, patches: [{ baseline, spectral, de }] } with colours in 0-255.
  */
-export function sceneColours({ source, elevation = 40, bands = null, adapted = true, table, albedos }) {
+export function sceneColours({ source, cct = 6504, bands = null, adapted = true, table, albedos }) {
   if (!table) throw new Error('sceneColours needs the reflectance table');
-  const spd = sourceSpd(source, elevation);
+  const spd = sourceSpd(source, cct);
   const white = whitePoint(spd);
   const pack = (refl) => {
     const p = renderPatch(refl, spd, white, { adapted, bands });

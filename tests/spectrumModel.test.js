@@ -47,9 +47,9 @@ test('the metamer pair matches under D65 and separates under LED-RGB1', () => {
   assert.equal(metamerPair({ source: 'A', table: null }), null);
 });
 
-test('V4 lists every source with its three worst patches', () => {
+test('V4 lists every tabulated source (Daylight is a continuous model, not a row) with its three worst patches', () => {
   const rows = verifyBaseline();
-  assert.equal(rows.length, SOURCE_NAMES.length);
+  assert.deepEqual(rows.map((r) => r.source), SOURCE_NAMES.filter((name) => name !== 'Daylight'));
   assert.ok(rows.every((r) => r.worst.length === 3 && r.max >= r.mean));
 });
 
