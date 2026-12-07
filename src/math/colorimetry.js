@@ -34,17 +34,6 @@ export function dSeries(t) {
 /** Daylight path, step 2: Planckian below 4000 K, CIE D-series from 4000 K (a small known switch at 4000 K). */
 export const daylightSpd = (t) => (t < 4000 ? planck(t) : dSeries(Math.min(t, 25000)));
 
-// Daylight path, step 1: sun elevation (deg) to CCT (K). Illustrative table, interpolated in mired (1e6 / K); clamped outside.
-const ELEVATION_TO_CCT = [[0, 2000], [6, 3000], [12, 4000], [25, 5200], [40, 5800], [75, 6500]];
-export function elevationToCct(elevation) {
-  const t = ELEVATION_TO_CCT;
-  if (elevation <= t[0][0]) return t[0][1];
-  if (elevation >= t[t.length - 1][0]) return t[t.length - 1][1];
-  const i = t.findIndex(([e]) => e > elevation);
-  const [e0, k0] = t[i - 1];
-  const [e1, k1] = t[i];
-  return 1e6 / (1e6 / k0 + ((elevation - e0) / (e1 - e0)) * (1e6 / k1 - 1e6 / k0));
-}
 
 export const whitePoint = (spd) => xyzReference(ONES, spd);
 

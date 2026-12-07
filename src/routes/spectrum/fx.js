@@ -2,7 +2,7 @@ import * as THREE from 'three';
 
 /** Effects that exist only on the web: the sun shaft through the window with floating dust, and a shell-fur layer over the rug. */
 
-const warmWhite = new THREE.Color(1.0, 0.74, 0.46);
+const neutralWhite = new THREE.Color(1, 1, 1); // the light shaft takes no colour of its own: the chosen source colours the surfaces
 
 /**
  * A light shaft: the window opening extruded along the sun direction. Faces fade towards their silhouette (a volume has no hard edge)
@@ -22,7 +22,7 @@ export function createShaft({ corners, direction, length, strength }) {
   geometry.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
   geometry.computeVertexNormals(); // flat: every face has its own three vertices
   const material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uColour: { value: warmWhite }, uStrength: { value: strength } },
+    uniforms: { uTime: { value: 0 }, uColour: { value: neutralWhite }, uStrength: { value: strength } },
     vertexShader: `
       attribute float along; varying float vAlong; varying vec3 vNormal; varying vec3 vWorld;
       void main() {
@@ -83,7 +83,7 @@ export function createDust({ corners, direction, length, count = 500, size = 2.2
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0;
         float a = smoothstep(1.0, 0.0, d);
-        gl_FragColor = vec4(vec3(1.0, 0.86, 0.66) * 1.6 * a * a * vGlow, 1.0);
+        gl_FragColor = vec4(vec3(1.0) * 1.6 * a * a * vGlow, 1.0);
       }`,
     transparent: true,
     blending: THREE.AdditiveBlending,

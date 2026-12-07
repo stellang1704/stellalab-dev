@@ -72,7 +72,7 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
   it('exposes the 4 canonical lab initialization stages matching the specification', () => {
     assert.equal(BOOT_STAGES.length, 4);
     assert.equal(BOOT_STAGES[0].status, 'INITIALIZING WEBGL2 RENDERING CONTEXT...');
-    assert.equal(BOOT_STAGES[1].status, 'CALIBRATING LINEAR sRGB & ACES FILMIC PIPELINE...');
+    assert.equal(BOOT_STAGES[1].status, 'CALIBRATING LINEAR sRGB COLOR PIPELINE...');
     assert.equal(BOOT_STAGES[2].status, 'COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...');
     assert.equal(BOOT_STAGES[3].status, 'MOUNTING SPATIAL SCENE GRAPH — READY');
 

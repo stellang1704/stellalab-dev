@@ -6,6 +6,7 @@ Shared by the AO bake (which bakes the extended room) and the exporter (which ex
 import numpy as np
 
 ROOM_EXTEND = {"x": (-2.13, -7.13), "y": (-3.11, -8.0)}  # axis: (outer face of the room, new position)
+STRETCH = {"Room_Skirting_Back_West": ("x", -7.13)}  # object: (axis, new position of its low end), for pieces that start inside the extended stretch of a wall
 KEEP_UV = ("AO",)  # layers baked on the extended room already
 WEB_SHIFT = {}  # metres along X per object name, web view only; empty: the web door sits exactly where the .blend has it
 
@@ -33,6 +34,11 @@ def extended_coords(obj, co=None):
     A thin object that sits on an edge moves as a whole, a long one stretches its edge vertices."""
     co = world_coords(obj) if co is None else co
     new = co.copy()
+    if obj.name in STRETCH:
+        axis, target = STRETCH[obj.name]
+        i = "xyz".index(axis)
+        new[co[:, i] < co[:, i].min() + 0.05, i] = target
+        return co, new
     for axis, (edge, target) in ROOM_EXTEND.items():
         i = "xyz".index(axis)
         lo, hi = co[:, i].min(), co[:, i].max()

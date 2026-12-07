@@ -785,7 +785,7 @@ export function planStationPose(pose, fromDeg, stations) {
     const station = stations.find((s) => s.id === targetStationId);
     const ik = solveArmIK(station.pos, { referenceDeg: fromDeg, stations, targetStationId });
     if (!ik.reachable) {
-      return { motion: null, targetStationId, message: ik.message || `Station ${pose} is outside 4-DOF arm reach.` };
+      return { motion: null, targetStationId, message: ik.message || `Station ${pose} is out of the arm's reach.` };
     }
     goals = ik.alternatives;
   }
@@ -793,7 +793,7 @@ export function planStationPose(pose, fromDeg, stations) {
   return {
     motion,
     targetStationId,
-    message: motion ? '' : 'No collision-free path to this station: the arm would hit another pedestal.',
+    message: motion ? '' : 'No collision-free path to this station: the arm would hit another station.',
   };
 }
 
@@ -917,7 +917,7 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   return {
     reachable: false,
     reason: blockedReason || (sawJointLimit ? 'joint_limit' : 'out_of_reach'),
-    message: blockedMessage || (sawJointLimit ? 'Target exceeds 4-DOF joint limits' : 'Target is outside 4-DOF spherical reach'),
+    message: blockedMessage || (sawJointLimit ? "That target is beyond the arm's joint limits" : "That target is out of the arm's reach"),
     anglesDeg: null,
     pFK: null,
     positionError: Infinity,
@@ -960,7 +960,7 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
     // Same clearance the planner uses, so a pose rejected here could not start a motion.
     const start = isPoseSafe(armDeg, { stations: [{ id: stationId, pos: targetXYZ }], targetStationId: held ? stationId : null, spec });
     if (start.reason === 'station_collision') {
-      return { valid: false, reason: 'arm_collision', message: `Pedestal would clip into the arm (${stationId})`, ik: null };
+      return { valid: false, reason: 'arm_collision', message: `The ${stationId} station would clip into the arm`, ik: null };
     }
   }
   // The upright arm must be able to turn all the way round past every station, or moves get walled off.
@@ -974,7 +974,7 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
   const stationList = Object.entries({ ...stationsMap, [stationId]: targetXYZ }).map(([id, pos]) => ({ id, pos }));
   const ik = solveArmIK(targetXYZ, { stations: stationList, targetStationId: stationId });
   if (!ik.reachable) {
-    return { valid: false, reason: ik.reason, message: ik.message || 'Target exceeds 4-DOF joint limits / reach', ik };
+    return { valid: false, reason: ik.reason, message: ik.message || "That target is beyond the arm's joint limits or reach", ik };
   }
   const hidden = stationList.find((s) => s.id !== stationId && !solveArmIK(s.pos, { stations: stationList, targetStationId: s.id }).reachable);
   if (hidden) {

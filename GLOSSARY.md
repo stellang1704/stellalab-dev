@@ -1,6 +1,6 @@
 # Spectrum
 
-Pillar 01 of the portfolio: a measured comparison of three-number (RGB) rendering against spectral rendering under real light sources, with independent verification.
+Pillar 01 of the portfolio: a measured comparison of three-number (RGB) rendering against spectral rendering under tabulated light sources, with independent verification.
 
 ## Language
 
@@ -21,7 +21,7 @@ A lighting condition described by its spectral power distribution: daylight, ill
 _Avoid_: Illuminant, lamp, preset
 
 **Daylight path**:
-The mapping from sun elevation to colour temperature to a light source spectrum.
+The CIE D-series spectrum for a chosen correlated colour temperature, used as a light source.
 _Avoid_: Sun model, sky model
 
 **Material spectrum**:
@@ -77,5 +77,5 @@ One of V0 to V4, each with an independent reference and a numeric pass criterion
 _Avoid_: Test level, check
 
 **Still life**:
-The window-lit table-top scene in which both pipelines are shown side by side.
+The window-lit living room (two metamer armchairs, a ColorChecker poster, sideboard, lamp, rug) in which both pipelines are shown side by side.
 _Avoid_: Demo scene, test scene

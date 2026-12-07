@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { DEG2RAD, SCAN_SECTORS } from '../../math/spatialImagingMath.js';
 import { getTheme } from '../../core/theme.js';
 import { isCompactOrPortrait } from '../../core/hudShell.js';
-import { responsiveCameraDistanceScale, scaleCameraFromTarget } from '../../core/viewport.js';
+import { hudFreeAspect, responsiveCameraDistanceScale, scaleCameraFromTarget } from '../../core/viewport.js';
 import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_DIST, RES_PRESETS } from './constants.js';
 
 /** Canonical initial state for a Spatial Imaging session. */
@@ -195,7 +195,7 @@ export function createSpatialSession({
     calPlane.rotation.set(0, tiltDeg * DEG2RAD, 0);
     gsap.to(drone.position, { ...rig.calibrationPosition(), duration: 0.75, ease: 'power2.inOut' });
     gsap.to(state, { pitch: 0, yaw: 0, duration: 0.75, ease: 'power2.inOut', onUpdate: syncControlsUI });
-    const calEye = scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, responsiveCameraDistanceScale(camera.aspect));
+    const calEye = scaleCameraFromTarget(CAL_CAM_POS, CAL_CAM_TARGET, responsiveCameraDistanceScale(hudFreeAspect(innerWidth, innerHeight)));
     gsap.to(controls.target, { x: CAL_CAM_TARGET[0], y: CAL_CAM_TARGET[1], z: CAL_CAM_TARGET[2], duration: 0.85, ease: 'power2.inOut' });
     gsap.to(camera.position, {
       x: calEye[0], y: calEye[1], z: calEye[2], duration: 0.85, ease: 'power2.inOut',
@@ -292,7 +292,7 @@ export function createSpatialSession({
       state.animPaused = !state.animPaused;
       animBtn.classList.toggle('is-paused', state.animPaused);
       animBtn.setAttribute('aria-pressed', String(state.animPaused));
-      animBtn.querySelector('.si-anim-label').textContent = state.animPaused ? 'Resume Anim' : 'Pause Anim';
+      animBtn.querySelector('.si-anim-label').textContent = state.animPaused ? 'Resume animation' : 'Pause animation';
       if (!state.animPaused && state.mode === 'scan') scanner.scan();
     },
     setAltitude(nextY) {

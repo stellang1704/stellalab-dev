@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  SOURCES, planck, dSeries, daylightSpd, elevationToCct, whitePoint, xyChromaticity, cctMcCamy,
+  SOURCES, planck, dSeries, daylightSpd, whitePoint, xyChromaticity, cctMcCamy,
   BRADFORD, BRADFORD_INV, adaptToD65, xyzToLab, deltaE2000,
 } from '../src/math/colorimetry.js';
 import { xyzReference } from '../src/math/spectral.js';
@@ -47,12 +47,11 @@ test('daylight path switches from Planck to D-series at 4000 K', () => {
   assert.deepEqual(daylightSpd(4000), dSeries(4000));
 });
 
-test('elevation maps to a monotonic CCT and hits the table keys', () => {
-  assert.equal(elevationToCct(12), 4000);
-  assert.equal(elevationToCct(75), 6500);
-  assert.equal(elevationToCct(-8), 2000);
-  let prev = 0;
-  for (let e = 0; e <= 90; e += 5) { const k = elevationToCct(e); assert.ok(k >= prev); prev = k; }
+test('the D-series at the standard CCTs reproduces the tabulated D50 and D65 and lands on D55 and D75', () => {
+  const rel = (a, b) => a.reduce((sum, v, k) => sum + Math.abs(v / a[10] - b[k] / b[10]) / (b[k] / b[10]), 0) / a.length;
+  assert.ok(rel(daylightSpd(5003), SOURCES.D50) < 1e-3);
+  assert.ok(rel(daylightSpd(6504), SOURCES.D65) < 1e-3);
+  for (const t of [5503, 7504]) assert.ok(Math.abs(cctMcCamy(xyChromaticity(whitePoint(daylightSpd(t)))) - t) < 30, `D-series at ${t} K`); // McCamy's formula is good to a few kelvin here
 });
 
 test('Bradford matrices are inverses', () => {

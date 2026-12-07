@@ -1349,6 +1349,17 @@ input[type='range'] {
   line-height: 1.45;
 }
 
+.hud-controls-hint .hs { white-space: nowrap; } /* wrap only between hints, never inside one */
+
+.hud-controls-hint > span {
+  text-wrap: pretty; /* fill the lines, no lone last word */
+}
+
+/* The FK readouts are x, y, z triples: keep each on one line. */
+#ra-metrics { font-size: 11px; }
+#ra-metrics td:first-child:not([colspan]) { padding-right: 8px; }
+#ra-metrics td:last-child:not([colspan]) { white-space: nowrap; }
+
 .hud-controls-hint svg {
   flex-shrink: 0;
   margin-top: 1px;
@@ -4823,8 +4834,14 @@ html.is-theme-switching *::after {
 
 .hud-cta-grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
 
+/* The Spectrum viewport stays bright in dark mode, so the translucent glass would turn gray under the HUD text. */
+:root[data-theme="dark"] body[data-route="spectrum"] {
+  --bg-glass: rgba(20, 20, 22, 0.94);
+  --bg-glass-strong: rgba(28, 28, 32, 0.97);
+}
+
 .sp-explain {
-  margin-top: 8px;
+  margin-top: 0;
   padding: 8px 10px;
   border-left: 3px solid var(--accent-primary);
   background: var(--accent-glow);
@@ -4870,10 +4887,12 @@ body[data-route="spectrum"] #sp-live td:first-child { width: 58%; white-space: n
 body[data-route="spectrum"] #sp-verify td { white-space: normal; overflow-wrap: anywhere; }
 
 /* Spectrum 3D stage: the shared canvas shows the still life, the overlay keeps only the split bar, labels and legend. */
+.sp-stage[data-view="patches"] { pointer-events: auto; } /* #app lets the pointer through to the 3D canvas, and the stage inherits that */
 .sp-stage[data-view="3d"] { pointer-events: none; }
 .sp-stage[data-view="3d"] .sp-canvas { display: none; }
 .sp-stage[data-view="3d"] .sp-bar { pointer-events: auto; }
-body[data-route="spectrum"] #gl { visibility: visible; }
+/* the WebGL canvas shows only with the 3D view: over the 24-patch grid it would cover the split bar and keep a frozen frame */
+body[data-route="spectrum"]:has(.sp-stage[data-view="3d"]) #gl { visibility: visible; }
 .sp-stage[data-view="patches"] .sp-cloth, .sp-stage[data-view="patches"] .sp-legend { display: none; }
 
 .sp-cloth {

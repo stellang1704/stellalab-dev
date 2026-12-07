@@ -36,7 +36,7 @@ const PROJECTS = [
     no: '02',
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
-    text: 'Real-time FloatType depth pass, 4-sector maquette dioramas, 2D Z-depth feed, and RMSE / ΔX·ΔY spans.',
+    text: 'A virtual drone depth sensor turned into a metric 3D point cloud over four city dioramas, with reconstruction error measured on a flat target of known size.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="var(--icon-highlight)" />
       <path d="M8 9.7h16" />
@@ -54,7 +54,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'Studio-lit 4-DOF arm on optical breadboard, Float64 FK/IK skeleton & trajectory, cutaway view, and static-moment HUD.',
+    text: 'A 4-DOF arm on an optical breadboard: Float64 forward and inverse kinematics, draggable stations with collision-checked motion, a cutaway view and per-link static-moment readout.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
@@ -100,7 +100,7 @@ export default {
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // 3D/CG Generalist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
-        <p class="lead">Four interactive pillars built with Three.js and GLSL — spanning spectral rendering and colorimetry, depth-based spatial reconstruction, robotic FK/IK kinematics, and production CGI.</p>
+        <p class="lead">Three interactive studies built with Three.js and GLSL — spectral rendering, depth-based reconstruction and robotic kinematics — plus an archive of production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>

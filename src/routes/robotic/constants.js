@@ -10,10 +10,10 @@ export const TRAJ_MAX_PTS = 256;
 export const POSE_LABELS = { Home: 'Home', Reach: 'Optics', Pick: 'Gauge', Inspect: 'Sensor' };
 
 export const POSE_TIPS = {
-  Home: 'Animate to Home pose',
-  Reach: 'Move to Optics lens mount station',
-  Pick: 'Move to Gauge calibration block station',
-  Inspect: 'Move to Sensor metrology probe station',
+  Home: 'Return to the Home pose',
+  Reach: 'Move to the Optics station (75 mm lens module)',
+  Pick: 'Move to the Gauge station (80 mm calibration block)',
+  Inspect: 'Move to the Sensor station (63 mm touch probe)',
 };
 
 /** Plain names of the five rigid links, base first. */

@@ -4,7 +4,7 @@ import { formatProgress, formatStatusText, formatAssetStatus } from './loaderFor
 
 export const BOOT_STAGES = [
   { status: 'INITIALIZING WEBGL2 RENDERING CONTEXT...', progress: 25 },
-  { status: 'CALIBRATING LINEAR sRGB & ACES FILMIC PIPELINE...', progress: 50 },
+  { status: 'CALIBRATING LINEAR sRGB COLOR PIPELINE...', progress: 50 },
   { status: 'COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...', progress: 75 },
   { status: 'MOUNTING SPATIAL SCENE GRAPH — READY', progress: 100 },
 ];

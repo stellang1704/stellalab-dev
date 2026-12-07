@@ -15,7 +15,7 @@ Tracked in Git for multi-device sync. Ready-to-build items can be promoted to fo
 
 ## 🧪 3D Scenes & R&D Ideas
 
-- [x] **Pillar 01 — Spectrum (RGB vs spectral rendering):** math core, light sources, ColorChecker + LUT, V0–V4, the window-lit living-room scene (Blender → Draco `.glb`, 124,885 triangles, 25 materials, CC0 textures only) and the 3D `/spectrum` stage with split view, D65 comparison and ΔE00 heatmap are done. Left: push and deploy, close tickets #71, #72, #76. Spec: `docs/specs/spectrum.md`. _(2026-12-07)_
+- [x] **Pillar 01 — Spectrum (RGB vs spectral rendering):** math core, light sources, ColorChecker + LUT, V0–V4, the window-lit living-room scene (Blender → Draco `.glb`, 124,921 triangles, 25 materials, CC0 textures only) and the 3D `/spectrum` stage with split view, D65 comparison and ΔE00 heatmap are done. Left: push and deploy, close tickets #71, #72, #76. Spec: `docs/specs/spectrum.md`. _(2026-12-07)_
   - Keep the page honest: disabled controls stay labelled "In development" until built; report the measured results (N = 40, illuminant A fails H1) as they are.
 - [ ] **Project 02 — Spatial Imaging:** Add/refine real scan datasets or interactive camera frustum controls.
 - [ ] **Project 03 — Robotic Arm:** Expand kinematics presets / interactive target picking.

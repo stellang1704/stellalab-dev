@@ -1,8 +1,10 @@
 # Specification: Real-Time Drone Spatial Scanning, 4-Sector Holographic Dioramas & 3D Point-Cloud Reconstruction (Pillar 02 — Spatial Imaging)
 
+> **Status (2026-12-07): built.** The sections below describe the shipped Pillar 02. The Problem Statement records the original scaffold it replaced. Where the first draft of this spec differed from what was built (72 m dioramas, glass-and-edge hologram, flight collision, no procedural fallback), the text now follows the code.
+
 ## Problem Statement
 
-In the current Pillar 02 (`Drone Spatial Scanning & Reconstruction`) scaffold, the core mathematical pipeline — rendering linear optical-axis depth (`D = -z_view`) into a `THREE.FloatType` render target and back-projecting pixels via pinhole camera intrinsics into OpenGL camera space (`-Z` forward, `+Y` up) and world space — is functional, but several visual, interactive, and performance limitations prevent the scene from reading as a high-precision computational imaging laboratory:
+In the original Pillar 02 (`Drone Spatial Scanning & Reconstruction`) scaffold, the core mathematical pipeline — rendering linear optical-axis depth (`D = -z_view`) into a `THREE.FloatType` render target and back-projecting pixels via pinhole camera intrinsics into OpenGL camera space (`-Z` forward, `+Y` up) and world space — is functional, but several visual, interactive, and performance limitations prevent the scene from reading as a high-precision computational imaging laboratory:
 
 1. **Opaque Ground Truth Obscures Reconstructed Points & Occlusion Shadows:** The urban scan environment currently consists of 45 random opaque grey `BoxGeometry` meshes. Because the boxes are opaque, they visually fight with or hide the reconstructed 3D point cloud sitting on their surfaces, and viewers cannot clearly contrast the true underlying geometry against the **occlusion shadow zones** (areas behind stepped obstacles where sensor rays cannot reach).
 2. **Single Generic Box Grid Instead of Diverse Geometric Regimes:** Testing a depth reconstruction pipeline on identical flat-topped boxes fails to showcase how linear `FloatType` optical-axis depth handles diverse real-world 3D geometries (such as continuous rolling terrain relief, oblique pitched roofs, courtyard canyons, and multi-level viaduct underpasses).
@@ -16,22 +18,22 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
 
 1. **4-Sector Geospatial Diorama Benchmarks + Hologram X-Ray Wireframe + `4.0m × 3.0m` Calibration Plane:**
    - Retain the canonical **`4.0m × 3.0m` Calibration Plane** at `5.0m` (`0°` fronto-parallel and `30°` yaw tilt) to maintain 100% compatibility with automated `verify-3d-math` assertions.
-   - Replace the 45 random opaque boxes with a **4-Sector Geospatial Diorama Selector** (`#si-sector`) inspired by the four sector cities, where each diorama sits on an **Isometric Sliced Plinth** and tests a distinct **3D Geometric Scanning Regime**:
-     1. **`FR // ST-ÉTIENNE` (`45°26'N 04°23'E` — Urban Truss Canopy & Courtyard Canyons):** Inspired by *Cité du Design* (*La Platine* long modular truss hall + *Tour Observatoire* observation tower + perimeter courtyard blocks). Tests **enclosed courtyard occlusion shadows** and long horizontal roof spans.
-     2. **`FI // JOENSUU` (`62°36'N 29°45'E` — Nordic Lakeland Relief & Photonics Campus):** Rolling continuous terrain contours, river/lake channel with an arched bridge, and stepped campus pavilions. Tests **continuous curved surface smoothness** (proving `FloatType` depth eliminates 8-bit quantization staircases on gentle hills).
-     3. **`JP // TOYOHASHI` (`34°46'N 137°23'E` — High-Density Towers, Viaduct & Cylindrical Silos):** Compact vertical high-rise towers, an elevated Shinkansen/monorail viaduct, and cylindrical industrial tanks. Tests **extreme vertical depth discontinuities**, curved cylinder curvature, and multi-layer underpass occlusions.
-     4. **`BE // LEUVEN` (`50°52'N 04°42'E` — Stepped Gables Plaza & Library Belfry Spire):** Historic central square framed by oblique pitched roofs, stepped gable facades, and a tall central clock-tower spire. Tests **oblique planar roof reconstruction** and fine spatial sampling (`stride`) along stepped ridge lines.
-   - Render all ground-truth diorama meshes using a **Dual-Pass Hologram Representation**:
+   - Replace the 45 random opaque boxes with a **4-Sector Geospatial Diorama Selector** (`#si-sector`) inspired by the four sector cities, where each diorama sits on a **Sliced Plinth** and tests a distinct **3D Geometric Scanning Regime**:
+     1. **`FR // ST-ÉTIENNE` (`45°26'N 04°23'E` — Truss Canopy & Courtyard Occlusion):** Inspired by *Cité du Design* (*La Platine* long truss hall, *Tour Observatoire*, the Manufacture, the cathedral, mine headframes, spoil heaps and a tram line with catenary). Tests **enclosed courtyard occlusion shadows** and long horizontal roof spans.
+     2. **`FI // JOENSUU` (`62°36'N 29°45'E` — Continuous Lakeland Terrain Relief):** Rolling terrain contours, a river channel with an arched bridge, forest, a stepped campus, the city hall and a church. Tests **continuous curved surface smoothness** (proving `FloatType` depth eliminates 8-bit quantization staircases on gentle hills).
+     3. **`JP // TOYOHASHI` (`34°46'N 137°23'E` — High-Density Towers & Viaduct Discontinuity):** Tall high-rise towers, an elevated railway viaduct, the castle, the station, cylindrical silos and a river. Tests **extreme vertical depth discontinuities**, curved cylinder curvature, and multi-layer underpass occlusions.
+     4. **`BE // LEUVEN` (`50°52'N 04°42'E` — Oblique Stepped Gables & Belfry Spire):** A square framed by pitched roofs and stepped gables, the town hall, a church, the belfry spire and the Dijle with bridges. Tests **oblique planar roof reconstruction** and fine spatial sampling (`stride`) along stepped ridge lines.
+   - Render all ground-truth diorama meshes in one of two **Render Styles** (`#si-style`, shown in scan mode): **Hologram** (default) or **Matte** maquette. The scene also follows the site's light/dark theme.
      - During the offscreen **Sensor Z-Depth Pass**, ground-truth meshes render as solid depth occluders (`depthMaterial`) so foreground structures physically block rays from reaching background surfaces.
-     - During the main **Viewport Render Pass**, ground-truth meshes render as a **Subtle Dark X-Ray Core** (`transparent: true`, low opacity, `depthWrite: false`) overlaid with crisp **Glowing Architectural Wireframe Edges (`EdgesGeometry`)** and 3D telemetry bounding markers.
+     - In Hologram style, the main **Viewport Render Pass** draws each mesh as a **glass `ShaderMaterial`** (`depthWrite: false`, `polygonOffset`), a **depth pre-pass** behind it, and crisp **`EdgesGeometry` line edges** with per-prefix colors for each theme. Scanned points hidden behind a surface are redrawn faintly as a **ghost point layer**, and the dark theme adds UnrealBloom.
      - Provide a **`Ground Truth`** toggle button on the HUD so evaluators can toggle the holographic reference geometry on/off at will to inspect the isolated point cloud and its occlusion voids.
 
 2. **60 FPS Real-Time Reconstruction with 4 Synchronized HUD Sliders & WASD Flight:**
    - Equip the HUD with four continuous sliders:
-     1. **`Drone Altitude`** (`1.5 m` to `28.0 m`, synced bi-directionally with `Q / E` keys and mode presets).
-     2. **`Gimbal Pitch`** (`-90°` nadir to `+30°`).
-     3. **`Gimbal Yaw`** (`-180°` to `+180°`).
-     4. **`Scan Resolution / Stride`** (`stride = 1` full `320 × 240` = `76,800` rays down to `stride = 4`, defaulting to `stride = 1` on mount).
+     1. **`Drone altitude`** (`1.5 m` to `55 m`, synced bi-directionally with `Q / E` keys).
+     2. **`Gimbal pitch`** (`-90°` nadir to `+30°`).
+     3. **`Drone heading`** (`-180°` to `+180°`).
+     4. **`Scan resolution`** (five tiers: `160×120` at stride 2, then `320×240`, `640×480`, `960×720`, `1280×960` at stride 1; defaults to `320×240` = `76,800` rays). Tiers from `640×480` up show a hardware-risk warning on weak devices.
    - Eliminate per-point object allocations in `scan()` by writing RGB values directly via a zero-allocation inline spectral colormap LUT (`Deep Cyan #1bd7ff → Electric Blue #4d8dff → Stella Indigo #826df6 → Magenta #d45bff → Amber Gold #ffb84d`) and passing `stride` into `backProjectDepthBuffer(...)`.
    - Trigger `scan()` immediately on any slider `input` event, sector switch, or active flight frame so the 3D point cloud, 2D Z-Depth monitor, and HUD metrics update smoothly at **60 FPS**.
 
@@ -50,19 +52,25 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
    - Renders the live `320 × 240` `FloatType` depth buffer onto a 2D `<canvas>` mapped with a normalized technical depth palette (near → far) plus a sensor crosshair reticle, active sector GPS badge (`FR // 45°26'N 04°23'E`, etc.), live `D_min / D_max` range readout, active resolution (`320×240 @ 1x`), and an elevation/depth colorbar legend.
 
 6. **Zero-Texture Blender `.glb` Asset Pipeline for Custom 4-Sector Dioramas & Drone:**
-   - Support drop-in replacement of the built-in procedural dioramas and drone with user-authored Blender `.glb` files placed in `public/models/spatial/` (either 4 individual files `public/models/spatial/sector_fr.glb`, `sector_fi.glb`, `sector_jp.glb`, `sector_be.glb`, or a single combined `public/models/spatial/spatial_diorama.glb` containing named Empty groups `Sector_FR`, `Sector_FI`, `Sector_JP`, `Sector_BE`, plus `public/models/spatial/drone.glb`) without requiring UV unwrapping or image textures.
-   - Automatically traverse imported diorama meshes to generate both the solid depth-pass collider and the viewport X-ray hologram + `EdgesGeometry` wireframe layers, and automatically bind named drone hierarchy nodes (`Gimbal_Yaw`, `Gimbal_Pitch`, `Rotor_*`) if present.
+   - The four dioramas and the drone are authored in Blender and shipped as Draco `.glb` files in `public/models/spatial/`: `sector_fr.glb`, `sector_fi.glb`, `sector_jp.glb`, `sector_be.glb` and `drone.glb`. They need no UV unwrapping or image textures. There is no procedural fallback: a failed load shows an asset retry banner (`loadGlbWithRetry`).
+   - Sources live in `assets_src/spatial/` (`spatial_dioramas.blend`, `drone_v2.blend`) and are rebuilt from `tools/blender/` (`build_spatial_dioramas.py`, the `sector_*.py` scripts and the shared `diorama_kit.py`).
+   - The route traverses imported diorama meshes by name prefix to generate both the solid depth-pass collider and the viewport hologram layers, and binds the named drone hierarchy nodes (`Gimbal_Yaw`, `Gimbal_Pitch`, `Rotor_*`).
 
 7. **High-Density Miniature Maquette & Dynamic `Anim_*` Vehicles with 4-Plane Box Clipping:**
-   - Upgrade each `36m × 36m` sector diorama from sparse oversized blocks into a dense miniature urban/topographic maquette (3–4× building density, street corridors, secondary cranes/trees/containers) for richer multi-level depth maps and point-cloud relief.
-   - Support looping Blender keyframe animations (`Anim_*` prefix, e.g., `Anim_JP_Train`, `Anim_FI_Boat`, `Anim_FR_Tram`, `Anim_BE_Traffic`) exported into `.glb` and driven by `THREE.AnimationMixer` in Three.js.
-   - Apply **4-Plane Diorama Box Clipping** (`x ∈ [-17.8, +17.8]`, `z ∈ [-17.8, +17.8]`) to both viewport materials and `depthMaterial` for `Anim_*` objects so vehicles slice cleanly at the plinth boundary and loop seamlessly from the opposite edge without protruding into empty space, while live depth scans capture moving vehicles in real time.
+   - Each sector is a `72m × 72m` miniature (terrain `±35.6 m`, plinth `±36.6 m`) at `25–31k` triangles, about `250–285 KB` as Draco `.glb`.
+   - Looping Blender keyframe animations (`Anim_*` prefix: trams, trains, streetcars, trucks, cars, buses, boats) are exported into the `.glb` and driven by `THREE.AnimationMixer`. A build-time clearance check keeps them from intersecting the scenery.
+   - Apply **4-Plane Diorama Box Clipping** (`x, z ∈ [-35.7, +35.7]`, `DIORAMA_CLIP_PLANES`) to the viewport materials, the depth pre-pass and the point shaders so vehicles slice cleanly at the plinth boundary.
+
+8. **Hand-Flown Drone with Collision, Compass & Adaptive Near Plane:**
+   - In scan mode the drone flies with `WASD` / `Q / E` (on touch, by dragging the compass). Its collision is a sphere (`DRONE_RADIUS = 0.8 m`) against the scene triangles, inside flight bounds `x, z ∈ [-45, 45]`, `y ∈ [1.5, 55]`.
+   - A compass in the HUD and a heading marker in the scene show where the drone faces.
+   - The orbit camera's near plane follows the distance to the drone, `clamp(distance × 0.12, 0.03, 0.5) m`, so zooming close does not cut into the drone while far views keep their depth precision.
 
 ## User Stories
 
 1. As a portfolio evaluator opening Pillar 02 (`/spatial-imaging`), I want to see a high-tech Palantir-style spatial scanning laboratory with an architectural diorama rendered in X-ray holographic wireframe, a hovering drone projecting a volumetric FOV frustum beam, a glowing spectral 3D point cloud, and a live 2D Z-Depth monitor in the bottom-left corner, so that the pipeline from virtual 2D depth sensor to 3D metric reconstruction is immediately clear and visually compelling.
 2. As an evaluator clicking through the 4 **`Scan Sector`** buttons (**`FR St-Étienne`**, **`FI Joensuu`**, **`JP Toyohashi`**, **`BE Leuven`**), I want the diorama plinth to switch smoothly between four distinct architectural/topographic benchmarks with authentic GPS telemetry coordinates and tailored geometric challenges (courtyard trusses, rolling lakeland hills, vertical towers/viaducts, and oblique stepped gables), so that I can see how the reconstruction algorithm performs across different spatial topologies.
-3. As an evaluator dragging any of the 4 HUD sliders (**Drone Altitude**, **Gimbal Pitch**, **Gimbal Yaw**, **Scan Resolution / Stride**), I want the drone's pose, frustum beam, 2D Z-Depth monitor, and 3D back-projected point cloud to update continuously at 60 FPS without stutter, so that I can interactively probe how camera extrinsics and ray density affect 3D reconstruction.
+3. As an evaluator dragging any of the 4 HUD sliders (**Drone altitude**, **Gimbal pitch**, **Drone heading**, **Scan resolution**), I want the drone's pose, frustum beam, 2D Z-Depth monitor, and 3D back-projected point cloud to update continuously at 60 FPS without stutter, so that I can interactively probe how camera extrinsics and ray density affect 3D reconstruction.
 4. As an evaluator comparing the reconstructed 3D point cloud against the **Ground Truth Wireframe** of the active sector diorama, I want to clearly observe points adhering tightly to visible roof, wall, and terrain surfaces while seeing completely empty **occlusion shadow zones** behind taller structures where the sensor's line of sight is blocked.
 5. As an evaluator clicking the **`Ground Truth`** toggle button on the HUD, I want to hide or show the holographic wireframe reference model while keeping the reconstructed 3D point cloud visible, so that I can inspect the raw reconstructed point cloud in isolation or overlaid on the ground-truth geometry.
 6. As an evaluator inspecting the floating **`2D Z-Depth Sensor Feed`** monitor at the bottom-left of the viewport, I want to see the live 2D optical-axis depth map (`D = -z_view`) captured by the drone's `FloatType` render target along with the active sector's GPS tag, `D_min`, `D_max`, and sensor resolution, and I want to be able to hide or reveal this monitor via either its corner `×` button or the HUD **`Z-Depth Feed`** toggle button.
@@ -89,29 +97,27 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
   - Add a pure zero-allocation RGB colormap helper `sampleSpectralColormap(t, outArray, offset)` mapping normalized elevation or depth `t ∈ [0, 1]` across the Palantir Terra-Synapse palette (`Deep Cyan #1bd7ff → Electric Blue #4d8dff → Stella Indigo #826df6 → Magenta #d45bff → Amber Gold #ffb84d`).
 
 - **4-Sector Holographic Dioramas & Ground Truth Pipeline (`SpatialImagingRoute.js`):**
-  - Build four distinct procedural **Stepped Architectural & Topographic Dioramas on an Isometric Sliced Plinth (`36m × 36m`)** as the immediate built-in defaults for `fr`, `fi`, `jp`, and `be`:
-    - **`fr` (Saint-Étienne):** Long triangular-truss hall (*La Platine*), tall cylindrical/lattice observation tower (*Tour Observatoire*), and perimeter courtyard blocks creating sharp interior courtyard shadows.
-    - **`fi` (Joensuu):** Smooth multi-wave elevated terrain hill mesh, sunken lake/river channel, arched bridge, and low-stepped photonics laboratory pavilions.
-    - **`jp` (Toyohashi):** Cluster of tall stepped high-rise towers, elevated dual-track viaduct bridge crossing the diorama, and cylindrical storage tank farm.
-    - **`be` (Leuven):** Central market plaza surrounded by pitched-roof houses with stepped gable facades (`Planes` tilted at `35°–50°`) and a tall central Library Belfry clock tower with spire.
-  - Expose an optional non-blocking `GLTFLoader` hook that checks for user-authored Blender models (`/models/spatial_diorama.glb` containing child groups `Sector_FR`, `Sector_FI`, `Sector_JP`, `Sector_BE`, or per-sector `/models/sector_fr.glb`, `/models/sector_fi.glb`, `/models/sector_jp.glb`, `/models/sector_be.glb`) and seamlessly swaps them into the corresponding sector slot when available.
-  - Implement a reusable `applyHologramGroundTruth(sectorGroup)` helper that processes any procedural or `.glb`-loaded sector group:
-    - **Solid Occluder Meshes:** Kept in the group for the depth pass (`scene.overrideMaterial = dMat`), assigned a dark translucent X-ray material (`color: 0x162238`, `transparent: true`, `opacity: 0.28`, `depthWrite: false`, `polygonOffset: true`) during the normal viewport pass.
-    - **Glowing Wireframe Overlay (`EdgesGeometry`):** Extracted automatically for every mesh (`thresholdAngle = 22°`), rendered with `LineSegments` (`LineBasicMaterial({ color: 0x38d6ff, transparent: true, opacity: 0.68 })` for structures, `0x826df6` for utilities/towers, `0x2b5b84` for terrain base).
-    - **Depth Pass Exclusion:** Wireframe `LineSegments`, bounding callout boxes, the plinth coordinate frame, inactive sectors, the point cloud, the drone, and the frustum cone are excluded from the offscreen `rt` depth render so only the active sector's true solid surfaces write optical-axis depth `D = -mv.z`.
-    - **Wireframe Toggle:** Clicking `#si-wire-toggle` (`Ground Truth`) toggles visibility of the holographic ground-truth overlay in the main viewport without removing the solid meshes from the offscreen sensor depth pass.
+  - The four dioramas are Blender-authored `.glb` files (see Checklist 2 for the per-sector node trees); `SCAN_SECTORS[id].url` gives each path (`/models/spatial/sector_<id>.glb`), and each sector also carries a `camPose` for the orbit camera. Sectors load on demand in `spatial/dioramas.js` with `loadGlbWithRetry` and a retry banner on failure.
+  - `spatial/dioramas.js` and `spatial/hologram.js` process each loaded sector by object-name prefix (see table B):
+    - **Solid Occluder Meshes:** Kept in the group for the depth pass (`scene.overrideMaterial = dMat`). In the viewport they are drawn by the style's materials: matte maquette PBR, or the hologram glass shader.
+    - **Edge Overlay (`EdgesGeometry`):** Extracted per mesh with a per-prefix crease angle (`18°–22°`), colored per prefix and theme (`STYLES` in `hologram.js`). On the light theme, `Anim_*` edges are thinned (`thinEdges`) so small vehicles do not clot.
+    - **Depth Pass Exclusion:** Edge `LineSegments`, callout boxes, the plinth, inactive sectors, the point cloud, the ghost layer, the drone, and the frustum cone are excluded from the offscreen `rt` depth render so only the active sector's solid surfaces write optical-axis depth `D = -mv.z`.
+    - **Build-time checks** (`diorama_kit.py`): `resolve_coplanar` pulls apart same-facing overlapping faces (they z-fight in the hologram), `check_clearance` (BVH) and `check_floating` run on every sector, and each sector stays within a `35,000`-triangle budget.
+    - **Ground Truth Toggle:** Clicking `#si-wire-toggle` (`Ground Truth`) toggles visibility of the holographic ground-truth overlay in the main viewport without removing the solid meshes from the offscreen sensor depth pass.
 
 - **60 FPS Zero-Allocation Scan Loop & 4-Slider HUD Controls:**
   - Pre-allocate all buffers once at mount: `rgba = new Float32Array(W * H * 4)`, `depthBuf = new Float32Array(W * H)`, `ptBuf = new Float32Array(W * H * 3)`, `colBuf = new Float32Array(W * H * 3)`.
   - HUD controls layout:
-    - Mode row (`#si-mode`): `Calibration plane` (`cal`) | `Geospatial scan` (`scan`).
+    - Mode row (`#si-mode`): `Accuracy test` (`cal`) | `Diorama scan` (`scan`).
     - Sector selector row (`#si-sector`): `FR · St-Étienne` | `FI · Joensuu` | `JP · Toyohashi` | `BE · Leuven` (clicking any sector automatically switches to `scan` mode if in `cal`, activates that sector's diorama, updates the GPS & regime telemetry readout, and triggers an immediate scan).
     - Calibration & Overlay row: `0° plane` | `30° tilt` | `Ground Truth` toggle (`#si-wire-toggle`, `.on` by default) | `Z-Depth Feed` toggle (`#si-pip-toggle`, `.on` by default).
+    - Render style row (`#si-style`, scan mode only): `Matte` | `Hologram` (default).
+    - Accuracy-test sliders (cal mode): `Target distance` (`#si-dist`, `4.5–12 m`), `Target angle` (`#si-angle`, `±60°`) and a `Wrong depth convention` toggle that feeds Euclidean ray length instead of `D` to show the bent target.
     - 4 Range Sliders:
-      - `Drone altitude` (`#si-alt`, `min="1.5" max="28" step="0.5"`, default `1.5 m` in `cal`, `15.0 m` in `scan`).
-      - `Gimbal pitch` (`#si-pitch`, `min="-90" max="30" step="1"`).
-      - `Gimbal yaw` (`#si-yaw`, `min="-180" max="180" step="1"`).
-      - `Scan resolution` (`#si-stride`, `min="1" max="4" step="1"`, with output readout `320×240 (1x)`, `160×120 (2x)`, `107×80 (3x)`, `80×60 (4x)`).
+      - `Drone altitude` (`#si-alt`, `min="1.5" max="55" step="0.5"`, scan mode).
+      - `Gimbal pitch` (`#si-pitch`, `min="-90" max="30" step="1"`, scan mode).
+      - `Drone heading` (`#si-yaw`, `min="-180" max="180" step="1"`, scan mode).
+      - `Scan resolution` (`#si-stride`, `min="0" max="4" step="1"`, indexing `RES_PRESETS`: `160×120` (stride 2), `320×240`, `640×480`, `960×720`, `1280×960`; default `320×240`).
   - Whenever any slider fires `input`, the user switches sectors, or the user flies via `WASD / Q / E`, execute `scan()` immediately at 60 FPS.
 
 - **Custom Volumetric Sensor Frustum Cone & Point Cloud Material:**
@@ -161,8 +167,8 @@ Before marking the code implementation complete, verify every item below:
 - [ ] **Automated Math Verification (`npm run verify:math` & `npm test`):** All `P01`, `P02`, and `P03` checks in `verify-math.mjs` and all unit tests in `tests/spatialImagingMath.test.js` pass with `0 failed`.
 - [ ] **4-Sector Diorama Selector (`FR`, `FI`, `JP`, `BE`):** Clicking any of the 4 sector pills switches the active holographic diorama, updates the GPS coordinates (`45°26'N 04°23'E`, `62°36'N 29°45'E`, `34°46'N 137°23'E`, `50°52'N 04°42'E`) and geometric regime description, and reconstructs the new 3D point cloud immediately.
 - [ ] **60 FPS Zero-Allocation Scan Loop:** `rgba`, `depthBuf`, `ptBuf`, and `colBuf` are pre-allocated once; no `new THREE.Color()` or `new Float32Array()` allocations occur inside `scan()`.
-- [ ] **4 Synchronized Sliders + WASD/QE Flight:** `Drone altitude`, `Gimbal pitch`, `Gimbal yaw`, and `Scan resolution` sliders all update the 3D point cloud, 2D Z-Depth monitor, and HUD metrics immediately at 60 FPS, and pressing `Q/E` updates the `Drone altitude` slider readout.
-- [ ] **Holographic Ground Truth & Occlusion Shadows:** Each sector diorama renders as a dark X-ray core + glowing `EdgesGeometry` wireframe in the main viewport, blocks sensor rays as a solid mesh in the offscreen depth pass (creating clear occlusion shadow voids behind obstacles), and can be toggled on/off via the **`Ground Truth`** button on the HUD.
+- [ ] **4 Synchronized Sliders + WASD/QE Flight:** `Drone altitude`, `Gimbal pitch`, `Drone heading`, and `Scan resolution` sliders all update the 3D point cloud, 2D Z-Depth monitor, and HUD metrics immediately at 60 FPS, and pressing `Q/E` updates the `Drone altitude` slider readout.
+- [ ] **Holographic Ground Truth & Occlusion Shadows:** Each sector diorama renders as glass + `EdgesGeometry` edges (Hologram) or a matte maquette in the main viewport, in both light and dark themes without flicker from coplanar faces, blocks sensor rays as a solid mesh in the offscreen depth pass (creating clear occlusion shadow voids behind obstacles), and can be toggled on/off via the **`Ground Truth`** button on the HUD.
 - [ ] **Floating `2D Z-Depth Sensor Feed` Monitor:** Anchored at bottom-left of the viewport, visible by default, updates live with the `FloatType` depth buffer (`D_min`, `D_max`, sector GPS tag, crosshair, colorbar), and toggles cleanly via both the HUD **`Z-Depth Feed`** button and its header `×` button.
 - [ ] **Custom Volumetric Frustum Cone & Soft Circular Points:** Replaces the 120m `CameraHelper` with a clean volumetric frustum beam and renders soft circular spectral points (`Cyan → Electric Blue → Stella Indigo → Magenta → Gold`).
 
@@ -175,79 +181,92 @@ When you model the 4 custom **Geospatial Dioramas** and **Drone** in Blender, fo
 #### A. Blender Outliner Hierarchy & Layer Naming Convention (Crucial for Auto-Layout)
 
 > [!IMPORTANT]
-> **Blender Collection vs. Empty Parent Caveat:** By default, Blender's glTF exporter does **not** export Blender Collections as `THREE.Group` nodes unless meshes are parented to an **Empty (`Add → Empty → Plain Axes`)**. Always use an **Empty at `(0, 0, 0)`** as the root parent for each sector (or export 4 separate files `sector_fr.glb`, `sector_fi.glb`, `sector_jp.glb`, `sector_be.glb`).
+> **Blender Collection vs. Empty Parent Caveat:** By default, Blender's glTF exporter does **not** export Blender Collections as `THREE.Group` nodes unless meshes are parented to an **Empty (`Add → Empty → Plain Axes`)**. Always use an **Empty at `(0, 0, 0)`** as the root parent for each sector and export one file per sector (`sector_fr.glb`, `sector_fi.glb`, `sector_jp.glb`, `sector_be.glb`). The sector scripts in `tools/blender/` and `export_spatial_glb.py` do this.
 
 Use this exact Outliner tree structure inside Blender:
 
 ```text
 Scene Collection
-├── Sector_FR  (Empty Plain Axes at 0, 0, 0 — or exported as public/models/sector_fr.glb)
-│   ├── Plinth_FR          (36m × 36m sliced diorama rim/base skirt below Y = 0)
-│   ├── Terrain_FR         (Ground surface / plaza pavement / topography around Y = 0)
-│   ├── Water_FR           (Optional canal / river / basin surface)
-│   ├── Struct_FR_Main     (Merged standard buildings / courtyard blocks)
-│   ├── Landmark_FR_Platine (Signature architectural landmark / truss hall)
-│   ├── Util_FR_Tower      (Observation tower / crane / industrial silos / viaduct)
-│   └── Callout_FR_LaPlatine (Optional mesh or Empty marking a 3D Telemetry Bounding Box)
+├── Sector_FR  (Empty at 0, 0, 0; exported as public/models/spatial/sector_fr.glb)
+│   ├── Plinth_FR            (72m × 72m sliced rim below Y = 0)
+│   ├── Terrain_FR, Terrain_FR_Track, Terrain_FR_Terrils, Terrain_FR_Trees
+│   ├── Struct_FR_Blocks     (courtyard blocks)
+│   ├── Landmark_FR_Platine, Landmark_FR_Manufacture, Landmark_FR_Cathedral
+│   ├── Util_FR_Observatoire, Util_FR_Headframe, Util_FR_Catenary
+│   ├── Anim_FR_Tram, Anim_FR_TramA
+│   └── Callout_LA_PLATINE   (3D telemetry bounding box)
 │
-├── Sector_FI  (Empty Plain Axes at 0, 0, 0 — or exported as public/models/sector_fi.glb)
+├── Sector_FI  (exported as sector_fi.glb)
 │   ├── Plinth_FI
-│   ├── Terrain_FI_Hills   (Smooth undulating lakeland hills)
+│   ├── Terrain_FI_Hills, Terrain_FI_Forest, Terrain_FI_Road
 │   ├── Water_FI_Channel
 │   ├── Struct_FI_Campus
-│   └── Util_FI_Bridge
+│   ├── Landmark_FI_CityHall, Landmark_FI_Church
+│   ├── Util_FI_Bridge
+│   ├── Anim_FI_Truck, Anim_FI_Trailer, Anim_FI_Car, Anim_FI_Boat
+│   └── Callout_ARCH_BRIDGE
 │
-├── Sector_JP  (Empty Plain Axes at 0, 0, 0 — or exported as public/models/sector_jp.glb)
+├── Sector_JP  (exported as sector_jp.glb)
 │   ├── Plinth_JP
-│   ├── Terrain_JP
-│   ├── Struct_JP_Towers
-│   ├── Util_JP_Viaduct    (Elevated Shinkansen railway bridge)
-│   └── Util_JP_Silos      (Cylindrical storage tanks)
+│   ├── Terrain_JP, Terrain_JP_Trees
+│   ├── Water_JP_Toyo
+│   ├── Struct_JP_Towers, Struct_JP_Street
+│   ├── Landmark_JP_Castle, Landmark_JP_Station
+│   ├── Util_JP_Viaduct, Util_JP_Silos
+│   ├── Anim_JP_TrainA, Anim_JP_TrainB, Anim_JP_StreetcarA, Anim_JP_StreetcarB
+│   └── Callout_VIADUCT_01
 │
-└── Sector_BE  (Empty Plain Axes at 0, 0, 0 — or exported as public/models/sector_be.glb)
+└── Sector_BE  (exported as sector_be.glb)
     ├── Plinth_BE
-    ├── Terrain_BE_Plaza
-    ├── Struct_BE_Gables   (Pitched-roof stepped gable houses)
-    └── Landmark_BE_Belfry (Library clock tower & spire)
+    ├── Terrain_BE_Plaza, Terrain_BE_Trees
+    ├── Water_BE_Dijle
+    ├── Struct_BE_Gables, Struct_BE_Square
+    ├── Landmark_BE_TownHall, Landmark_BE_Church, Landmark_BE_Belfry
+    ├── Util_BE_Bridges
+    ├── Anim_BE_Bus, Anim_BE_Van, Anim_BE_Boat
+    └── Callout_BELFRY_SPIRE
 ```
 
 #### B. Automatic Layer Prefix → Three.js Shader & Depth-Pass Mapping Table
 
-The code inspects each mesh's **Object Name Prefix** (or **Material Name Prefix**) and automatically applies the following layout, shader color, and depth-sensor rules:
+The route reads each mesh's **object name prefix** (or **material name prefix**) in `spatial/dioramas.js` and `spatial/hologram.js`. Edge colors are `dark / light` theme values from `STYLES`:
 
-| Layer Prefix (Object or Material) | Role in Scene | Hologram Wireframe Color | X-Ray Core Opacity | Scanned by Drone Z-Depth Pass? | Special Auto-Behavior |
+| Prefix | Role in scene | Edge color (dark / light) | Crease angle | Scanned by drone Z-depth pass? | Special behavior |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`Plinth_*`** (or `Mat_Plinth`) | Sliced diorama border box / geological cross-section skirt (`Y <= 0`) | Muted Slate Blue (`#1e3a56`, opacity `0.45`) | `0.40` (Dark matte base) | **No** (Excluded from sensor depth pass so rays only measure terrain & buildings) | Automatically draws coordinate tick marks & GPS plaque along the outer plinth rim |
-| **`Terrain_*`** (or `Mat_Terrain`) | Ground topography, hills, roads, courtyard floor (`Y >= 0`) | Deep Technical Cyan (`#2b6cb0`, opacity `0.50`) | `0.24` | **Yes** (`D = -mv.z` solid collider) | Uses `EdgesGeometry(geo, 12°)` to capture gentle terrain contour lines |
-| **`Water_*`** (or `Mat_Water`) | River channel, lake, harbour basin | Deep Indigo Cyan (`#1a4971`, opacity `0.35`) | `0.15` | **Yes** (Flat datum plane) | Subtle grid-line surface aesthetic |
-| **`Struct_*`** (or `Mat_Structure`) | Primary buildings, courtyard blocks, pitched-roof houses | Bright Hologram Cyan (`#38d6ff`, opacity `0.72`) | `0.28` | **Yes** (Primary occlusion caster) | Uses `EdgesGeometry(geo, 22°)` for crisp architectural corners without flat-wall diagonals |
-| **`Util_*`** / **`Landmark_*`** (or `Mat_Utility`) | Hero landmarks, towers, viaduct bridges, cylindrical tanks, spires | Stella Electric Violet (`#826df6`, opacity `0.85`) | `0.32` | **Yes** (High-priority occlusion caster) | Highlighted with primary accent glow so signature landmarks stand out immediately |
-| **`Callout_<TAG>`** | Optional Empty or helper box placed over a key structure (e.g., `Callout_VIADUCT_01`) | Amber/Cyan Dashed Bounding Box (`#ffb84d`) | `0.0` (Wireframe box only) | **No** (UI annotation only) | Code computes the object's bounding box and renders a Palantir-style 3D wireframe bounding cage + floating telemetry label `<TAG>` |
+| **`Plinth_*`** | Sliced base skirt, collar, corner brackets and rim ticks below `Y = 0` | `#2b5b84` / `#94a0b3` | `22°` | **No** (so rays measure terrain and buildings only) | Not an occluder and casts no shadow |
+| **`Terrain_*`** | Ground, hills, roads, trees, spoil heaps | `#2b8fb0` / `#8b97a8` (faint) | `18°` | **Yes** | Contour lines on the glass |
+| **`Water_*`** | River, channel | `#1bd7ff` / `#3f7d99` | `22°` | **Yes** | Casts no shadow |
+| **`Struct_*`** | Buildings, courtyard blocks, gables | `#38d6ff` / `#68758f` | `22°` | **Yes** (primary occluder) | Floor lines on the glass |
+| **`Landmark_*`** | Hero buildings (hall, cathedral, castle, belfry) | `#826df6` / `#37406b` (deeper ink) | `22°` | **Yes** | Floor lines on the glass |
+| **`Util_*`** | Towers, viaducts, silos, bridges, headframes, catenary | `#826df6` / `#59648a` | `22°` | **Yes** | Shares the landmark material in matte style |
+| **`Anim_*`** | Looping vehicles (trams, trains, cars, boats) | `#ffb84d` / `#c2660a` | `22°` (`35°` thinned on light) | **Yes** | Box-clipped at the plinth, animated by `AnimationMixer`, not part of the flight collision |
+| **`Callout_<TAG>`** | Marker meshes for key structures (e.g. `Callout_VIADUCT_01`) | none | none | **No** | Hidden at load; kept in the file as annotations |
 
 #### C. Coordinate System, Datum Plane & Auto-Alignment Rules
 - [ ] **World Center `(0, 0, 0)` & Datum `Y = 0` (`Z = 0` in Blender):**
-  - Every sector must be centered at `(0, 0, 0)` with a horizontal footprint of **`36m × 36m`** (`X ∈ [-18, +18]`, `Z ∈ [-18, +18]`).
-  - The ground datum plane (`Terrain_*` base level) sits at **`0.0m` height**, the `Plinth_*` skirt extends downward from **`0.0m` to `-2.0m`**, and structures/hills rise upward from **`0.0m` to `+16.0m`**.
-  - **Apply All Transforms (`Ctrl + A → All Transforms`)** on every mesh before exporting so all objects share `Location = (0, 0, 0)`, `Rotation = (0, 0, 0)`, `Scale = (1, 1, 1)`.
+  - Every sector is centered at `(0, 0, 0)` with a terrain footprint of **`71.2m × 71.2m`** (`X, Z ∈ [-35.6, +35.6]`). The plinth reaches `±36.6 m`, and the viewport clip planes sit at `±35.7 m`.
+  - The ground datum (`Terrain_*` base level) is at **`0.0m`**; the `Plinth_*` skirt extends down to about **`-2.5m`**.
+  - **Apply All Transforms** on every mesh before exporting so all objects share `Location = (0, 0, 0)`, `Rotation = (0, 0, 0)`, `Scale = (1, 1, 1)`. `export_spatial_glb.py` validates the unit scale and pivots.
 - [ ] **No UV Unwrapping or Image Textures Required:**
-  - Zero UV unwrap and zero `.png`/`.ktx2` textures are needed. Merge static meshes that share the same layer prefix within a sector (e.g., merge all standard courtyard buildings in France into one `Struct_FR_Buildings` mesh) so each sector renders in **4–6 draw calls total**.
+  - Zero UV unwrap and zero image textures. Static meshes that share a layer prefix are merged per sector.
+- [ ] **No coplanar overlaps:** Faces of different parts must not face the same way in one plane, or they z-fight in the hologram. `Sector.finish` runs `resolve_coplanar` before `separate_skins` for every non-terrain, non-water part.
 
 #### D. 4-Sector Architectural & Geometric Prompts
 - [ ] **1. `Sector_FR` — Saint-Étienne, France (`45°26'N 04°23'E`):**
-  - *Signature Silhouette:* Long modular triangular-truss hall (`Landmark_FR_Platine`) + tall slender observation tower (`Util_FR_Observatoire`, `~15m` high) + surrounding courtyard perimeter blocks (`Struct_FR_Blocks`, `4m–7m` high).
+  - *Signature Silhouette:* the *La Platine* truss hall, the observatory tower, the Manufacture, the cathedral, mine headframes, spoil heaps and courtyard blocks (`Struct_FR_Blocks`), with a tram line under a catenary.
   - *What it proves:* Sharp interior courtyard occlusion shadows and truss roof reconstruction.
 - [ ] **2. `Sector_FI` — Joensuu, Finland (`62°36'N 29°45'E`):**
-  - *Signature Silhouette:* Smooth undulating lakeland hill terrain (`Terrain_FI_Hills`, `0m–6m` elevation waves) split by a water channel (`Water_FI_Lake`) with an arched bridge (`Util_FI_Bridge`) + modern stepped UEF photonics pavilion blocks (`Struct_FI_Campus`).
+  - *Signature Silhouette:* Undulating lakeland hills (`Terrain_FI_Hills`) split by a water channel (`Water_FI_Channel`) with an arched bridge (`Util_FI_Bridge`), forest, a stepped campus (`Struct_FI_Campus`), the city hall and a church.
   - *What it proves:* Smooth `FloatType` depth reconstruction across curved organic topography without 8-bit staircase artifacts.
 - [ ] **3. `Sector_JP` — Toyohashi, Japan (`34°46'N 137°23'E`):**
-  - *Signature Silhouette:* High-density vertical tower cluster (`Struct_JP_Towers`, `8m–16m` high) + an elevated Shinkansen/monorail viaduct (`Util_JP_Viaduct`) cutting across at `6m` height + cylindrical industrial storage silos (`Util_JP_Silos`).
+  - *Signature Silhouette:* A cluster of tall towers (`Struct_JP_Towers`), an elevated railway viaduct (`Util_JP_Viaduct`), the castle, the station, cylindrical silos (`Util_JP_Silos`) and the river (`Water_JP_Toyo`).
   - *What it proves:* Severe vertical step discontinuities, cylindrical surface curvature, and multi-level viaduct underpass occlusion zones.
 - [ ] **4. `Sector_BE` — Leuven, Belgium (`50°52'N 04°42'E`):**
-  - *Signature Silhouette:* Historic square (`Terrain_BE_Plaza`) framed by narrow houses with pitched roofs (`35°–50°` slope) and stepped gable facades (`Struct_BE_Gables`) + a tall Library Belfry clock-tower spire (`Landmark_BE_Belfry`, `~16m` high).
+  - *Signature Silhouette:* A square (`Terrain_BE_Plaza`, `Struct_BE_Square`) framed by pitched-roof houses and stepped gables (`Struct_BE_Gables`), the town hall, a church, the belfry spire (`Landmark_BE_Belfry`) and the Dijle with bridges.
   - *What it proves:* Oblique roof plane reconstruction and spatial resolution (`stride`) sensitivity along stepped gable ridges.
-- [ ] **Polycount Target:** `5,000 – 20,000 triangles` per sector (`~20k – 80k tris` total across all 4 sectors — with Draco compression and zero textures, each `.glb` is only `~150–400 KB`!).
+- [ ] **Polycount Target:** at most `35,000` triangles per sector (the build script enforces this). Built: FR `25,432`, FI `27,250`, BE `30,088`, JP `31,394`, each `~250–285 KB` as Draco `.glb` with no textures. The drone is `37,340` triangles (`~215 KB`, Draco position bits `14` against `16` for sectors).
 
-#### E. Drone Hierarchy & Pivot Guidelines (`public/models/drone.glb`)
+#### E. Drone Hierarchy & Pivot Guidelines (`public/models/spatial/drone.glb`)
 - [ ] **Scale & Orientation:** Wingspan around **`0.8m – 1.2m`**, centered at `(0, 0, 0)`, facing **`-Z` (Forward in Three.js / `-Y` in Blender)** with **`+Y` (Up in Three.js / `+Z` in Blender)**.
 - [ ] **Exact Outliner Hierarchy & Pivot Rules (For Automatic Gimbal & Rotor Animation):**
   ```text
