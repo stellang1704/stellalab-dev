@@ -4833,6 +4833,8 @@ html.is-theme-switching *::after {
 
 @media (max-width: 900px), (orientation: portrait) {
   .sp-stage { bottom: auto; height: 46vh; right: 0; }
+  /* the 3D canvas fills the viewport, so the split bar must span it too */
+  .sp-stage[data-view="3d"] { bottom: 0; height: auto; }
 }
 
 body[data-route="spectrum"] #gl { visibility: hidden; }
@@ -4911,3 +4913,14 @@ body[data-route="spectrum"] #gl { visibility: visible; }
   border-radius: 4px;
   background: linear-gradient(90deg, rgb(12, 8, 40), rgb(90, 20, 130), rgb(230, 80, 60), rgb(250, 160, 40), rgb(250, 240, 80));
 }
+
+/* Spectrum 3D stage: a soft vignette keeps the eye on the still life. */
+.sp-stage[data-view="3d"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 45% 55%, transparent 55%, rgba(0, 0, 0, 0.28) 100%);
+}
+
+.sp-tag { overflow: hidden; white-space: nowrap; text-overflow: clip; }

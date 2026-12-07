@@ -10,7 +10,7 @@ import {
 } from './spectrum/model.js';
 
 /**
- * Pillar 01: RGB baseline versus spectral path on the 24 ColorChecker patches (2D stage; the still-life scene is a later stage).
+ * Pillar 01: RGB baseline versus spectral path on the 24 ColorChecker patches and the still-life 3D scene.
  * All numbers come from src/math through ./spectrum/model.js.
  */
 
@@ -63,12 +63,23 @@ export default {
       ['V1a · ColorChecker vs colour-science', 'checked in node --test'],
       ['V2 · xy of A, D50, D65, F2, F11', `max |Δ| ${v2.toFixed(5)} ${v2 < 5e-4 ? '✓' : '✗'}`],
       ['V3 · band convergence (max ΔE00 < 1)', `smallest N: ${v3.smallest ?? 'none'} ${v3.smallest ? '✓' : '✗'} · ${v3.table.map((r) => `${r.bands}: ${f(r.max)}`).join(' · ')}`],
-      ['V1b · published sRGB values', 'not yet published here'],
+      ['V1b · published sRGB values', 'not included'],
       ...verifyBaseline().map((r) => [`V4 · RGB baseline vs spectral · ${r.source}`, `mean ${f(r.mean)} · max ${f(r.max)} ΔE00 · worst: ${r.worst.join(', ')}`]),
     ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
 
     const bands = () => (state.integration === 'bands' ? state.bands : null);
     let result = null;
+
+    const is3d = () => Boolean(still) && state.view === '3d';
+    /** Horizontal span of the screen that the HUD panel leaves free, read live so it follows the panel while it opens or closes. */
+    function free() {
+      const panel = root.querySelector('.panel.case');
+      const hud = root.querySelector('.hud-shell');
+      const wide = innerWidth > innerHeight && innerWidth > 900;
+      const right = wide && panel && !hud?.classList.contains('is-collapsed') ? Math.min(innerWidth, panel.getBoundingClientRect().left) : innerWidth;
+      return { left: 0, width: Math.max(1, right) };
+    }
+    const splitPx = () => { const a = free(); return a.left + state.split * a.width; };
 
     function layout() {
       const panel = root.querySelector('.panel.case');
@@ -78,7 +89,7 @@ export default {
       const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
       const right = wide && !collapsed && panel ? Math.max(0, innerWidth - panel.getBoundingClientRect().left) : 0;
       stage.style.setProperty('--sp-top', `${top}px`);
-      stage.style.setProperty('--sp-right', `${right}px`);
+      stage.style.setProperty('--sp-right', is3d() ? '0px' : `${right}px`);
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const { width, height } = stage.getBoundingClientRect();
       canvas.width = Math.max(1, Math.round(width * dpr));
@@ -155,15 +166,23 @@ export default {
     const sceneAt = (source) => sceneColours({ source, elevation: state.elevation, bands: bands(), adapted: state.adapted, table: state.table, albedos: still.albedos });
 
     /** Each half of the 3D view gets its own colour set: RGB baseline vs spectral, or D65 vs the chosen source (both spectral). */
+    let lastScene = null;
     function updateScene() {
       if (!still) return;
       const cur = sceneAt(state.source);
+      lastScene = cur;
       const light = state.cmp === 'light';
       const heat = state.heat && !light;
       still.setSides(light ? asSide(sceneAt('D65'), 'spectral') : asSide(cur, 'baseline'), asSide(cur, heat ? 'heat' : 'spectral'));
       $('#sp-tag-l').textContent = light ? 'D65 · SPECTRAL' : 'RGB BASELINE';
       $('#sp-tag-r').textContent = heat ? 'ΔE00 HEATMAP' : light ? `${state.source.toUpperCase()} · SPECTRAL` : 'SPECTRAL PATH';
       $('#sp-legend').hidden = !heat;
+      still.setLabeler((i, side) => {
+        const [name, material, kind] = i === 0 ? ['A', 'Mat_Cloth_Measured', 'measured'] : ['B', 'Mat_Cloth_Upsampled', 'upsampled'];
+        if (light) return `${name} · ${kind}`;
+        if (side === 'left') return `${name} · RGB colour`;
+        return heat ? `${name} · ΔE00 ${f(lastScene.materials[material].de, 1)}` : `${name} · ${kind}`;
+      });
     }
 
     function refresh() {
@@ -206,6 +225,25 @@ export default {
     }
 
     const setOn = (group, btn) => group.querySelectorAll('button').forEach((b) => { const v = b === btn; b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); });
+    const tagL = $('#sp-tag-l');
+    const tagR = $('#sp-tag-r');
+    let frame = 0;
+    /** In the 3D view the bar, both tags and the cloth labels are placed every frame from the free area, so a HUD that opens or closes never leaves them behind. */
+    function place() {
+      if (is3d()) {
+        const a = free();
+        const x = a.left + state.split * a.width;
+        bar.style.left = `${x}px`;
+        const room = (w) => Math.max(0, w - 24);
+        Object.assign(tagL.style, { left: `${x - 10}px`, right: 'auto', transform: 'translateX(-100%)', maxWidth: `${room(x - a.left)}px` });
+        Object.assign(tagR.style, { left: `${x + 10}px`, right: 'auto', transform: 'none', maxWidth: `${room(a.left + a.width - x)}px` });
+      } else {
+        bar.style.left = `${state.split * 100}%`;
+        for (const t of [tagL, tagR]) Object.assign(t.style, { left: '', right: '', transform: '', maxWidth: '' });
+      }
+      frame = requestAnimationFrame(place);
+    }
+
     const toggle = (btn, key) => { state[key] = !state[key]; btn.classList.toggle('on', state[key]); btn.setAttribute('aria-pressed', String(state[key])); };
 
     const onClick = (e) => {
@@ -227,9 +265,9 @@ export default {
     const view = still && {
       scene: still.scene,
       camera: still.camera,
-      update: () => still.update(),
+      update: () => still.update(splitPx()),
       resize: (w, h) => still.resize(w, h),
-      render: (r) => { const box = stage.getBoundingClientRect(); still.render(r, box.left + state.split * box.width); },
+      render: (r) => still.render(r, splitPx()),
     };
     const applyView = () => {
       const three = Boolean(still) && state.view === '3d';
@@ -259,14 +297,18 @@ export default {
     // split bar
     const bar = $('#sp-bar');
     const setSplit = (p) => {
-      state.split = Math.min(0.97, Math.max(0.03, p));
-      bar.style.left = `${state.split * 100}%`;
+      state.split = Math.min(0.85, Math.max(0.15, p)); // keeps both tags and labels readable on either side
+      if (!is3d()) bar.style.left = `${state.split * 100}%`;
       bar.setAttribute('aria-valuenow', String(Math.round(state.split * 100)));
       draw();
     };
     let dragging = false;
     bar.addEventListener('pointerdown', (e) => { dragging = true; bar.setPointerCapture(e.pointerId); });
-    const onMove = (e) => { if (dragging) setSplit((e.clientX - stage.getBoundingClientRect().left) / stage.getBoundingClientRect().width); };
+    const onMove = (e) => {
+      if (!dragging) return;
+      const a = is3d() ? free() : stage.getBoundingClientRect();
+      setSplit((e.clientX - a.left) / a.width);
+    };
     const onUp = () => { dragging = false; };
     addEventListener('pointermove', onMove);
     addEventListener('pointerup', onUp);
@@ -284,15 +326,17 @@ export default {
       removeEventListener('pointerup', onUp);
       root.removeEventListener('click', onClick);
       offTheme();
+      cancelAnimationFrame(frame);
       sm?.clearView?.();
       still?.dispose();
       if (toneMapping !== undefined) sm.renderer.toneMapping = toneMapping;
     });
 
     $('#sp-presets').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.e === state.elevation));
-    if (still) sm.renderer.toneMapping = THREE.NoToneMapping; // plain white lights: the colour is already in the materials
+    if (still) sm.renderer.toneMapping = THREE.AgXToneMapping; // the tone curve of the Blender render
     refresh();
     applyView();
+    place();
   },
   unmount() {
     cleanup.forEach((fn) => fn());
