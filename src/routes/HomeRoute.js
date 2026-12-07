@@ -22,12 +22,13 @@ const PROJECTS = [
     no: '01',
     domain: 'Spectral Rendering',
     title: 'RGB vs Spectral Rendering',
-    text: 'Band-integrated CIE colorimetry of 24 measured materials under seven real light sources, an RGB baseline as the negative control, CIEDE2000 colour error, and independent V0–V4 verification.',
+    text: 'Band-integrated CIE colorimetry of 24 measured materials under eight light sources, with an RGB negative control and CIEDE2000 error.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-      <path d="M13 6.5L5.5 22.5h15z" fill="var(--icon-fill)" />
-      <path d="M2.5 14.5l7-1.6" stroke="var(--text-primary)" />
-      <path d="M17 14.2l9.5-4.4M17.8 16.4l9.7-.8M18.6 18.6l9.2 3" stroke="var(--icon-highlight)" />
-      <path d="M5.5 26.5h21" />
+      <path d="M10.6 6L4.35 22h12.5z" fill="var(--icon-fill)" />
+      <path d="M3.6 14h3.1" stroke="var(--text-primary)" />
+      <path d="M14.4 11.5L22.4 9.9M15.1 14h7.3M16 16.5L22.4 18.1" stroke="var(--icon-highlight)" />
+      <rect x="24.8" y="8.2" width="3.6" height="11.6" rx="1.2" fill="var(--icon-fill)" />
+      <path d="M4.1 26h24" />
     </svg>`,
   },
   {

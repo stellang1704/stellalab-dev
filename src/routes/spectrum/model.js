@@ -131,3 +131,34 @@ export function verifyBaseline() {
     return { source, mean: r.mean, max: r.max, worst };
   });
 }
+
+const MEASURED_CLOTH = 'Mat_Cloth_Measured';
+const UPSAMPLED_CLOTH = 'Mat_Cloth_Upsampled';
+const CHART_MATERIAL = 'Mat_ColorChecker';
+
+/** Linear sRGB albedo (0-1) of a measured reflectance under D65, the colour a three-number material would store. */
+const albedoOf = (refl) => xyzToLinearSrgb(xyzReference(refl, D65)).map((v) => Math.min(Math.max(v, 0), 1));
+
+/**
+ * Display colours for every still-life material under one light source.
+ * `albedos` maps a material name to its linear sRGB albedo. The two cloths and the chart use the measured ColorChecker blue
+ * and the 24 measured patches; every other material is upsampled from its albedo with the Jakob-Hanika table.
+ * Returns { materials: { name: { baseline, spectral, de } }, patches: [{ baseline, spectral, de }] } with colours in 0-255.
+ */
+export function sceneColours({ source, elevation = 40, bands = null, adapted = true, table, albedos }) {
+  if (!table) throw new Error('sceneColours needs the reflectance table');
+  const spd = sourceSpd(source, elevation);
+  const white = whitePoint(spd);
+  const pack = (refl) => {
+    const p = renderPatch(refl, spd, white, { adapted, bands });
+    return { baseline: xyzToDisplay(p.baseline), spectral: xyzToDisplay(p.spectral), de: p.de };
+  };
+  const materials = {};
+  for (const [name, albedo] of Object.entries(albedos)) {
+    if (name === CHART_MATERIAL) continue;
+    const refl = name === MEASURED_CLOTH ? COLORCHECKER[BLUE]
+      : rgbToReflectance(name === UPSAMPLED_CLOTH ? albedoOf(COLORCHECKER[BLUE]) : albedo, table);
+    materials[name] = pack(refl);
+  }
+  return { materials, patches: COLORCHECKER.map(pack) };
+}

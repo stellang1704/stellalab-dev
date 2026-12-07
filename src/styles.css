@@ -4833,6 +4833,8 @@ html.is-theme-switching *::after {
 
 @media (max-width: 900px), (orientation: portrait) {
   .sp-stage { bottom: auto; height: 46vh; right: 0; }
+  /* the 3D canvas fills the viewport, so the split bar must span it too */
+  .sp-stage[data-view="3d"] { bottom: 0; height: auto; }
 }
 
 body[data-route="spectrum"] #gl { visibility: hidden; }
@@ -4866,3 +4868,59 @@ body[data-route="spectrum"] #sp-verify td:last-child { color: var(--text-muted);
 body[data-route="spectrum"] #sp-live { table-layout: fixed; width: 100%; }
 body[data-route="spectrum"] #sp-live td:first-child { width: 58%; white-space: normal; }
 body[data-route="spectrum"] #sp-verify td { white-space: normal; overflow-wrap: anywhere; }
+
+/* Spectrum 3D stage: the shared canvas shows the still life, the overlay keeps only the split bar, labels and legend. */
+.sp-stage[data-view="3d"] { pointer-events: none; }
+.sp-stage[data-view="3d"] .sp-canvas { display: none; }
+.sp-stage[data-view="3d"] .sp-bar { pointer-events: auto; }
+body[data-route="spectrum"] #gl { visibility: visible; }
+.sp-stage[data-view="patches"] .sp-cloth, .sp-stage[data-view="patches"] .sp-legend { display: none; }
+
+.sp-cloth {
+  position: fixed;
+  top: 0;
+  left: 0;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: rgba(17, 17, 17, 0.62);
+  color: #fff;
+  font: 600 10px/1 var(--font-mono, "JetBrains Mono", monospace);
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.sp-legend {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background: rgba(17, 17, 17, 0.62);
+  color: #fff;
+  font: 600 10px/1 var(--font-mono, "JetBrains Mono", monospace);
+}
+
+.sp-legend[hidden] { display: none; }
+
+.sp-legend i {
+  width: 160px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, rgb(12, 8, 40), rgb(90, 20, 130), rgb(230, 80, 60), rgb(250, 160, 40), rgb(250, 240, 80));
+}
+
+/* Spectrum 3D stage: a soft vignette keeps the eye on the still life. */
+.sp-stage[data-view="3d"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 45% 55%, transparent 55%, rgba(0, 0, 0, 0.28) 100%);
+}
+
+.sp-tag { overflow: hidden; white-space: nowrap; text-overflow: clip; }
