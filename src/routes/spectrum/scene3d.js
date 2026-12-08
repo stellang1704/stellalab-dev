@@ -243,7 +243,7 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
   const shaft = createShaft({ ...beam, strength: SHAFT });
   scene.add(shaft);
   const rug = gltf.scene.getObjectByName('Room_Rug');
-  const fur = rug ? createFur({ rug, aoMap: aoMaps.Room_Rug, aoIntensity: AO_INTENSITY }) : null;
+  const fur = rug ? createFur({ rug, aoMap: aoMaps.Room_Rug, aoIntensity: AO_INTENSITY, anisotropy }) : null;
   if (fur) scene.add(fur.group);
 
   const chartMaterial = materials.get(CHART);

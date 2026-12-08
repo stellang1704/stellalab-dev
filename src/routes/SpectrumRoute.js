@@ -114,7 +114,7 @@ export default {
     let activePatch = -1;
     let pinnedPatch = false;
 
-    const deTier = (de) => (de < 1 ? 'imperceptible' : de < 2 ? 'subtle' : de < 5 ? 'visible' : 'strong shift');
+    const deTier = (de) => (de < 1 ? 'Imperceptible' : de < 2 ? 'Subtle' : de < 5 ? 'Visible' : 'Strong shift');
     const titleCap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
 
     function hidePatchTip() {
@@ -185,8 +185,6 @@ export default {
       gridRect = { x0, y0, cell, gw, gh };
       const splitX = W * state.split;
       const fontSize = cell < 48 ? 9 : 10;
-      const worstIdx = result.worst.de >= 1 ? result.patches.indexOf(result.worst) : -1;
-      const accent = css('--accent-primary') || '#6346E8';
       const label = (c, text, x, y) => {
         ctx.font = `600 ${fontSize}px JetBrains Mono, monospace`;
         ctx.fillStyle = c[1] * 0.7152 + c[0] * 0.2126 + c[2] * 0.0722 > 140 ? '#111' : '#fff';
@@ -198,10 +196,9 @@ export default {
           const y = y0 + Math.floor(i / 6) * cell;
           ctx.fillStyle = rgb(pick(p));
           ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
-          ctx.strokeStyle = i === worstIdx ? accent : 'rgba(0,0,0,0.18)';
-          ctx.lineWidth = i === worstIdx ? 2 : 1;
-          ctx.strokeRect(x + 2.5, y + 2.5, cell - 5, cell - 5);
+          ctx.strokeStyle = 'rgba(0,0,0,0.18)';
           ctx.lineWidth = 1;
+          ctx.strokeRect(x + 2.5, y + 2.5, cell - 5, cell - 5);
           if (state.values && cell > 36) label(pick(p), f(p.de, 1), x + 7, y + cell - 8);
         });
       };
@@ -217,8 +214,8 @@ export default {
 
       // Concise 1-line chart legend directly under the 6x4 grid
       const capText = W < 460
-        ? 'ColorChecker 24 · ΔE00 (RGB vs spectral) · tap a patch'
-        : 'Macbeth ColorChecker 24 · numbers show ΔE00 (RGB vs spectral) · hover a patch to inspect';
+        ? 'ColorChecker 24 · ΔE00 (RGB vs spectral) · Tap a patch'
+        : 'Macbeth ColorChecker 24 · Numbers show ΔE00 (RGB vs spectral) · Hover a patch to inspect';
       ctx.fillStyle = css('--text-muted') || '#666';
       ctx.font = `500 ${W < 460 ? 9.5 : 10.5}px JetBrains Mono, monospace`;
       ctx.textAlign = 'center';
@@ -282,7 +279,7 @@ export default {
         ['Chromaticity x, y', `${f(result.xy[0], 4)}, ${f(result.xy[1], 4)}`],
         ['CCT (McCamy)', `${Math.round(result.cct)} K`],
         ['RGB baseline vs spectral, mean / max ΔE00', `${f(result.mean)} / ${f(result.max)}`],
-        ['Worst patch', `${result.worst.name} (${f(result.worst.de, 1)})`],
+        ['Worst patch', `${titleCap(result.worst.name)} (${f(result.worst.de, 1)})`],
         ...(pair ? [['Metamer pair (A vs B), spectral ΔE00', `${f(pair.current.de)} (D65: ${f(pair.d65.de)})`]] : []),
         [`Band error vs 5 nm (N = ${state.bands}), mean / max ΔE00`, `${f(band.mean)} / ${f(band.max)}`],
       ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
