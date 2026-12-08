@@ -318,6 +318,13 @@ a {
   text-transform: uppercase;
 }
 
+@media (max-width: 480px) {
+  .loader-status {
+    font-size: 9.5px;
+    letter-spacing: 0.03em;
+  }
+}
+
 .loader-percent {
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
@@ -2483,6 +2490,18 @@ a.cgi-pager-link:focus-visible {
   margin-bottom: 6px;
 }
 
+@media (max-width: 640px) {
+  .about-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .about-meta span[aria-hidden="true"] {
+    display: none;
+  }
+}
+
 .about-meta a {
   color: var(--text-primary);
   text-decoration: none;
@@ -3150,7 +3169,10 @@ body[data-route="robotic-arm"] .site-footer {
     -webkit-overflow-scrolling: touch;
     gap: 8px;
     padding-bottom: 12px;
+    padding-right: 28px;
     margin-bottom: 24px;
+    -webkit-mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0%, #000 calc(100% - 28px), transparent 100%);
   }
 
   .filter-bar::-webkit-scrollbar {
@@ -4549,9 +4571,15 @@ html.is-theme-switching *::after {
     display: none;
   }
 
-  button[data-tip] {
+  button[data-tip],
+  button.hud-toggle,
+  button.back-to-top,
+  button.theme-toggle,
+  .sp-bar,
+  #sp-canvas {
     -webkit-touch-callout: none;
     user-select: none;
+    -webkit-user-select: none;
   }
 
   button:active,
@@ -4764,6 +4792,17 @@ html.is-theme-switching *::after {
   z-index: 1;
 }
 
+.sp-stage[data-view="patches"]::before { /* the grey backdrop runs under the HUD too, so the grid area does not end in a seam at the panel */
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: calc(-1 * var(--sp-right, 0px));
+  z-index: -1;
+  background: var(--bg-surface-elevated);
+}
+
 .sp-canvas {
   position: absolute;
   inset: 0;
@@ -4803,7 +4842,7 @@ html.is-theme-switching *::after {
 .sp-bar::after {
   content: "\2039  \203A";
   position: absolute;
-  top: 50%;
+  top: calc(var(--sp-usable-h, 100%) * 0.5);
   left: -17px;
   width: 36px;
   height: 36px;
@@ -4849,9 +4888,7 @@ html.is-theme-switching *::after {
 }
 
 @media (max-width: 900px), (orientation: portrait) {
-  .sp-stage { bottom: auto; height: 46vh; right: 0; }
-  /* the 3D canvas fills the viewport, so the split bar must span it too */
-  .sp-stage[data-view="3d"] { bottom: 0; height: auto; }
+  .sp-stage { bottom: 0; height: auto; right: 0; }
 }
 
 body[data-route="spectrum"] #gl { visibility: hidden; }
@@ -4894,6 +4931,60 @@ body[data-route="spectrum"] #sp-verify td { white-space: normal; overflow-wrap: 
 /* the WebGL canvas shows only with the 3D view: over the 24-patch grid it would cover the split bar and keep a frozen frame */
 body[data-route="spectrum"]:has(.sp-stage[data-view="3d"]) #gl { visibility: visible; }
 .sp-stage[data-view="patches"] .sp-cloth, .sp-stage[data-view="patches"] .sp-legend { display: none; }
+.sp-stage[data-view="3d"] .sp-patch-tip { display: none; }
+
+.sp-patch-tip {
+  position: absolute;
+  z-index: 6;
+  min-width: 186px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-glass-strong);
+  border: var(--border-glass);
+  box-shadow: var(--shadow-hud);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.sp-patch-tip[hidden] { display: none; }
+
+.sp-pt-head {
+  font-weight: 600;
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+.sp-pt-swatches {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+  margin-bottom: 6px;
+}
+
+.sp-pt-swatches span {
+  display: block;
+  padding: 8px 6px 5px;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.sp-pt-meta {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  white-space: nowrap;
+}
+
+.sp-pt-meta b {
+  color: var(--accent-secondary);
+  font-weight: 600;
+}
 
 .sp-cloth {
   position: fixed;

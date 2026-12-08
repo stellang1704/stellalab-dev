@@ -416,9 +416,12 @@ export async function createStillLife({ root, renderer, loadingManager, isAlive 
         if (!label.object || !label.el) return;
         label.object.getWorldPosition(tmp).project(camera);
         const x = ((tmp.x + 1) / 2) * width;
-        label.el.style.transform = `translate(${x}px, ${((1 - tmp.y) / 2) * height}px) translate(-50%, 12px)`;
         const text = labeler(i, x < splitPx ? 'left' : 'right');
         if (text !== label.text) { label.text = text; label.el.textContent = text; }
+        // Keep labels stationary on each armchair, clamped only to viewport edges.
+        const halfW = label.el.offsetWidth * 0.5;
+        const drawX = Math.max(8 + halfW, Math.min(width - 8 - halfW, x));
+        label.el.style.transform = `translate(${drawX}px, ${((1 - tmp.y) / 2) * height}px) translate(-50%, 12px)`;
       });
     },
     resize(w, h) {

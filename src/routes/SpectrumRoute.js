@@ -35,7 +35,7 @@ export default {
     const canvas = $('#sp-canvas');
     const ctx = canvas.getContext('2d');
     const spdCanvas = $('#sp-spd');
-    const state = { ...DEFAULTS, integration: 'bands', meta: true, values: true, split: 0.5, table: null, view: 'patches', cmp: 'split', heat: false };
+    const state = { ...DEFAULTS, integration: 'bands', values: true, split: 0.5, table: null, view: 'patches', cmp: 'split', heat: false };
 
     const lut = await fetch(lutUrl).then((r) => r.arrayBuffer()).catch(() => null);
     if (lut) state.table = createJakobTable(lut);
@@ -83,38 +83,112 @@ export default {
     }
     const splitPx = () => { const a = free(); return a.left + state.split * a.width; };
 
+    let usableH = 0;
     function layout() {
       const panel = root.querySelector('.panel.case');
       const wide = innerWidth > innerHeight && innerWidth > 900;
       const hud = root.querySelector('.hud-shell');
       const collapsed = hud?.classList.contains('is-collapsed');
       const top = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0;
-      const right = wide && !collapsed && panel ? Math.max(0, innerWidth - panel.getBoundingClientRect().left) : 0;
+      const right = wide && !collapsed && panel ? Math.min(Math.round(innerWidth * 0.55), panel.offsetWidth + 24) : 0;
       stage.style.setProperty('--sp-top', `${top}px`);
       stage.style.setProperty('--sp-right', is3d() ? '0px' : `${right}px`);
       const dpr = Math.min(devicePixelRatio || 1, 2);
       const { width, height } = stage.getBoundingClientRect();
+      if (!wide && innerWidth <= 900) {
+        usableH = !collapsed && panel
+          ? Math.max(180, panel.getBoundingClientRect().top - top)
+          : Math.max(180, height - 52);
+      } else {
+        usableH = height;
+      }
+      stage.style.setProperty('--sp-usable-h', `${Math.round(usableH)}px`);
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       draw();
     }
 
+    const patchTip = $('#sp-patch-tip');
+    let gridRect = null;
+    let activePatch = -1;
+    let pinnedPatch = false;
+
+    const deTier = (de) => (de < 1 ? 'imperceptible' : de < 2 ? 'subtle' : de < 5 ? 'visible' : 'strong shift');
+    const titleCap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : '');
+
+    function hidePatchTip() {
+      activePatch = -1;
+      pinnedPatch = false;
+      if (patchTip) patchTip.hidden = true;
+    }
+
+    function showPatchTip(idx) {
+      if (!patchTip || !result || !gridRect || state.view !== 'patches' || idx < 0 || idx >= result.patches.length) {
+        hidePatchTip();
+        return;
+      }
+      activePatch = idx;
+      const p = result.patches[idx];
+      const baseRgb = rgb(p.baseline);
+      const specRgb = rgb(p.spectral);
+      const baseInk = p.baseline[1] * 0.7152 + p.baseline[0] * 0.2126 + p.baseline[2] * 0.0722 > 140 ? '#111' : '#fff';
+      const specInk = p.spectral[1] * 0.7152 + p.spectral[0] * 0.2126 + p.spectral[2] * 0.0722 > 140 ? '#111' : '#fff';
+      patchTip.innerHTML = `
+        <div class="sp-pt-head"><span>#${String(idx + 1).padStart(2, '0')} &middot; ${titleCap(p.name)}</span></div>
+        <div class="sp-pt-swatches">
+          <span style="background:${baseRgb};color:${baseInk}">RGB</span>
+          <span style="background:${specRgb};color:${specInk}">SPECTRAL</span>
+        </div>
+        <div class="sp-pt-meta">&Delta;E00 <b>${f(p.de, 2)}</b> &middot; ${deTier(p.de)}</div>`;
+      patchTip.hidden = false;
+
+      const { width: W, height: H } = stage.getBoundingClientRect();
+      const col = idx % 6;
+      const row = Math.floor(idx / 6);
+      const cx = gridRect.x0 + (col + 0.5) * gridRect.cell;
+      const py = gridRect.y0 + row * gridRect.cell;
+      const tw = patchTip.offsetWidth || 196;
+      const th = patchTip.offsetHeight || 84;
+      const left = Math.max(8, Math.min(W - tw - 8, cx - tw * 0.5));
+      const above = py - th - 10;
+      const top = above >= 46 ? above : Math.min((usableH || H) - th - 8, py + gridRect.cell + 10);
+      patchTip.style.left = `${Math.round(left)}px`;
+      patchTip.style.top = `${Math.round(Math.max(46, top))}px`;
+    }
+
+    function hitPatch(clientX, clientY) {
+      if (!gridRect || state.view !== 'patches') return -1;
+      const sr = stage.getBoundingClientRect();
+      const mx = clientX - sr.left;
+      const my = clientY - sr.top;
+      const col = Math.floor((mx - gridRect.x0) / gridRect.cell);
+      const row = Math.floor((my - gridRect.y0) / gridRect.cell);
+      return col >= 0 && col < 6 && row >= 0 && row < 4 ? row * 6 + col : -1;
+    }
+
     function draw() {
       if (!result || state.view !== 'patches') return;
       const { width: W, height: H } = stage.getBoundingClientRect();
+      const freeH = usableH || H;
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = css('--bg-surface-elevated') || '#eee';
       ctx.fillRect(0, 0, W, H);
-      const pad = 24;
-      const metaH = state.meta ? Math.min(150, H * 0.26) : 0;
-      const cell = Math.max(20, Math.min((W - 2 * pad) / 6, (H - 2 * pad - metaH - 36) / 4));
+      const pad = W < 520 ? 16 : 24;
+      const topClear = pad + 28;
+      const captionH = 26;
+      const cell = Math.max(20, Math.min((W - 2 * pad) / 6, (freeH - topClear - pad - captionH) / 4));
       const gw = cell * 6;
+      const gh = cell * 4;
       const x0 = (W - gw) / 2;
-      const y0 = Math.max(pad + 24, (H - metaH - cell * 4) / 2 - 8);
+      const y0 = Math.max(topClear, (freeH - gh - captionH + topClear - pad) / 2);
+      gridRect = { x0, y0, cell, gw, gh };
       const splitX = W * state.split;
-      const label = (c, text, x, y, size = 10) => {
-        ctx.font = `600 ${size}px JetBrains Mono, monospace`;
+      const fontSize = cell < 48 ? 9 : 10;
+      const worstIdx = result.worst.de >= 1 ? result.patches.indexOf(result.worst) : -1;
+      const accent = css('--accent-primary') || '#6346E8';
+      const label = (c, text, x, y) => {
+        ctx.font = `600 ${fontSize}px JetBrains Mono, monospace`;
         ctx.fillStyle = c[1] * 0.7152 + c[0] * 0.2126 + c[2] * 0.0722 > 140 ? '#111' : '#fff';
         ctx.fillText(text, x, y);
       };
@@ -124,9 +198,11 @@ export default {
           const y = y0 + Math.floor(i / 6) * cell;
           ctx.fillStyle = rgb(pick(p));
           ctx.fillRect(x + 2, y + 2, cell - 4, cell - 4);
-          ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+          ctx.strokeStyle = i === worstIdx ? accent : 'rgba(0,0,0,0.18)';
+          ctx.lineWidth = i === worstIdx ? 2 : 1;
           ctx.strokeRect(x + 2.5, y + 2.5, cell - 5, cell - 5);
-          if (state.values && cell > 44) label(pick(p), f(p.de, 1), x + 8, y + cell - 9);
+          ctx.lineWidth = 1;
+          if (state.values && cell > 36) label(pick(p), f(p.de, 1), x + 7, y + cell - 8);
         });
       };
       paint((p) => p.spectral);
@@ -139,26 +215,17 @@ export default {
       paint((p) => p.baseline);
       ctx.restore();
 
-      if (state.meta) {
-        const pair = metamerPair({ source: state.source, cct: state.cct, bands: bands(), adapted: state.adapted, table: state.table });
-        const my = y0 + cell * 4 + 22;
-        const sw = Math.min(cell * 1.3, (W - 2 * pad) / 3);
-        const sh = Math.max(24, Math.min(metaH - 62, cell)); // leaves two text lines under the swatches
-        const text = css('--text-primary') || '#111';
-        ctx.fillStyle = text;
-        ctx.font = '600 10px JetBrains Mono, monospace';
-        ctx.fillText('METAMER PAIR · measured blue vs upsampled cloth', x0, my - 6);
-        if (pair) {
-          ctx.fillStyle = rgb(pair.current.measured);
-          ctx.fillRect(x0, my, sw, sh);
-          ctx.fillStyle = rgb(pair.current.upsampled);
-          ctx.fillRect(x0 + sw + 8, my, sw, sh);
-          ctx.fillStyle = text;
-          ctx.font = '500 11px JetBrains Mono, monospace';
-          ctx.fillText(`ΔE00 ${f(pair.current.de, 1)} under ${state.source}`, x0, my + sh + 15); // under the swatches, left-aligned, clear of the split bar at its default place
-          ctx.fillText(`ΔE00 ${f(pair.d65.de, 1)} under D65`, x0, my + sh + 31);
-        }
-      }
+      // Concise 1-line chart legend directly under the 6x4 grid
+      const capText = W < 460
+        ? 'ColorChecker 24 · ΔE00 (RGB vs spectral) · tap a patch'
+        : 'Macbeth ColorChecker 24 · numbers show ΔE00 (RGB vs spectral) · hover a patch to inspect';
+      ctx.fillStyle = css('--text-muted') || '#666';
+      ctx.font = `500 ${W < 460 ? 9.5 : 10.5}px JetBrains Mono, monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(capText, W / 2, y0 + gh + 19);
+      ctx.textAlign = 'left';
+
+      if (activePatch >= 0) showPatchTip(activePatch);
     }
 
     const asSide = (c, kind) => ({
@@ -199,6 +266,7 @@ export default {
     function refresh() {
       result = comparePatches({ source: state.source, cct: state.cct, bands: bands(), adapted: state.adapted });
       const band = bandError({ source: state.source, cct: state.cct, bands: state.bands });
+      const pair = metamerPair({ source: state.source, cct: state.cct, bands: bands(), adapted: state.adapted, table: state.table });
       // controls that change nothing in the current view are dimmed and disabled (no click, no keyboard focus)
       const gate = (el, off) => {
         el.classList.toggle('sp-dim', off);
@@ -207,7 +275,6 @@ export default {
       const three = is3d();
       gate($('#sp-cmp-row'), !three);
       gate($('#sp-heat'), !three || state.cmp === 'light');
-      gate($('#sp-meta'), three);
       gate($('#sp-values'), three);
       gate($('#sp-bands-row'), state.integration !== 'bands');
       $('#sp-cct-o').textContent = `${state.cct} K`;
@@ -216,6 +283,7 @@ export default {
         ['CCT (McCamy)', `${Math.round(result.cct)} K`],
         ['RGB baseline vs spectral, mean / max ΔE00', `${f(result.mean)} / ${f(result.max)}`],
         ['Worst patch', `${result.worst.name} (${f(result.worst.de, 1)})`],
+        ...(pair ? [['Metamer pair (A vs B), spectral ΔE00', `${f(pair.current.de)} (D65: ${f(pair.d65.de)})`]] : []),
         [`Band error vs 5 nm (N = ${state.bands}), mean / max ΔE00`, `${f(band.mean)} / ${f(band.max)}`],
       ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
       drawSpd();
@@ -277,7 +345,6 @@ export default {
       else if (b.closest('#sp-view')) { state.view = b.dataset.v; setOn(b.parentElement, b); applyView(); }
       else if (b.closest('#sp-cmp')) { state.cmp = b.dataset.c; setOn(b.parentElement, b); }
       else if (b.id === 'sp-heat') toggle(b, 'heat');
-      else if (b.id === 'sp-meta') toggle(b, 'meta');
       else if (b.id === 'sp-values') toggle(b, 'values');
       else return;
       refresh();
@@ -292,6 +359,7 @@ export default {
     const applyView = () => {
       const three = Boolean(still) && state.view === '3d';
       stage.dataset.view = three ? '3d' : 'patches';
+      if (three) hidePatchTip();
       if (sm?.renderer) { if (three) sm.setView(view); else sm.clearView(); }
       layout();
     };
@@ -335,19 +403,64 @@ export default {
       if (e.key === 'ArrowRight') setSplit(state.split + 0.03);
     });
 
+    // Hover (desktop) & tap (mobile) inspector on the 24-patch canvas
+    let tapStart = null;
+    const onCanvasMove = (e) => {
+      if (e.pointerType !== 'mouse' || dragging) return;
+      const idx = hitPatch(e.clientX, e.clientY);
+      if (idx >= 0) showPatchTip(idx);
+      else if (!pinnedPatch) hidePatchTip();
+    };
+    const onCanvasLeave = () => {
+      if (!pinnedPatch) hidePatchTip();
+    };
+    const onCanvasDown = (e) => {
+      if (e.pointerType === 'mouse') return;
+      tapStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    };
+    const onCanvasUp = (e) => {
+      if (e.pointerType === 'mouse' || !tapStart || e.pointerId !== tapStart.id) return;
+      const s = tapStart;
+      tapStart = null;
+      if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) return;
+      const idx = hitPatch(e.clientX, e.clientY);
+      if (idx >= 0) {
+        e.keepHudOpen = true;
+        if (pinnedPatch && activePatch === idx) hidePatchTip();
+        else { pinnedPatch = true; showPatchTip(idx); }
+      } else {
+        hidePatchTip();
+      }
+    };
+    const onCanvasContext = (e) => {
+      if (e.pointerType !== 'mouse' || window.matchMedia?.('(hover: none)').matches) e.preventDefault();
+    };
+    canvas.addEventListener('pointermove', onCanvasMove);
+    canvas.addEventListener('pointerleave', onCanvasLeave);
+    canvas.addEventListener('pointerdown', onCanvasDown);
+    canvas.addEventListener('pointerup', onCanvasUp);
+    canvas.addEventListener('contextmenu', onCanvasContext);
+
     addEventListener('resize', layout);
+    const stageRo = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => layout()) : null;
+    stageRo?.observe(stage);
     // the HUD toggle only resizes the shared 3D renderer, so the 24-patch grid listens to the HUD itself and re-centres once the panel has slid
     let settle = 0;
     const hudWatch = new MutationObserver(() => { layout(); clearTimeout(settle); settle = setTimeout(layout, 450); });
     const hudShell = root.querySelector('.hud-shell');
     if (hudShell) hudWatch.observe(hudShell, { attributes: true, attributeFilter: ['class'] });
-    cleanup.push(() => { hudWatch.disconnect(); clearTimeout(settle); });
+    cleanup.push(() => { stageRo?.disconnect(); hudWatch.disconnect(); clearTimeout(settle); });
     const offTheme = onThemeChange(() => { drawSpd(); draw(); });
     cleanup.push(() => {
       removeEventListener('resize', layout);
       removeEventListener('keydown', onKey);
       removeEventListener('pointermove', onMove);
       removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointermove', onCanvasMove);
+      canvas.removeEventListener('pointerleave', onCanvasLeave);
+      canvas.removeEventListener('pointerdown', onCanvasDown);
+      canvas.removeEventListener('pointerup', onCanvasUp);
+      canvas.removeEventListener('contextmenu', onCanvasContext);
       root.removeEventListener('click', onClick);
       offTheme();
       cancelAnimationFrame(frame);

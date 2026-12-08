@@ -22,7 +22,7 @@ const PROJECTS = [
     no: '01',
     domain: 'Spectral Rendering',
     title: 'RGB vs Spectral Rendering',
-    text: 'Band-integrated CIE colorimetry of 24 measured materials under eight light sources, with an RGB negative control and CIEDE2000 error.',
+    text: 'Band-integrated CIE colorimetry of 24 measured materials and a 3D still life under eight light sources, with a metamer pair, RGB control, and CIEDE2000 error.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M10.6 6L4.35 22h12.5z" fill="var(--icon-fill)" />
       <path d="M3.6 14h3.1" stroke="var(--text-primary)" />
@@ -36,7 +36,7 @@ const PROJECTS = [
     no: '02',
     domain: 'Computational Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
-    text: 'A virtual drone depth sensor turned into a metric 3D point cloud over four city dioramas, with reconstruction error measured on a flat target of known size.',
+    text: 'A virtual depth sensor turns four city dioramas into a metric 3D point cloud, with error measured on a flat target.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M3 4.7h7M6.5 4.7v3M22 4.7h7M25.5 4.7v3" stroke="var(--icon-highlight)" />
       <path d="M8 9.7h16" />
@@ -54,7 +54,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'A 4-DOF arm on an optical breadboard: Float64 forward and inverse kinematics, draggable stations with collision-checked motion, a cutaway view and per-link static-moment readout.',
+    text: 'A 4-DOF arm on an optical breadboard with Float64 FK/IK, draggable stations, collision-checked paths, a cutaway view, and per-link telemetry.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />

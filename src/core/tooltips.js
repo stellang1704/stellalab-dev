@@ -69,7 +69,7 @@ export function initTooltips() {
     if (e.pointerType === 'mouse') return;
     clearHoldTip();
     const btn = e.target?.closest?.(TOUCH_TIP_SEL);
-    const tipText = btn?.dataset.tip || btn?.querySelector('.hud-toggle-tip')?.textContent || btn?.getAttribute('aria-label');
+    const tipText = btn?.dataset.tip || btn?.querySelector('.hud-toggle-tip, .back-to-top-tip, .theme-toggle-tip')?.textContent || btn?.getAttribute('aria-label');
     if (!btn || !tipText) return;
     const state = { id: e.pointerId, x: e.clientX, y: e.clientY, shown: false, timer: 0 };
     state.timer = setTimeout(() => {
@@ -92,8 +92,10 @@ export function initTooltips() {
     }
   }, true);
   document.addEventListener('pointercancel', clearHoldTip, true);
+  // Always suppress native long-press context menu on touch tooltip targets (even if pointercancel fired first).
   document.addEventListener('contextmenu', (e) => {
-    if ((holdTip || suppressNextClick) && e.target?.closest?.(TOUCH_TIP_SEL)) e.preventDefault();
+    const isTouchCtx = e.pointerType !== 'mouse' || window.matchMedia?.('(hover: none)').matches;
+    if (isTouchCtx && e.target?.closest?.(TOUCH_TIP_SEL)) e.preventDefault();
   }, true);
   document.addEventListener('click', (e) => {
     if (!suppressNextClick) return;

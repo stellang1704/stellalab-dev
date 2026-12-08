@@ -25,7 +25,7 @@ export function spectrumMarkup({ defaults }) {
       <p class="hud-controls-hint mono"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg><span><span class="hint-fine">Drag orbit&nbsp;· <span class="hs">Right-drag</span> pan&nbsp;· Scroll zoom&nbsp;· Drag or arrow-key the white bar&nbsp;· <span class="hs">[&nbsp;]</span> step light sources</span><span class="hint-coarse">1-finger orbit&nbsp;· 2-finger pan &amp; zoom&nbsp;· Drag the white bar to compare</span></span></p>
       <p class="hud-controls-hint mono" id="sp-diff" aria-live="polite"></p>
       <div class="hud-cta-row"><span class="hud-cta-label">View</span>
-        <div class="row" id="sp-view"><button data-v="3d" class="on" aria-pressed="true" data-tip="The still-life scene; drag to orbit">Still life</button><button data-v="patches" aria-pressed="false" data-tip="The 24 ColorChecker patches as a flat grid">24 patches</button></div></div>
+        <div class="row" id="sp-view"><button data-v="3d" class="on" aria-pressed="true" data-tip="The living room with the two armchairs">Still life</button><button data-v="patches" aria-pressed="false" data-tip="The 24 ColorChecker patches as a grid">24 patches</button></div></div>
       <div class="hud-cta-row" id="sp-cmp-row"><span class="hud-cta-label">Split compares</span>
         <div class="row" id="sp-cmp"><button data-c="split" class="on" aria-pressed="true" data-tip="Left: RGB baseline. Right: spectral path. Same light source">RGB | Spectral</button><button data-c="light" aria-pressed="false" data-tip="Both sides spectral: D65 on the left, the chosen light source on the right">D65 | Source</button></div></div>
       <div class="hud-cta-row"><span class="hud-cta-label">Light source</span>
@@ -40,7 +40,7 @@ export function spectrumMarkup({ defaults }) {
       <div class="hud-cta-row" id="sp-bands-row"><span class="hud-cta-label">Render bands N</span>
         <div class="hud-cta-grid-5" id="sp-bands">${BAND_COUNTS.map((n) => `<button data-n="${n}"${on(n === defaults.bands)} aria-pressed="${n === defaults.bands}">${n}</button>`).join('')}</div></div>
       <div class="hud-cta-row"><span class="hud-cta-label">Overlays</span>
-        <div class="row"><button id="sp-heat" aria-pressed="false" data-tip="Paint the spectral side with the color error of each material (RGB baseline vs spectral)">&Delta;E00 heatmap</button><button id="sp-meta" class="on" aria-pressed="true" data-tip="24 patches view: measured blue and an upsampled cloth with the same D65 color">Metamer pair</button><button id="sp-values" class="on" aria-pressed="true" data-tip="24 patches view: print the color error on each patch">Patch &Delta;E00</button></div></div>
+        <div class="row"><button id="sp-heat" aria-pressed="false" data-tip="Still life view: paint the spectral side with the color error of each material">&Delta;E00 heatmap</button><button id="sp-values" class="on" aria-pressed="true" data-tip="24 patches view: print the color error (ΔE00, RGB baseline vs spectral) on each patch">Patch &Delta;E00</button></div></div>
       <div class="hud-section-divider">// LIVE LIGHT SOURCE &amp; COLOR ERROR</div>
       <canvas id="sp-spd" class="sp-spd" width="420" height="96" role="img" aria-label="Spectral power distribution of the selected light source"></canvas>
       <table class="metrics" id="sp-live"></table>
@@ -68,6 +68,7 @@ export function spectrumMarkup({ defaults }) {
       <canvas class="sp-canvas" id="sp-canvas"></canvas>
       <span class="sp-tag sp-tag-left" id="sp-tag-l">RGB BASELINE</span><span class="sp-tag sp-tag-right" id="sp-tag-r">SPECTRAL PATH</span>
       <span class="sp-cloth" id="sp-cloth-a">A &middot; measured</span><span class="sp-cloth" id="sp-cloth-b">B &middot; upsampled</span>
+      <div class="sp-patch-tip" id="sp-patch-tip" role="status" aria-live="polite" hidden></div>
       <div class="sp-legend" id="sp-legend" hidden><span>0</span><i></i><span>10+ &Delta;E00</span></div>
       <div class="sp-bar" id="sp-bar" role="slider" aria-label="Split between RGB baseline and spectral path" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>
     </div>

@@ -242,7 +242,8 @@ export function initHudShell(onLayoutChange = () => window.dispatchEvent(new Eve
   // Mobile: clean tap on the 3D canvas dismisses the open bottom sheet (orbit drags keep it open).
   let glTap = null;
   document.addEventListener('pointerdown', (e) => {
-    if (window.innerWidth > 900 || e.target?.id !== 'gl') {
+    const id = e.target?.id;
+    if (window.innerWidth > 900 || (id !== 'gl' && id !== 'sp-canvas')) {
       glTap = null;
       return;
     }
