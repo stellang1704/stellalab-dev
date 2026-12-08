@@ -1,12 +1,10 @@
-import * as THREE from 'three';
 import { gsap } from 'gsap';
-import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
-import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
+import { getTheme, onThemeChange } from '../core/theme.js';
 import { getAdjacentCgiProjects, getCgiProjectBySlug } from '../data/cgiProjects.js';
 
-let scene, camera, backToTop, offTheme, cleanupGallery, cleanupPager;
+let backToTop, offTheme, cleanupGallery, cleanupPager;
 
 /** Image source for a theme; entries without a dark version use the same file in both. */
 function themedImage(entry, theme) {
@@ -549,14 +547,7 @@ export default {
         `,
       });
 
-      scene = new THREE.Scene();
-      scene.background = new THREE.Color(getBackdropHex());
-      offTheme = onThemeChange((t) => scene?.background.setHex(getBackdropHex(t)));
-
-      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
-      camera.position.set(0, 0, 8);
-
-      sm.setView({ scene, camera });
+      sm.setBackdrop();
       return;
     }
 
@@ -684,22 +675,13 @@ export default {
       ${renderBackToTopButton('cgi-detail-top-btn')}
     `;
 
-    // Clean Studio Minimal backdrop (ambient radial glow rendered via .cgi-studio-bg)
-    const bgHex = getBackdropHex();
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(bgHex);
-
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0, 15);
-
     offTheme = onThemeChange((t) => {
-      scene?.background.setHex(getBackdropHex(t));
       root.querySelectorAll('img[data-dark]').forEach((img) => {
         img.src = t === 'dark' ? img.dataset.dark : img.dataset.light;
       });
     });
 
-    sm.setView({ scene, camera });
+    sm.setBackdrop();
 
     backToTop = attachBackToTop(
       root,
@@ -731,9 +713,5 @@ export default {
     offTheme = null;
     backToTop?.destroy();
     backToTop = null;
-    if (scene) {
-      disposeObject(scene);
-      scene = camera = null;
-    }
   },
 };

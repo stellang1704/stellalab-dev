@@ -1,10 +1,4 @@
-import * as THREE from 'three';
-import { disposeObject } from '../core/SceneManager.js';
 import { escapeHtml, renderNotFoundMarkup } from '../core/notFoundView.js';
-import { getBackdropHex, onThemeChange } from '../core/theme.js';
-
-let scene;
-let offTheme;
 
 export default {
   id: 'not-found',
@@ -18,21 +12,7 @@ export default {
       actionsHtml: '<a class="btn on" href="/" data-link>&larr; Back to Home</a>',
     });
 
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(getBackdropHex());
-    offTheme = onThemeChange((t) => scene?.background.setHex(getBackdropHex(t)));
-
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
-    camera.position.set(0, 0, 8);
-
-    sm.setView({ scene, camera });
+    sm.setBackdrop();
   },
-  unmount() {
-    offTheme?.();
-    offTheme = null;
-    if (scene) {
-      disposeObject(scene);
-      scene = null;
-    }
-  },
+  unmount() {},
 };

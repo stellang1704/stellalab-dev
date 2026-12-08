@@ -1,12 +1,7 @@
-import * as THREE from 'three';
 import { gsap } from 'gsap';
-import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
-import { getBackdropHex, onThemeChange } from '../core/theme.js';
 
-let scene;
 let backToTop;
-let offTheme;
 
 export default {
   id: 'about',
@@ -203,18 +198,11 @@ export default {
 
       ${renderBackToTopButton('about-top-btn')}`;
 
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(getBackdropHex());
-    offTheme = onThemeChange((t) => scene?.background.setHex(getBackdropHex(t)));
-
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
-    camera.position.set(0, 0, 10);
-
     gsap.set('.about .panel', { y: 24, autoAlpha: 0 });
 
     backToTop = attachBackToTop(root, '#about-top-btn', () => root.querySelector('.about .panel:last-child'));
 
-    sm.setView({ scene, camera });
+    sm.setBackdrop();
   },
   onReveal(reducedMotion = false) {
     gsap.to('.about .panel', {
@@ -227,11 +215,7 @@ export default {
     });
   },
   unmount() {
-    offTheme?.();
-    offTheme = null;
     backToTop?.destroy();
     backToTop = null;
-    disposeObject(scene);
-    scene = null;
   },
 };

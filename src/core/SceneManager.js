@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import { setWebGLInfo, setFps } from './telemetry.js';
+import { getBackdropHex, onThemeChange } from './theme.js';
 import { cappedDpr } from './viewport.js';
 
 /**
  * Single shared WebGLRenderer for the whole SPA.
  * Linear sRGB working space → ACES Filmic → sRGB output.
- * Routes provide { scene, camera, update(dt, t), resize(w, h) } via setView().
+ * Routes provide { scene, camera, update(dt, t), resize(w, h) } via setView(),
+ * or call setBackdrop() on static routes to paint the theme color without an idle render loop.
  */
 export class SceneManager {
   constructor(canvas) {
@@ -22,6 +24,10 @@ export class SceneManager {
 
     this._start = this._last = performance.now() / 1000;
     this.view = null;
+    this._looping = false;
+    this._backdrop = false;
+    this._offBackdropTheme = null;
+    this._backdropColor = new THREE.Color();
     this._fpsAcc = 0;
     this._fpsFrames = 0;
 
@@ -30,7 +36,32 @@ export class SceneManager {
     this._dprMedia = null;
     this._watchDpr();
     this.resize();
+  }
+
+  _startLoop() {
+    if (this._looping) return;
+    this._looping = true;
+    this._last = performance.now() / 1000;
     this.renderer.setAnimationLoop(() => this._tick());
+  }
+
+  _stopLoop() {
+    if (!this._looping) return;
+    this._looping = false;
+    this.renderer.setAnimationLoop(null);
+  }
+
+  _clearBackdrop() {
+    this._backdrop = false;
+    this._offBackdropTheme?.();
+    this._offBackdropTheme = null;
+  }
+
+  _paintBackdrop(theme) {
+    this._backdropColor.setHex(getBackdropHex(theme));
+    this.renderer.setRenderTarget(null);
+    this.renderer.setClearColor(this._backdropColor, 1);
+    this.renderer.clear();
   }
 
   _watchDpr() {
@@ -47,12 +78,26 @@ export class SceneManager {
   }
 
   setView(view) {
+    this._clearBackdrop();
     this.view = view;
     this.resize();
+    this._startLoop();
+  }
+
+  setBackdrop() {
+    this.view = null;
+    this._stopLoop();
+    if (!this._backdrop) {
+      this._backdrop = true;
+      this._offBackdropTheme = onThemeChange((t) => this._paintBackdrop(t));
+    }
+    this._paintBackdrop();
   }
 
   clearView() {
+    this._clearBackdrop();
     this.view = null;
+    this._stopLoop();
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
   }
@@ -69,6 +114,7 @@ export class SceneManager {
       cam.updateProjectionMatrix();
     }
     this.view?.resize?.(w, h);
+    if (this._backdrop) this._paintBackdrop();
   }
 
   _tick() {

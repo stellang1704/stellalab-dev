@@ -1,11 +1,9 @@
-import * as THREE from 'three';
 import { gsap } from 'gsap';
-import { disposeObject } from '../core/SceneManager.js';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
-import { getBackdropHex, getTheme, onThemeChange } from '../core/theme.js';
+import { getTheme, onThemeChange } from '../core/theme.js';
 import { CGI_PROJECTS, CGI_CATEGORIES } from '../data/cgiProjects.js';
 
-let scene, camera, backToTop, offTheme;
+let backToTop, offTheme;
 
 /**
  * Procedural canvas thumbnail generator creating distinctive Tech-Art visuals
@@ -38,9 +36,9 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
     ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
   }
 
-  const accent = dark ? (project.accent || '#826DF6') : '#6346E8';
+  const accent = dark ? '#826DF6' : '#6346E8';
   const ink = dark ? 'rgba(255, 255, 255, 0.22)' : 'rgba(17, 17, 17, 0.22)';
-  const inkStrong = dark ? '#E6ECFF' : '#161822';
+  const inkStrong = dark ? '#F4F4F6' : '#161822';
   const fillSoft = dark ? 'rgba(130, 109, 246, 0.14)' : 'rgba(99, 70, 232, 0.10)';
   ctx.save();
   ctx.translate(w / 2, h / 2);
@@ -70,7 +68,7 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
       ctx.fill(); ctx.stroke();
     };
     drawPrism(-90, -70, -24, 180, 140, 26, fillSoft, accent);
-    drawPrism(-55, -35, 2, 110, 85, 36, dark ? 'rgba(111, 211, 255, 0.14)' : 'rgba(17, 17, 17, 0.08)', inkStrong);
+    drawPrism(-55, -35, 2, 110, 85, 36, dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(17, 17, 17, 0.08)', inkStrong);
     drawPrism(-24, -14, 38, 46, 46, 54, fillSoft, accent);
     // Floating low-poly crystal shards
     [[-125, -45, 28], [118, -32, 34], [95, 58, 22]].forEach(([sx, sy, sr]) => {
@@ -89,7 +87,7 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
     // Double-height sunlit penthouse: curtain wall mullions, daylight beam, mezzanine & reflection
     const beam = ctx.createLinearGradient(-180, -140, 160, 140);
     beam.addColorStop(0, dark ? 'rgba(168, 153, 250, 0.28)' : 'rgba(99, 70, 232, 0.16)');
-    beam.addColorStop(0.55, dark ? 'rgba(111, 211, 255, 0.12)' : 'rgba(99, 70, 232, 0.06)');
+    beam.addColorStop(0.55, dark ? 'rgba(130, 109, 246, 0.10)' : 'rgba(99, 70, 232, 0.06)');
     beam.addColorStop(1, 'transparent');
     ctx.fillStyle = beam;
     ctx.beginPath();
@@ -146,7 +144,7 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
       ctx.beginPath(); ctx.moveTo(tx, ty + tr * 0.4); ctx.lineTo(tx, ty + tr * 1.1); ctx.stroke();
     });
     // Calm pool reflection lines
-    ctx.strokeStyle = dark ? 'rgba(110, 231, 183, 0.45)' : 'rgba(99, 70, 232, 0.35)';
+    ctx.strokeStyle = dark ? 'rgba(168, 153, 250, 0.42)' : 'rgba(99, 70, 232, 0.35)';
     ctx.lineWidth = 1.4;
     for (let ry = 42; ry <= 94; ry += 16) {
       const span = 128 - (ry - 42) * 1.2;
@@ -195,7 +193,7 @@ function renderProceduralThumb(canvas, project, theme = getTheme()) {
     ctx.beginPath(); ctx.ellipse(0, 74, 88, 22, 0, 0, Math.PI * 2); ctx.fill();
     // Levitating CG hero ring / portal
     const grad = ctx.createRadialGradient(0, -28, 12, 0, -28, 84);
-    grad.addColorStop(0, dark ? 'rgba(111, 211, 255, 0.35)' : 'rgba(99, 70, 232, 0.22)');
+    grad.addColorStop(0, dark ? 'rgba(130, 109, 246, 0.30)' : 'rgba(99, 70, 232, 0.22)');
     grad.addColorStop(1, 'transparent');
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(0, -28, 84, 0, Math.PI * 2); ctx.fill();
@@ -338,16 +336,9 @@ export default {
       animateCgiEntrance('#cgi-grid .cgi-card', 20, 0.35);
     });
 
-    // Flat backdrop matching About page + live thumbnail theme redraw
-    scene = new THREE.Scene();
-    scene.background = new THREE.Color(getBackdropHex());
-    offTheme = onThemeChange((t) => {
-      scene?.background.setHex(getBackdropHex(t));
-      updateCanvases();
-    });
-
-    camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 50);
-    camera.position.set(0, 0, 10);
+    // Solid theme backdrop + live thumbnail redraw on theme switches
+    offTheme = onThemeChange(() => updateCanvases());
+    sm.setBackdrop();
 
     const cgiContainer = root.querySelector('.cgi-container');
     backToTop = attachBackToTop(
@@ -355,8 +346,6 @@ export default {
       '#cgi-top-btn',
       () => root.querySelector('#cgi-grid') || cgiContainer,
     );
-
-    sm.setView({ scene, camera });
 
     gsap.set('.cgi-header, .filter-bar, .cgi-card', { y: 24, autoAlpha: 0, transition: 'none' });
   },
@@ -375,9 +364,5 @@ export default {
     offTheme = null;
     backToTop?.destroy();
     backToTop = null;
-    if (scene) {
-      disposeObject(scene);
-      scene = camera = null;
-    }
   },
 };
