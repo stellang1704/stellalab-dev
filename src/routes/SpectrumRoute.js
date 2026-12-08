@@ -336,6 +336,12 @@ export default {
     });
 
     addEventListener('resize', layout);
+    // the HUD toggle only resizes the shared 3D renderer, so the 24-patch grid listens to the HUD itself and re-centres once the panel has slid
+    let settle = 0;
+    const hudWatch = new MutationObserver(() => { layout(); clearTimeout(settle); settle = setTimeout(layout, 450); });
+    const hudShell = root.querySelector('.hud-shell');
+    if (hudShell) hudWatch.observe(hudShell, { attributes: true, attributeFilter: ['class'] });
+    cleanup.push(() => { hudWatch.disconnect(); clearTimeout(settle); });
     const offTheme = onThemeChange(() => { drawSpd(); draw(); });
     cleanup.push(() => {
       removeEventListener('resize', layout);
