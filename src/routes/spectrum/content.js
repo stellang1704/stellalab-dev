@@ -17,7 +17,7 @@ const SOURCE_TIPS = {
 export function spectrumMarkup({ defaults }) {
   const on = (cond) => (cond ? ' class="on"' : '');
   const hud = caseStudy({
-    kicker: 'Pillar 01 // Spectral Rendering',
+    kicker: 'Pillar 01 // Spectrum',
     name: 'Spectrum',
     title: 'RGB vs Spectral Rendering',
     subtitle: 'RGB versus spectral color under tabulated light sources &mdash; the 24 measured ColorChecker materials, band-integrated CIE colorimetry, CIEDE2000 color error, and a verification layer that checks each number against an independent reference.',

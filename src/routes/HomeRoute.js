@@ -20,7 +20,7 @@ const PROJECTS = [
   {
     href: '/spectrum',
     no: '01',
-    domain: 'Spectral Rendering',
+    domain: 'Spectrum',
     title: 'RGB vs Spectral Rendering',
     text: 'Band-integrated CIE colorimetry of 24 measured materials and a 3D still life under eight light sources, with a metamer pair, RGB control, and CIEDE2000 error.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -34,7 +34,7 @@ const PROJECTS = [
   {
     href: '/spatial-imaging',
     no: '02',
-    domain: 'Computational Imaging',
+    domain: 'Spatial Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     text: 'A virtual depth sensor turns four city dioramas into a metric 3D point cloud, with error measured on a flat target.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -52,7 +52,7 @@ const PROJECTS = [
   {
     href: '/robotic-arm',
     no: '03',
-    domain: 'Robotic Kinematics',
+    domain: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
     text: 'A 4-DOF arm on an optical breadboard with double-precision (Float64) FK/IK, draggable stations, collision-checked paths, a cutaway view, and per-link static moment telemetry.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

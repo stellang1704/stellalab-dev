@@ -231,7 +231,7 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
       <tr><td>point-to-plane RMSE (noisy)</td><td>${formatRmse(e.noisyRmse)}</td></tr>`}
       <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${formatSpan({ measured: e.dX, truth: 4, footprint: e.footprint, resolution })}</td></tr>
       <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${formatSpan({ measured: e.dY, truth: 3, footprint: e.footprint, resolution })}</td></tr>
-      <tr><td colspan="2" class="muted">${RMSE_NOTE}${e.noisyRmse == null ? '' : ' Noisy: seeded Gaussian depth noise, sigma = ' + SENSOR_NOISE.k + '·z², plus ' + SENSOR_NOISE.step * 1000 + ' mm (' + SENSOR_NOISE.bits + '-bit) quantization.'} Lateral error is bounded by the pixel footprint, which shrinks as resolution grows.</td></tr>${note}`;
+      <tr><td colspan="2" class="muted">${e.noisyRmse == null ? RMSE_NOTE : `Clean: ${RMSE_NOTE.charAt(0).toLowerCase()}${RMSE_NOTE.slice(1)} Noisy: seeded Gaussian depth noise, sigma = ${SENSOR_NOISE.k.toExponential(1)}·z², plus ${SENSOR_NOISE.step * 1000} mm (${SENSOR_NOISE.bits}-bit) quantization.`} Lateral error is bounded by the pixel footprint, which shrinks as resolution grows.</td></tr>${note}`;
     setRouteMetrics('spatial-imaging', {
       intrinsics: K,
       convention: 'OpenGL -Z forward, +Y up',

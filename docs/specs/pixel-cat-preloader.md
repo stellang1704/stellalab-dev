@@ -9,7 +9,7 @@ As `stellalab-dev` transitions from lightweight procedural geometry scaffolds to
 Introduce a self-contained **Pixel-Art Cat Preloader & Asset Loading Overlay** that renders three purple pixel-art cats running in a staggered formation across a `#141416` (`Void`) backdrop, accompanied by a `JetBrains Mono` technical status readout and a thin glowing HUD progress bar.
 
 The overlay operates across two coordinated modes:
-1. **Initial Boot Choreography:** Displays immediately on first paint (zero external image dependencies) and runs for a minimum showcase window (~1.5 seconds), stepping through technical initialization stages (`00%` to `100%`) while the initial route mounts in the background, before smoothly fading out via GSAP.
+1. **Initial Boot Choreography:** Displays immediately on first paint (zero external image dependencies) and runs for a minimum showcase window (~1.5 seconds) while the initial route mounts in the background. Progress is real work, not a timer: asset progress from the shared `LoadingManager`, then shader compile, then the first rendered frame. READY and `100%` appear only after that frame has been drawn; then the overlay fades out via GSAP.
 2. **Debounced Route & Asset Loading:** Hooks into the SPA router and a shared `THREE.LoadingManager`. During route navigation, the overlay only appears if loading takes longer than `150ms` (preventing flashes on instantaneous routes). When triggered, it displays live asset progress and remains visible for at least `420ms` before fading out and halting its render loop to consume zero idle CPU/GPU resources.
 
 ## User Stories
@@ -40,7 +40,7 @@ The overlay operates across two coordinated modes:
   - Uses `JetBrains Mono` (`--font-mono`), uppercase tracking, a `//` accent prefix, a truncated status label, and a `tabular-nums` percentage readout (`00%`–`100%`).
   - A `2px` hairline track displays a glowing violet gradient progress bar.
 - **Loader Controller & Lifecycle (`LoaderController`):**
-  - Exposes `runInitialBoot(bootPromise, minDurationMs = 1500)` to coordinate initial application startup with the 4-stage lab initialization sequence (`INITIALIZING WEBGL2 RENDERING CONTEXT...` → `CALIBRATING LINEAR sRGB & ACES FILMIC PIPELINE...` → `COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...` → `MOUNTING SPATIAL SCENE GRAPH — READY`).
+  - Exposes `runInitialBoot(bootPromise, minDurationMs = 1500)` to coordinate initial application startup through the named stages `assets` (0-80 %, scaled from `LoadingManager` loaded/total) → `compile` (`SceneManager.compileView()`, 80 %) → `frame` (`SceneManager.firstFrame()`, 95 %) → READY (100 %). Routes without a WebGL scene resolve the last two at once (quick path).
   - Exposes `trackTask(taskPromise, label, debounceMs = 150)` used by the SPA Router during route swaps. If `taskPromise` settles before `150ms`, the overlay stays hidden. If it exceeds `150ms`, the overlay fades in and enforces a minimum `420ms` visible window before fading out.
   - Exposes a pre-bound `THREE.LoadingManager` (`onStart`, `onProgress`, `onLoad`, `onError`) and passes both `loader` and `loadingManager` into every route's `mount(ctx)` context.
   - Halts `requestAnimationFrame` and sets `pointer-events: none; visibility: hidden` as soon as the GSAP fade-out completes.

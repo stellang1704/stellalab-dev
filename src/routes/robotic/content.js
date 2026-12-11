@@ -5,7 +5,7 @@ import { POSE_LABELS, POSE_TIPS } from './constants.js';
 /** Case-study panel markup for Pillar 03. */
 export function roboticMarkup() {
   return caseStudy({
-    kicker: 'Pillar 03 // Robotic Kinematics',
+    kicker: 'Pillar 03 // Robotic Arm',
     name: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
     subtitle: 'A 4-DOF arm on an optical breadboard, with double-precision (Float64) forward and inverse kinematics, draggable stations, a cutaway view, and a per-link readout of gripper offset and static moment.',

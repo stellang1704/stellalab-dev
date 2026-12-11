@@ -4,7 +4,7 @@ import { CAL_RANGE, SECTOR_LIST } from './constants.js';
 /** Case-study panel markup for Pillar 02. */
 export function spatialMarkup() {
   return caseStudy({
-    kicker: 'Pillar 02 // Computational Imaging',
+    kicker: 'Pillar 02 // Spatial Imaging',
     name: 'Spatial Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud over four city dioramas.',
