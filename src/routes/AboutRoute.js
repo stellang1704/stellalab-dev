@@ -23,8 +23,8 @@ export default {
             in product CGI, mixed-reality visuals, and real-time 3D (Unity, Unreal Engine 5), with Python automation.
           </p>
           <p class="subtitle">
-            Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and a mathematics
-            specialization while working full-time, and built three independent WebGL projects on spectral lighting,
+            Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and specializations in
+            mathematics and in waves and optics while working full-time, and built three independent WebGL projects on spectral lighting,
             depth sensing, and kinematics, each tested against analytical or independent references. Aims to build
             research-level depth in imaging and light for XR, and brings a proven strength: turning ideas
             into working, well-tested real-time prototypes.
@@ -65,19 +65,19 @@ export default {
           <div class="about-skill-list">
             <div class="about-skill-item">
               <h3>Mathematics</h3>
-              <p>Mathematics for Machine Learning and Data Science, DeepLearning.AI / Coursera (Nov 2026): linear algebra, calculus, probability and statistics. Yonsei: Introduction to Statistics (A0). Matrix methods applied in camera-projection and kinematics code; statistics in benchmark error metrics.</p>
+              <p>Mathematics for Machine Learning and Data Science, DeepLearning.AI / Coursera: linear algebra, calculus, probability and statistics. <a href="https://www.coursera.org/account/accomplishments/specialization/JCU5OH4EVL1Y" target="_blank" rel="noopener">Certificate &#8599;</a> Yonsei: Introduction to Statistics (A0). Matrix methods applied in camera-projection and kinematics code; statistics in benchmark error metrics.</p>
             </div>
             <div class="about-skill-item">
               <h3>Programming &amp; Algorithms</h3>
-              <p>CS50x, Harvard (Nov 2026): ten problem sets and a final project covering C with manual memory management, data structures, algorithmic complexity, Python, and SQL. Yonsei: Computational Thinking and Software Programming (B+).</p>
+              <p>CS50x, Harvard: ten problem sets and a final project covering C with manual memory management, data structures, algorithmic complexity, Python, and SQL. <a href="https://cs50.harvard.edu/certificates/c8852d4f-87ca-4daf-92d1-1388620602a3" target="_blank" rel="noopener">Certificate &#8599;</a> Yonsei: Computational Thinking and Software Programming (B+).</p>
             </div>
             <div class="about-skill-item">
               <h3>Graphics, Lighting &amp; Perception</h3>
               <p>Yonsei: Digital Fabrication (A+), Digital Design Media (A0), Digital Design Studio (A0), Visual Information Design (A0), Interactive Media Design (A&minus;), Building Illumination (B+), Environmental Psychology (A+).</p>
             </div>
             <div class="about-skill-item">
-              <h3>Physics &amp; Electronics (Self-Study)</h3>
-              <p>In progress: Physics of Light and Materials and Physics of Geometrical and Physical Optics, Rice University / Coursera; Introduction to Electronics, Georgia Tech / Coursera. Ongoing self-study of light spectra and blackbody radiation, colorimetry, the pinhole camera model, and static joint moments, each applied and tested in personal projects.</p>
+              <h3>Physics &amp; Electronics</h3>
+              <p>Physics of Waves and Optics Specialization, Rice University / Coursera: oscillators and waves, light and materials, geometrical and physical optics. Introduction to Electronics, Georgia Tech / Coursera. Covers oscillations and waves, electromagnetic plane waves, Fresnel equations and polarization, geometrical optics, interference and diffraction; applied, with colorimetry, the pinhole camera model, and static joint moments, in personal projects.</p>
             </div>
           </div>
         </div>
