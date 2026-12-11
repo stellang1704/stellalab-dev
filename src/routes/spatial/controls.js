@@ -19,6 +19,7 @@ export function bindControls({ root, state, renderer, monitor, scanner, session 
   }
 
   root.querySelector('#si-wrong-depth').addEventListener('click', () => session.toggleWrongDepth());
+  root.querySelector('#si-noise').addEventListener('click', () => session.toggleNoise());
 
   root.querySelector('#si-overlays').addEventListener('click', (e) => {
     const b = e.target.closest('button');

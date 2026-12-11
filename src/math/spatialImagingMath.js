@@ -202,6 +202,46 @@ export function pixelFootprint(D, K, tiltDeg = 0, stride = 1) {
   return (D * stride) / K.fx / Math.max(Math.cos(tiltDeg * DEG2RAD), 1e-6);
 }
 
+/**
+ * Sensor noise model for the optional noisy accuracy check.
+ * k: stereo-style depth noise sigma = k * z^2 (1/m). From sigma_z = z^2 * dd / (f * B) with a 0.1 m baseline, f = 208 px
+ * (320x240, 60 deg FOV) and 0.05 px of disparity noise: 0.05 / (208 * 0.1) = 2.4e-3.
+ * step: 16-bit depth in millimetres (uint16, as common depth cameras report), so 65.535 m full range.
+ */
+export const SENSOR_NOISE = { k: 2.4e-3, bits: 16, step: 1e-3, seed: 0x5eed };
+
+/** Small seeded generator (mulberry32) so the noisy numbers are reproducible. */
+function seededRandom(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Returns a new depth buffer with Gaussian noise (sigma = k z^2) and quantization; pixels with no depth stay empty. */
+export function applySensorNoise(depth, { k = SENSOR_NOISE.k, step = SENSOR_NOISE.step, seed = SENSOR_NOISE.seed, bits = SENSOR_NOISE.bits } = {}) {
+  const rand = seededRandom(seed);
+  const top = (2 ** bits - 1) * step;
+  const out = new Float64Array(depth.length);
+  for (let i = 0; i < depth.length; i++) {
+    const z = depth[i];
+    if (!(z > 0)) continue;
+    const gauss = Math.sqrt(-2 * Math.log(1 - rand())) * Math.cos(2 * Math.PI * rand()); // Box-Muller
+    out[i] = Math.min(Math.round((z + k * z * z * gauss) / step) * step, top);
+  }
+  return out;
+}
+
+/** Point-to-plane RMSE of the same depth after the sensor noise model; the clean depth buffer is not modified. */
+export function noisyPointToPlaneRMSE(depth, K, cameraMatrixWorld, plane, opts = {}) {
+  const { points, count } = backProjectDepthBuffer(applySensorNoise(depth), K, cameraMatrixWorld, opts);
+  return pointToPlaneRMSE(points, count, plane);
+}
+
 /** Full evaluation: RMSE + spans vs. ground truth. */
 export function evaluateCalibration(points, count, plane, K, cameraDistance, stride = 1) {
   const rmse = pointToPlaneRMSE(points, count, plane);

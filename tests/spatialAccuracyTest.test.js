@@ -5,6 +5,7 @@ import {
   opticalToRayDepth, pointToPlaneRMSE, project, synthesizePlaneDepth,
 } from '../src/math/spatialImagingMath.js';
 import { CAL_RANGE, SENSOR } from '../src/routes/spatial/constants.js';
+import { formatRmse, formatSpan } from '../src/routes/spatial/metricRows.js';
 
 const K = intrinsicsFromFov(SENSOR.FOV, SENSOR.W, SENSOR.H);
 
@@ -28,6 +29,37 @@ test('every reachable target pose stays in view, passes with optical-axis depth 
       assert.ok(ev.errX <= 2 * ev.footprint && ev.errY <= 2 * ev.footprint, `span error at ${pose}`);
       const wrong = backProjectDepthBuffer(opticalToRayDepth(depth, K), K, camera);
       assert.ok(pointToPlaneRMSE(wrong.points, wrong.count, plane) > 0.01, `wrong depth not detected at ${pose}`);
+    }
+  }
+});
+
+test('formatRmse uses scientific notation and explains round-off zeros', () => {
+  assert.equal(formatRmse(3.21e-6), '3.2e-6 m');
+  assert.equal(formatRmse(1.3e-7), '1.3e-7 m');
+  assert.match(formatRmse(0), /round-off/);
+});
+
+test('formatSpan shows sign, relative error, footprint and resolution', () => {
+  assert.equal(
+    formatSpan({ measured: 3.9693, truth: 4, footprint: 0.0241, resolution: [320, 240] }),
+    '3.9693 m · −0.8 % · within about 1 pixel footprint (0.024 m) per edge at 320×240',
+  );
+  assert.match(formatSpan({ measured: 4.1, truth: 4, footprint: 0.0241, resolution: [320, 240] }), /\+2\.5 % · beyond 1/);
+});
+
+test('lateral error stays within one pixel footprint per edge and the bound shrinks with resolution', () => {
+  // The error itself is not monotone (it depends on how pixel centres meet the target edge), so the bound is what must shrink.
+  for (const tiltDeg of [0, 30]) {
+    let previous = Infinity;
+    for (const [w, h] of [[80, 60], [160, 120], [320, 240], [640, 480], [1280, 960]]) {
+      const Kr = intrinsicsFromFov(SENSOR.FOV, w, h);
+      const camera = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 5, 1];
+      const plane = makeCalibrationPlane({ tiltDeg });
+      const bp = backProjectDepthBuffer(synthesizePlaneDepth(Kr, camera, plane), Kr, camera);
+      const ev = evaluateCalibration(bp.points, bp.count, plane, Kr, 5);
+      assert.ok(ev.errX <= 2 * ev.footprint && ev.errY <= 2 * ev.footprint, `${w}x${h} at ${tiltDeg}°`);
+      assert.ok(ev.footprint < previous, `${w}x${h}`);
+      previous = ev.footprint;
     }
   }
 });

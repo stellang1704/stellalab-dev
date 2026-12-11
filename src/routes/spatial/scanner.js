@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { setRouteMetrics } from '../../core/telemetry.js';
 import { getTheme } from '../../core/theme.js';
 import { fmt } from '../../core/ui.js';
+import { RMSE_NOTE, formatRmse, formatSpan } from './metricRows.js';
 import {
   DEG2RAD,
   backProjectDepthBuffer,
@@ -9,6 +10,8 @@ import {
   evaluateCalibration,
   intrinsicsFromFov,
   makeCalibrationPlane,
+  noisyPointToPlaneRMSE,
+  SENSOR_NOISE,
   opticalToRayDepth,
   rgbaReadbackToDepth,
   sampleSpectralColormap,
@@ -205,6 +208,10 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     cloudMat.uniforms.uTargetNormal.value.fromArray(plane.normal);
     const { count } = scan();
     const ev = evaluateCalibration(ptBuf, count, plane, K, state.calDist, state.stride);
+    // Clean numbers stay as they are; noise only adds a second RMSE from a noisy copy of the same depth.
+    ev.noisyRmse = state.noise
+      ? noisyPointToPlaneRMSE(depthBuf, K, sensor.matrixWorld.elements, plane, { stride: state.stride, maxDepth: SENSOR.far * 0.99 })
+      : null;
     state.calib.live = ev;
     // The exported 0° and 30° references are only updated by correct runs at the reference distance.
     if (state.calDist === CAL_DIST && !state.wrongDepth) state.calib[tiltDeg] = ev;
@@ -215,13 +222,16 @@ export function createScanner({ renderer, scene, rig, state, monitor, floorGrid,
     const e = state.calib.live;
     if (!e) return;
     const tol = 2 * e.footprint;
+    const resolution = [Math.round(sensorW / state.stride), Math.round(sensorH / state.stride)];
     const cls = (v, th) => (v <= th ? 'pass' : 'fail');
     const note = state.wrongDepth ? '<tr><td colspan="2" class="muted">Ray length fed as depth: the flat target bends</td></tr>' : '';
     document.getElementById('si-metrics').innerHTML = `
       <tr><td colspan="2" class="muted">${state.calDist.toFixed(1)} m · ${state.tilt}° · ${e.count} pts · ${e.stride ?? 1}x · footprint ${fmt(e.footprint, 4)} m</td></tr>
-      <tr><td>point-to-plane RMSE</td><td class="${cls(e.rmse, 1e-4)}">${fmt(e.rmse)} m</td></tr>
-      <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${fmt(e.dX)} m</td></tr>
-      <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${fmt(e.dY)} m</td></tr>${note}`;
+      <tr><td>point-to-plane RMSE${e.noisyRmse == null ? '' : ' (clean)'}</td><td class="${cls(e.rmse, 1e-4)}">${formatRmse(e.rmse)}</td></tr>${e.noisyRmse == null ? '' : `
+      <tr><td>point-to-plane RMSE (noisy)</td><td>${formatRmse(e.noisyRmse)}</td></tr>`}
+      <tr><td>ΔX (truth 4.0 m)</td><td class="${cls(e.errX, tol)}">${formatSpan({ measured: e.dX, truth: 4, footprint: e.footprint, resolution })}</td></tr>
+      <tr><td>ΔY (truth 3.0 m)</td><td class="${cls(e.errY, tol)}">${formatSpan({ measured: e.dY, truth: 3, footprint: e.footprint, resolution })}</td></tr>
+      <tr><td colspan="2" class="muted">${RMSE_NOTE}${e.noisyRmse == null ? '' : ' Noisy: seeded Gaussian depth noise, sigma = ' + SENSOR_NOISE.k + '·z², plus ' + SENSOR_NOISE.step * 1000 + ' mm (' + SENSOR_NOISE.bits + '-bit) quantization.'} Lateral error is bounded by the pixel footprint, which shrinks as resolution grows.</td></tr>${note}`;
     setRouteMetrics('spatial-imaging', {
       intrinsics: K,
       convention: 'OpenGL -Z forward, +Y up',

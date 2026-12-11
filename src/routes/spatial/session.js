@@ -15,6 +15,7 @@ export function createSpatialState() {
     alt: 1.5,
     calDist: CAL_DIST,
     wrongDepth: false,
+    noise: false,
     hologram: true,
     pitch: 0,
     yaw: 0,
@@ -64,6 +65,7 @@ export function createSpatialSession({
   const distSlider = root.querySelector('#si-dist');
   const angleSlider = root.querySelector('#si-angle');
   const wrongDepthBtn = root.querySelector('#si-wrong-depth');
+  const noiseBtn = root.querySelector('#si-noise');
 
   const syncControlsUI = () => {
     distSlider.value = state.calDist;
@@ -72,6 +74,8 @@ export function createSpatialSession({
     root.querySelector('#si-angle-o').textContent = `${state.tilt}°`;
     wrongDepthBtn.classList.toggle('on', state.wrongDepth);
     wrongDepthBtn.setAttribute('aria-pressed', String(state.wrongDepth));
+    noiseBtn.classList.toggle('on', state.noise);
+    noiseBtn.setAttribute('aria-pressed', String(state.noise));
     state.alt = drone.position.y;
     altSlider.value = state.alt.toFixed(1);
     altOut.textContent = `${state.alt.toFixed(1)} m`;
@@ -273,6 +277,10 @@ export function createSpatialSession({
     },
     setTargetParam(key, value) {
       state[key] = value;
+      retest();
+    },
+    toggleNoise() {
+      state.noise = !state.noise;
       retest();
     },
     toggleWrongDepth() {
