@@ -2,21 +2,20 @@ import { gsap } from 'gsap';
 import { LoadingManager } from 'three';
 import { formatProgress, formatStatusText, formatAssetStatus } from './loaderFormatters.js';
 
+/**
+ * Named boot stages. Progress inside a stage comes from real work (LoadingManager totals), never from a timer:
+ * 'assets' follows loaded/total, 'compile' and 'frame' start when their step starts.
+ */
 export const BOOT_STAGES = [
-  { status: 'INITIALIZING WEBGL2 RENDERING CONTEXT...', progress: 25 },
-  { status: 'CALIBRATING LINEAR sRGB COLOR PIPELINE...', progress: 50 },
-  { status: 'COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...', progress: 75 },
-  { status: 'MOUNTING SPATIAL SCENE GRAPH — READY', progress: 100 },
+  { id: 'assets', status: 'LOADING ASSETS...', from: 0, to: 80 },
+  { id: 'compile', status: 'COMPILING GLSL SHADERS...', from: 80, to: 95 },
+  { id: 'frame', status: 'RENDERING FIRST FRAME...', from: 95, to: 100 },
 ];
+const ASSETS = BOOT_STAGES[0];
+const assetProgress = (loaded, total) => ASSETS.to * (total > 0 ? Math.min(loaded / total, 1) : 0);
 
 function waitMs(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/** Resolves once a frame requested after this call has been drawn (immediately outside a browser). */
-function waitForNextRender() {
-  if (typeof requestAnimationFrame !== 'function') return Promise.resolve();
-  return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
 }
 
 export class LoaderController {
@@ -39,6 +38,9 @@ export class LoaderController {
 
     this.isVisible = true;
     this.isBooting = false;
+    /** Set by main.js to the SceneManager hooks; without a WebGL scene both resolve at once (quick path). */
+    this.compileScene = options.compileScene ?? (async () => {});
+    this.firstFrame = options.firstFrame ?? (async () => {});
     this.currentProgress = 0;
     this.currentStatus = '';
 
@@ -57,20 +59,17 @@ export class LoaderController {
   _bindLoadingManager(manager) {
     if (!manager) return;
 
-    manager.onStart = (url, loaded, total) => {
-      const pct = total > 0 ? (loaded / total) * 100 : 0;
-      const status = formatAssetStatus(url, loaded, total);
-      this.setProgress(pct, status);
+    const onAsset = (url, loaded, total) => {
+      // The manager restarts its count per batch; while booting the bar must never move backwards.
+      const pct = assetProgress(loaded, total);
+      this.setProgress(this.isBooting ? Math.max(pct, this.currentProgress) : pct, formatAssetStatus(url, loaded, total));
     };
+    manager.onStart = onAsset;
+    manager.onProgress = onAsset;
 
-    manager.onProgress = (url, loaded, total) => {
-      const pct = total > 0 ? (loaded / total) * 100 : 0;
-      const status = formatAssetStatus(url, loaded, total);
-      this.setProgress(pct, status);
-    };
-
+    // Every asset loaded is not READY: the shaders are still to compile and the first frame to draw.
     manager.onLoad = () => {
-      this.setProgress(100, '// ASSETS LOADED — READY');
+      this.setProgress(Math.max(ASSETS.to, this.currentProgress), '// ASSETS LOADED');
     };
 
     manager.onError = (url) => {
@@ -224,7 +223,9 @@ export class LoaderController {
           await showPromise;
         }
         // The first frame of a new 3D view compiles shaders; draw it while still covered.
-        await waitForNextRender();
+        await this.compileScene();
+        await this.firstFrame();
+        this.setProgress(100, '// READY');
         const elapsed = Date.now() - showStartTime;
         const remaining = Math.max(0, minVisibleMs - elapsed);
         if (remaining > 0) {
@@ -255,30 +256,26 @@ export class LoaderController {
   }
 
   /**
-   * Runs the initial boot sequence across the 4 initialization stages
-   * while awaiting the initial route mount promise.
+   * Runs the initial boot: assets (real progress), shader compile, first rendered frame, then READY.
+   * The overlay stays up for at least minDurationMs so the animation is readable.
    * @param {Promise<void>} bootPromise
    * @param {number} [minDurationMs=1500]
    */
   async runInitialBoot(bootPromise, minDurationMs = 1500, onBeforeHide = null) {
     this.isBooting = true;
+    const started = Date.now();
     try {
-      const stageDuration = minDurationMs / BOOT_STAGES.length;
+      const [assets, compile, frame] = BOOT_STAGES;
+      this.setProgress(assets.from, assets.status);
+      if (bootPromise) await bootPromise;
 
-      // Execute the 4 staged status updates with timing
-      for (let i = 0; i < BOOT_STAGES.length; i++) {
-        const stage = BOOT_STAGES[i];
-        this.setProgress(stage.progress, stage.status);
-        await waitMs(stageDuration);
-      }
+      this.setProgress(Math.max(compile.from, this.currentProgress), compile.status);
+      await this.compileScene();
+      this.setProgress(frame.from, frame.status);
+      await this.firstFrame();
+      this.setProgress(100, '// READY');
 
-      // Await boot promise if it takes longer than the staged timeline
-      if (bootPromise) {
-        await bootPromise;
-      }
-
-      // Brief dwell on complete state before transition
-      await waitMs(60);
+      await waitMs(Math.max(60, minDurationMs - (Date.now() - started)));
       if (typeof onBeforeHide === 'function') onBeforeHide();
       await this.hide();
     } finally {

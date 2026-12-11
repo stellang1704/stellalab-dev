@@ -21,6 +21,7 @@ function makeStubManager() {
   sm._offBackdropTheme = null;
   sm._backdropColor = new THREE.Color();
   sm._last = 0;
+  sm._frameWaiters = [];
   return { sm, calls };
 }
 
@@ -47,4 +48,24 @@ test('SceneManager.setBackdrop paints theme clear color, repaints on resize, and
   sm.clearView();
   assert.equal(sm.view, null);
   assert.deepEqual(calls.loops, ['start', 'stop', 'start', 'stop']);
+});
+
+test('SceneManager.firstFrame resolves after the view has rendered, and at once when there is nothing to draw', async () => {
+  const { sm } = makeStubManager();
+  sm._start = sm._last = 0;
+  sm._fpsAcc = 0;
+  sm._fpsFrames = 0;
+  await sm.firstFrame(); // no view: immediate
+
+  let rendered = false;
+  globalThis.requestAnimationFrame = (cb) => setImmediate(cb);
+  sm.renderer.render = () => { rendered = true; };
+  sm.view = { scene: {}, camera: {}, update() {} };
+  sm._looping = true;
+  let resolvedBeforeRender = true;
+  const waiting = sm.firstFrame().then(() => { resolvedBeforeRender = !rendered; });
+  sm._tick();
+  await waiting;
+  delete globalThis.requestAnimationFrame;
+  assert.equal(resolvedBeforeRender, false);
 });

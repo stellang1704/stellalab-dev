@@ -28,6 +28,8 @@ function createSceneManager(canvas) {
 }
 
 const sm = createSceneManager(document.getElementById('gl'));
+loader.compileScene = () => sm.compileView?.() ?? Promise.resolve();
+loader.firstFrame = () => sm.firstFrame?.() ?? Promise.resolve();
 
 const router = new Router({
   root: document.getElementById('app'),

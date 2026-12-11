@@ -30,6 +30,7 @@ export class SceneManager {
     this._backdropColor = new THREE.Color();
     this._fpsAcc = 0;
     this._fpsFrames = 0;
+    this._frameWaiters = [];
 
     this._onResize = () => this.resize();
     window.addEventListener('resize', this._onResize);
@@ -49,6 +50,25 @@ export class SceneManager {
     if (!this._looping) return;
     this._looping = false;
     this.renderer.setAnimationLoop(null);
+  }
+
+  /** Compiles every shader of the current view before its first draw, so the first frame does not stall. */
+  async compileView() {
+    const v = this.view;
+    if (!v?.scene || !v.camera) return;
+    if (typeof this.renderer.compileAsync === 'function') await this.renderer.compileAsync(v.scene, v.camera);
+    else this.renderer.compile?.(v.scene, v.camera);
+  }
+
+  /** Resolves one animation frame after the current view has rendered; at once when there is nothing to draw. */
+  firstFrame() {
+    if (!this.view || !this._looping) return Promise.resolve();
+    return new Promise((resolve) => this._frameWaiters.push(resolve));
+  }
+
+  _flushFrameWaiters() {
+    const waiters = this._frameWaiters.splice(0);
+    if (waiters.length) requestAnimationFrame(() => waiters.forEach((resolve) => resolve()));
   }
 
   _clearBackdrop() {
@@ -87,6 +107,7 @@ export class SceneManager {
   setBackdrop() {
     this.view = null;
     this._stopLoop();
+    this._flushFrameWaiters();
     if (!this._backdrop) {
       this._backdrop = true;
       this._offBackdropTheme = onThemeChange((t) => this._paintBackdrop(t));
@@ -98,6 +119,7 @@ export class SceneManager {
     this._clearBackdrop();
     this.view = null;
     this._stopLoop();
+    this._flushFrameWaiters();
     this.renderer.setRenderTarget(null);
     this.renderer.clear();
   }
@@ -134,6 +156,7 @@ export class SceneManager {
     this.renderer.setRenderTarget(null);
     if (this.view.render) this.view.render(this.renderer);
     else this.renderer.render(this.view.scene, this.view.camera);
+    this._flushFrameWaiters();
   }
 }
 

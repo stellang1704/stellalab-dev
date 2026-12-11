@@ -69,17 +69,11 @@ describe('Seam 2: HUD Progress & Status Formatters', () => {
 });
 
 describe('Seam 3: Boot Choreography & Lifecycle', () => {
-  it('exposes the 4 canonical lab initialization stages matching the specification', () => {
-    assert.equal(BOOT_STAGES.length, 4);
-    assert.equal(BOOT_STAGES[0].status, 'INITIALIZING WEBGL2 RENDERING CONTEXT...');
-    assert.equal(BOOT_STAGES[1].status, 'CALIBRATING LINEAR sRGB COLOR PIPELINE...');
-    assert.equal(BOOT_STAGES[2].status, 'COMPILING GLSL SHADERS & FLOAT-TYPE TARGETS...');
-    assert.equal(BOOT_STAGES[3].status, 'MOUNTING SPATIAL SCENE GRAPH — READY');
-
-    assert.equal(BOOT_STAGES[0].progress, 25);
-    assert.equal(BOOT_STAGES[1].progress, 50);
-    assert.equal(BOOT_STAGES[2].progress, 75);
-    assert.equal(BOOT_STAGES[3].progress, 100);
+  it('names the boot stages in order and covers 0-100 % without gaps', () => {
+    assert.deepEqual(BOOT_STAGES.map((st) => st.id), ['assets', 'compile', 'frame']);
+    assert.equal(BOOT_STAGES[0].from, 0);
+    BOOT_STAGES.slice(1).forEach((st, i) => assert.equal(st.from, BOOT_STAGES[i].to));
+    assert.equal(BOOT_STAGES[BOOT_STAGES.length - 1].to, 100);
   });
 
   it('updates telemetry elements and progress bar on setProgress()', () => {
@@ -129,29 +123,40 @@ describe('Seam 3: Boot Choreography & Lifecycle', () => {
       },
     });
 
-    let bootResolved = false;
-    const mockBootPromise = new Promise((resolve) => {
-      setTimeout(() => {
-        bootResolved = true;
-        resolve();
-      }, 30);
-    });
+    const order = [];
+    let resolveFrame;
+    const frame = new Promise((resolve) => { resolveFrame = resolve; });
+    loader.compileScene = async () => { order.push('compile'); };
+    loader.firstFrame = async () => { order.push('frame-start'); await frame; order.push('frame-done'); };
 
-    const startTime = Date.now();
-    await loader.runInitialBoot(mockBootPromise, 60);
-    const elapsed = Date.now() - startTime;
+    const mockBootPromise = new Promise((resolve) => setTimeout(() => { order.push('assets'); resolve(); }, 30));
+    const done = loader.runInitialBoot(mockBootPromise, 60);
 
-    assert.ok(bootResolved, 'Boot promise must resolve');
-    assert.ok(elapsed >= 55, `Must respect minDurationMs, elapsed was ${elapsed}ms`);
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.deepEqual(order, ['assets', 'compile', 'frame-start']);
+    assert.notEqual(percentHistory[percentHistory.length - 1], '100%', 'READY must wait for the first frame');
+    assert.ok(!statusHistory.some((st) => st.includes('READY')));
+    assert.ok(!fadeOutCalled);
+
+    resolveFrame();
+    await done;
+    assert.deepEqual(order, ['assets', 'compile', 'frame-start', 'frame-done']);
     assert.ok(fadeOutCalled, 'Fade out animation must be executed');
     assert.equal(overlayEl.style.pointerEvents, 'none');
-
-    // Confirm that the sequence included the 4 boot stages
-    assert.ok(statusHistory.some((s) => s.includes('WEBGL2')));
-    assert.ok(statusHistory.some((s) => s.includes('CALIBRATING LINEAR')));
-    assert.ok(statusHistory.some((s) => s.includes('COMPILING GLSL')));
-    assert.ok(statusHistory.some((s) => s.includes('READY')));
+    assert.ok(statusHistory.some((st) => st.includes('COMPILING')));
+    assert.ok(statusHistory[statusHistory.length - 1].includes('READY'));
     assert.equal(percentHistory[percentHistory.length - 1], '100%');
+    const numbers = percentHistory.map((p) => parseInt(p, 10));
+    assert.deepEqual(numbers, [...numbers].sort((x, y) => x - y), 'progress never goes backwards');
+  });
+
+  it('takes the quick path without a WebGL scene (no compile, no wait for a frame)', async () => {
+    const overlayEl = { style: { pointerEvents: 'auto', visibility: 'visible' } };
+    const loader = new LoaderController({ overlayEl, tweenFadeOut: async () => {} });
+    const started = Date.now();
+    await loader.runInitialBoot(Promise.resolve(), 0);
+    assert.ok(Date.now() - started < 500);
+    assert.equal(loader.currentProgress, 100);
   });
 });
 
@@ -257,7 +262,7 @@ describe('Seam 4: Debounced Route Transitions & Task Tracking', () => {
 });
 
 describe('Seam 4b: Transition stalls stay behind the overlay', () => {
-  it('starts an immediate task after the overlay is shown and hides it after the next render', async () => {
+  it('starts an immediate task after the overlay is shown and hides it after the first frame', async () => {
     const events = [];
     const loader = new LoaderController({
       overlayEl: { style: {}, setAttribute() {} },
@@ -267,16 +272,10 @@ describe('Seam 4b: Transition stalls stay behind the overlay', () => {
       },
       tweenFadeOut: async () => events.push('hidden'),
     });
-    globalThis.requestAnimationFrame = (callback) => {
-      events.push('frame');
-      setImmediate(callback);
-    };
-    try {
-      await loader.trackTask(async () => events.push('task'), 'Loading 3D scene', 0, 0);
-    } finally {
-      delete globalThis.requestAnimationFrame;
-    }
-    assert.deepEqual(events, ['covered', 'task', 'frame', 'frame', 'hidden']);
+    loader.compileScene = async () => events.push('compile');
+    loader.firstFrame = async () => events.push('frame');
+    await loader.trackTask(async () => events.push('task'), 'Loading 3D scene', 0, 0);
+    assert.deepEqual(events, ['covered', 'task', 'compile', 'frame', 'hidden']);
   });
 });
 
@@ -306,20 +305,20 @@ describe('Seam 5: Shared LoadingManager & Asset Progress Wiring', () => {
     assert.equal(currentStatus, '// LOADING P1_SCENE.GLB (0/4)');
     assert.equal(currentProgress, '00%');
 
-    // Simulate progress 2 of 4
+    // Progress is derived from the LoadingManager totals and scaled into the assets stage
+    const assets = BOOT_STAGES[0];
     manager.onProgress('/assets/textures/lightmap_uv1.exr', 2, 4);
     assert.equal(currentStatus, '// LOADING LIGHTMAP_UV1.EXR (2/4)');
-    assert.equal(currentProgress, '50%');
+    assert.equal(currentProgress, formatProgress(assets.to * 0.5));
 
-    // Simulate progress 4 of 4
     manager.onProgress('/assets/textures/normal.png', 4, 4);
-    assert.equal(currentStatus, '// LOADING NORMAL.PNG (4/4)');
-    assert.equal(currentProgress, '100%');
+    assert.equal(currentProgress, formatProgress(assets.to));
 
-    // Simulate onLoad
+    // Loading every asset is not READY: the first frame is still to come
     manager.onLoad();
-    assert.equal(currentStatus, '// ASSETS LOADED — READY');
-    assert.equal(currentProgress, '100%');
+    assert.equal(currentStatus, '// ASSETS LOADED');
+    assert.equal(currentProgress, formatProgress(assets.to));
+    assert.ok(loader.currentProgress < 100);
 
     // Simulate onError
     manager.onError('/missing.glb');
