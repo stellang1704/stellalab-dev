@@ -14,6 +14,11 @@ test('every gallery entry has an image and every local image exists', () => {
       for (const url of [entry.imageUrl, entry.darkImageUrl].filter((u) => u?.startsWith('/'))) {
         assert.ok(existsSync(publicFile(url)), `missing ${url}`);
       }
+      // Plain local stills also need the small copy the gallery strip loads.
+      if (entry.imageUrl.startsWith('/') && !entry.darkImageUrl && project.gallery.includes(entry)) {
+        const thumb = entry.imageUrl.replace(/\/([^/]+)$/, '/thumbs/$1');
+        assert.ok(existsSync(publicFile(thumb)), `missing ${thumb}`);
+      }
     }
   }
 });

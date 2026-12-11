@@ -17,10 +17,16 @@ function themedSrcAttributes(entry) {
   return `src="${themedImage(entry, getTheme())}"${themes}`;
 }
 
+/** Local gallery stills ship a small copy in a `thumbs` folder next to the full file. */
+function toLocalThumbUrl(url) {
+  return url.startsWith('/images/cgi/') ? url.replace(/\/([^/]+)$/, '/thumbs/$1') : url;
+}
+
 function renderGalleryImage(entry, alt) {
   const full = themedImage(entry, getTheme());
-  const thumb = toWebflowThumbUrl(full);
-  // Only resized CDN copies need a fallback to the original file.
+  // Themed renders are already light enough to serve whole.
+  const thumb = entry.darkImageUrl ? full : toLocalThumbUrl(toWebflowThumbUrl(full));
+  // Resized copies fall back to the original file if they fail to load.
   const source = thumb === full
     ? themedSrcAttributes(entry)
     : `src="${thumb}" data-fb="${full}" onerror="if(this.dataset.fb&&this.src!==this.dataset.fb){this.src=this.dataset.fb}"`;
