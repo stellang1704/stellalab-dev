@@ -83,7 +83,7 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
         ├── spatial/             # Pillar 02 modules (drone rig, depth scanner, dioramas, flight, ...)
         ├── robotic/             # Pillar 03 modules (arm, stations, motion, pointer, inspector, ...)
         ├── HomeRoute.js         # / (Overview & project index)
-        ├── SpectrumRoute.js     # /spectrum (01 · Spectral Rendering)
+        ├── SpectrumRoute.js     # /spectrum (01 · Spectrum)
         ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
         ├── RoboticArmRoute.js   # /robotic-arm (03 · Robotic Kinematics)
         ├── CgiRoute.js          # /cgi (04 · CGI & LookDev Portfolio)

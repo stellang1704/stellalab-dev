@@ -166,11 +166,11 @@ export default {
             </div>
             <div class="about-stack-card">
               <h3>Lighting, Color Management &amp; Rendering</h3>
-              <p>Spectral rendering and CIE colorimetry (XYZ, chromatic adaptation, &Delta;E00), ACES Filmic and sRGB color workflows, linear-space lighting and compositing, PBR material pipelines; Blender Cycles (path tracing), 3ds Max, V-Ray, Chaos Vantage.</p>
+              <p>Spectral color pipeline (per material) and CIE colorimetry (XYZ, chromatic adaptation, &Delta;E00), ACES Filmic and sRGB color workflows, linear-space lighting and compositing, PBR material pipelines; Blender Cycles (path tracing), 3ds Max, V-Ray, Chaos Vantage.</p>
             </div>
             <div class="about-stack-card">
               <h3>Programming &amp; Math</h3>
-              <p>Python (Blender bpy, pymxs, NumPy), JavaScript (ES6+, p5.js), C, SQL; 3D coordinate transforms, pinhole camera projection, forward and inverse kinematics (Float64); Git, Vite.</p>
+              <p>Python (Blender bpy, pymxs, NumPy), JavaScript (ES6+, p5.js), C, SQL; 3D coordinate transforms, pinhole camera projection, forward and inverse kinematics (double-precision, Float64); Git, Vite.</p>
             </div>
             <div class="about-stack-card">
               <h3>Verification &amp; Testing</h3>

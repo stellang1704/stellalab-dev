@@ -54,7 +54,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Kinematics',
     title: 'Articulated Robotic Arm',
-    text: 'A 4-DOF arm on an optical breadboard with Float64 FK/IK, draggable stations, collision-checked paths, a cutaway view, and per-link static moment telemetry.',
+    text: 'A 4-DOF arm on an optical breadboard with double-precision (Float64) FK/IK, draggable stations, collision-checked paths, a cutaway view, and per-link static moment telemetry.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
@@ -100,7 +100,7 @@ export default {
       <section class="hero">
         <p class="kicker"><span>Stella Nguyen // 3D/CG Generalist ${KICKER_ARROW} Real-Time Graphics &amp; XR</span></p>
         <h1><span>From spatial design &amp; CGI</span> <br class="hero-break" />to real-time graphics &amp; imaging.</h1>
-        <p class="lead">Three interactive studies built with Three.js and GLSL — spectral rendering, depth-based reconstruction and robotic kinematics — plus an archive of production CGI.</p>
+        <p class="lead">Three interactive studies built with Three.js and GLSL — a spectral color pipeline (per material), depth-based reconstruction and robotic kinematics — plus an archive of production CGI.</p>
         <div class="hero-actions">
           <a class="btn-hero" href="/about" data-link><span class="btn-hero-label">About</span>${HERO_ARROW}</a>
           <a class="btn-hero" href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV"><span class="btn-hero-label">Email</span>${HERO_ARROW}</a>
