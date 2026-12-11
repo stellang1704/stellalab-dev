@@ -1,4 +1,5 @@
 import { gsap } from 'gsap';
+import { printReport } from './report.js';
 
 /**
  * Deep HUD Shell & Viewport Framing module.
@@ -40,6 +41,8 @@ export function caseStudy({ name, kicker, title, subtitle, stages, controls = ''
         <p class="kicker">${kicker}</p>
         <h1>${title}</h1>
         <p class="subtitle">${subtitle}</p>
+        <p class="report-meta"></p>
+        <button type="button" class="hud-report">Download report (PDF)</button>
         ${controls ? `<div class="controls">${controls}</div>` : ''}
         <div class="stages">
           ${STAGES.map(
@@ -155,6 +158,7 @@ export function initHudShell(onLayoutChange = () => window.dispatchEvent(new Eve
 
   // Toggle button click (expand/collapse HUD)
   document.addEventListener('click', (e) => {
+    if (e.target?.closest?.('.hud-report')) { printReport(); return; }
     const hudToggle = e.target?.closest?.('.hud-toggle');
     if (hudToggle) {
       const shell = hudToggle.closest('.hud-shell');
