@@ -54,7 +54,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
-    text: 'A 4-DOF arm on an optical breadboard with double-precision (Float64) FK/IK, draggable stations, collision-checked paths, a cutaway view, and per-link static moment telemetry.',
+    text: 'A 4-DOF arm on an optical breadboard with double-precision (Float64) FK/IK, draggable stations, collision-checked paths and per-link moment telemetry.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
