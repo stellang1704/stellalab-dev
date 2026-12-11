@@ -13,6 +13,9 @@ import {
   START_ANGLES_DEG,
   validateStationPlacement,
   VALIDATION_CONFIGS_DEG,
+  IK_TEST_TARGETS,
+  ikResidual,
+  ikValidation,
 } from '../../math/roboticArmFK.js';
 import { D2R, labelStations, PAYLOAD_GRIP, TRAJ_MAX_PTS } from './constants.js';
 
@@ -38,20 +41,24 @@ export function createMotion({ root, angles, arm, stations, overlays, inspector 
   }
   START_ANGLES_DEG.forEach((d, i) => (angles[i] = d));
   arm.setAngles(angles);
+  const ikMax = ikValidation().max;
 
   const update = (pushTrail = false) => {
     arm.setAngles(angles);
     const m = arm.measure(angles);
+    const ikE = ikResidual(m.pFK, angles);
     overlays.updateKinematics(m.rad);
     if (pushTrail) overlays.pushTrailPoint(m.pFK);
     document.getElementById('ra-metrics').innerHTML = `
       <tr><td>P_FK (pure JS)</td><td>${m.pFK.map((x) => x.toFixed(4)).join(', ')}</td></tr>
       <tr><td>P_three (matrixWorld)</td><td>${m.pThree.map((x) => x.toFixed(4)).join(', ')}</td></tr>
       <tr><td>e = ‖P_FK − P_three‖₂</td><td class="${m.e <= 1e-5 ? 'pass' : 'fail'}">${fmt(m.e)} m</td></tr>
-      <tr><td>max e (${VALIDATION_CONFIGS_DEG.length} configs)</td><td class="${validationMax <= 1e-5 ? 'pass' : 'fail'}">${fmt(validationMax)} m</td></tr>`;
+      <tr><td>max e (${VALIDATION_CONFIGS_DEG.length} configs)</td><td class="${validationMax <= 1e-5 ? 'pass' : 'fail'}">${fmt(validationMax)} m</td></tr>
+      <tr><td>IK residual ‖P − FK(IK(P))‖₂</td>${ikE === null ? '<td class="fail">unreachable (outside workspace)</td>' : `<td class="${ikE <= 1e-9 ? 'pass' : 'fail'}">${fmt(ikE)} m</td>`}</tr>
+      <tr><td>max IK residual (${IK_TEST_TARGETS.length} targets)</td><td class="${ikMax <= 1e-9 ? 'pass' : 'fail'}">${fmt(ikMax)} m</td></tr>`;
     ARM_SPEC.joints.forEach((_, i) => { document.getElementById(`ra-o${i}`).textContent = `${Math.round(angles[i])}°`; });
     inspector.refresh();
-    setRouteMetrics('robotic-arm', { anglesDeg: [...angles], pFK: m.pFK, pThree: m.pThree, fkError: m.e, fkErrorValidationMax: validationMax });
+    setRouteMetrics('robotic-arm', { anglesDeg: [...angles], pFK: m.pFK, pThree: m.pThree, fkError: m.e, fkErrorValidationMax: validationMax, ikResidual: ikE, ikResidualValidationMax: ikMax });
   };
 
   const warnEl = root.querySelector('#ra-station-warn');

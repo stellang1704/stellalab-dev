@@ -982,3 +982,37 @@ export function validateStationPlacement(stationId, targetXYZ, stationsMap = {},
   }
   return { valid: true, reason: 'ok', message: '', ik };
 }
+
+/** Fixed IK validation set shared by the HUD and the tests: radius x bearing x height around the yaw axis, forward and backward reaching. */
+export const IK_TEST_TARGETS = Object.freeze((() => {
+  const out = [];
+  for (let r = 0.55; r <= 1.85; r += 0.13) {
+    for (let bearing = -170; bearing <= 170; bearing += 34) {
+      for (const y of [0.3, 0.5, 0.65]) out.push(Object.freeze([r * Math.cos(bearing * DEG2RAD), y, r * Math.sin(bearing * DEG2RAD)]));
+    }
+  }
+  return out;
+})());
+
+/** Targets that must be reported as unreachable: inside the base keep-out and beyond the arm's reach. */
+export const IK_UNREACHABLE_TARGETS = Object.freeze([Object.freeze([0.1, 0.3, 0]), Object.freeze([3, 0.3, 0])]);
+
+/** ‖P_target − FK(IK(P_target))‖₂ over every pose the solver offers (m), or null when the target is unreachable. */
+export function ikResidual(target, referenceDeg) {
+  const ik = solveArmIK(target, referenceDeg ? { referenceDeg } : {});
+  if (!ik.reachable) return null;
+  return Math.max(...ik.alternatives.map((q) => fkError(endEffectorPosition(q.map((d) => d * DEG2RAD)), target)));
+}
+
+/** Worst IK residual over IK_TEST_TARGETS. */
+export function ikValidation() {
+  let max = 0;
+  let reachable = 0;
+  for (const t of IK_TEST_TARGETS) {
+    const r = ikResidual(t);
+    if (r === null) continue;
+    reachable++;
+    max = Math.max(max, r);
+  }
+  return { max, reachable, count: IK_TEST_TARGETS.length };
+}

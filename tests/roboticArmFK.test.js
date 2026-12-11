@@ -9,6 +9,10 @@ import {
   samplePoseTrajectory,
   STATION_CONSTRAINTS,
   solveArmIK,
+  IK_TEST_TARGETS,
+  IK_UNREACHABLE_TARGETS,
+  ikResidual,
+  ikValidation,
   snapToBreadboardGrid,
   validateStationPlacement,
   isPoseSafe,
@@ -106,13 +110,13 @@ test('samplePoseTrajectory returns finite coordinates matching endpoints', () =>
   assert.ok(fkError([pts[steps * 3], pts[steps * 3 + 1], pts[steps * 3 + 2]], pEnd) <= 1e-6);
 });
 
-test('solveArmIK round-trips canonical poses and reachable breadboard targets within 1e-6 m', () => {
+test('solveArmIK round-trips canonical poses and reachable breadboard targets within 1e-9 m', () => {
   for (const key of ['Reach', 'Pick', 'Inspect']) {
     const target = endEffectorPosition(ARM_POSES_DEG[key].map((d) => d * D2R));
     const res = solveArmIK(target, { referenceDeg: ARM_POSES_DEG[key] });
     assert.equal(res.reachable, true);
-    assert.ok(res.positionError <= 1e-6);
-    assert.ok(fkError(endEffectorPosition(res.anglesDeg.map((d) => d * D2R)), target) <= 1e-6);
+    assert.ok(res.positionError <= 1e-9);
+    assert.ok(fkError(endEffectorPosition(res.anglesDeg.map((d) => d * D2R)), target) <= 1e-9);
   }
   const [sx, sz] = snapToBreadboardGrid(1.12, -0.78);
   assert.ok(Math.abs(sx - 1.15) <= 1e-9 && Math.abs(sz - -0.75) <= 1e-9);
@@ -121,7 +125,7 @@ test('solveArmIK round-trips canonical poses and reachable breadboard targets wi
   }
   const custom = solveArmIK([sx, 0.85, sz]);
   assert.equal(custom.reachable, true);
-  assert.ok(custom.positionError <= 1e-6);
+  assert.ok(custom.positionError <= 1e-9);
 });
 
 test('solveArmIK hits targets with both the forward and the backward-reaching configuration', () => {
@@ -465,4 +469,19 @@ test('motionTiming caps gripper and joint speed and reaches the same cruise spee
     if (motion !== wrist) assert.ok(topTcp >= MOTION_LIMITS.tcpSpeed * 0.95 || topJoint >= MOTION_LIMITS.jointSpeed * 0.95, 'cruises at a limit');
   }
   assert.equal(motionTiming([start[0], start[0]]).duration, 0);
+});
+
+test('IK residual ‖P − FK(IK(P))‖ stays below 1e-9 m over the fixed target set, both configurations', () => {
+  const v = ikValidation();
+  assert.equal(v.count, IK_TEST_TARGETS.length);
+  assert.ok(v.count > 300 && v.reachable > 300, `${v.reachable}/${v.count} reachable`);
+  assert.ok(v.max < 1e-9, `max residual ${v.max}`);
+  // the set offers both the forward and the backward-reaching configuration
+  const spread = IK_TEST_TARGETS.filter((t) => { const yaws = solveArmIK(t).alternatives?.map((q) => q[0]) ?? []; return yaws.length > 1 && Math.max(...yaws) - Math.min(...yaws) > 90; });
+  assert.ok(spread.length > 20, `${spread.length} targets with both sides`);
+});
+
+test('ikResidual reports unreachable targets instead of a number', () => {
+  for (const t of IK_UNREACHABLE_TARGETS) assert.equal(ikResidual(t), null, `${t}`);
+  assert.ok(IK_TEST_TARGETS.some((t) => typeof ikResidual(t) === 'number'));
 });
