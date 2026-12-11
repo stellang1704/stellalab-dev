@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createJakobTable } from '../src/math/jakob.js';
 import {
-  SOURCE_NAMES, bandError, comparePatches, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
+  BASELINE_NOTE, D65_NOTE, cctControl, metamerLabel, SOURCE_NAMES, bandError, comparePatches, deContext, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
 } from '../src/routes/spectrum/model.js';
 
 const bytes = readFileSync(new URL('../data/spectrum/jakob_srgb.bin', import.meta.url));
@@ -68,4 +68,36 @@ test('sceneColours: under D65 the baseline and the spectral path agree on the me
   const c = sceneColours({ source: 'D65', bands: null, table, albedos });
   assert.ok(c.materials.Mat_Cloth_Measured.de < 0.3);
   assert.throws(() => sceneColours({ source: 'D65', albedos }), /table/);
+});
+
+test('deContext builds the same tag for every scope, adaptation and grid', () => {
+  const seen = new Set();
+  for (const scope of ['scene', 'patches']) for (const adapted of [true, false]) for (const bands of [40, null]) {
+    const tag = deContext({ scope, adapted, bands });
+    assert.equal(tag, `${scope === 'scene' ? 'scene objects' : '24 patches'} · ${adapted ? 'Adapted' : 'Unadapted'} · ${bands ? `N = ${bands}` : '5 nm'}`);
+    seen.add(tag);
+  }
+  assert.equal(seen.size, 8);
+});
+
+test('V4 note states the settings verifyBaseline really uses', () => {
+  assert.equal(BASELINE_NOTE, 'V4 computed on 24 patches, Adapted (Bradford → D65), 5 nm reference.');
+});
+
+test('D65 row note matches what the baseline actually does under D65', () => {
+  assert.match(D65_NOTE, /by construction/);
+  assert.ok(comparePatches({ source: 'D65', bands: null }).max < 0.5);
+});
+
+test('CCT slider is enabled only for Daylight; other sources show their own CCT', () => {
+  assert.deepEqual(cctControl('Daylight', 5503, 5500.4), { enabled: true, text: '5503 K' });
+  for (const s of SOURCE_NAMES.filter((n) => n !== 'Daylight')) {
+    const { cct } = comparePatches({ source: s, bands: null });
+    assert.deepEqual(cctControl(s, 5503, cct), { enabled: false, text: `${Math.round(cct)} K` });
+  }
+});
+
+test('metamer label names the current source', () => {
+  assert.equal(metamerLabel('LED-RGB1'), 'Metamer pair (A vs B), LED-RGB1');
+  assert.equal(metamerLabel('F2'), 'Metamer pair (A vs B), F2');
 });

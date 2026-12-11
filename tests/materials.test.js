@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { COLORCHECKER, COLORCHECKER_NAMES } from '../src/math/colorCheckerData.js';
 import { D65, xyzReference } from '../src/math/spectral.js';
 import { whitePoint, xyzToLab, deltaE2000 } from '../src/math/colorimetry.js';
+import { computeV1a } from '../tools/spectrum/generate_v1a.mjs';
+import { v1aRow } from '../src/routes/spectrum/model.js';
 import { createJakobTable, rgbToCoefficients, rgbToReflectance } from '../src/math/jakob.js';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url));
@@ -29,6 +31,13 @@ test('V1a: ColorChecker under D65, JS Lab vs colour-science, mean dE00 < 0.05', 
   const de = ref.colorChecker.patches.map((p, i) => deltaE2000(xyzToLab(xyzReference(COLORCHECKER[i], D65), white), p.lab));
   assert.ok(mean(de) < 0.05, `mean ${mean(de)}`);
   assert.ok(Math.max(...de) < 0.05, `max ${Math.max(...de)}`);
+});
+
+test('V1a: the HUD figure is the generated JSON and equals the recomputation', () => {
+  const shown = JSON.parse(read('../data/spectrum/v1a.json'));
+  assert.deepEqual(shown, computeV1a());
+  assert.equal(v1aRow(shown).text, `mean ${shown.mean.toExponential(1)} · max ${shown.max.toExponential(1)} ΔE00 (24 patches, D65)`);
+  assert.ok(v1aRow(shown).pass);
 });
 
 test('exactly one ColorChecker patch (cyan) is outside the sRGB gamut under D65', () => {

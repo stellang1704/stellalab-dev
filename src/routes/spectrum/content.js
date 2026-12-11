@@ -49,7 +49,7 @@ export function spectrumMarkup({ defaults }) {
     stages: {
       Problem: `<p>A renderer that multiplies three numbers per surface cannot represent how a spiky light source changes a color, so two materials that look identical under one light can look different under another.</p>
         <p class="sp-explain"><b>Explain in 1 minute &middot; metamerism.</b> Two cloths can send the same R, G, B to your eye under daylight yet reflect different mixes of wavelengths. Under an LED that emits only three narrow bands, that hidden difference appears.</p>`,
-      Objective: '<p>Measure, with independent references, how far an RGB baseline is from spectral rendering across eight light sources and the 24 measured ColorChecker materials, and show the one case where it matters most: a metamer pair.</p>',
+      Objective: '<p>Measure, with independent references, how far an RGB baseline is from a spectral color pipeline (per material) across eight light sources and the 24 measured ColorChecker materials, and show the one case where it matters most: a metamer pair.</p>',
       'Technical Approach': `<ul><li>CIE 1931 2&deg; observer on 380&ndash;780 nm; every color is relative (a perfect white diffuser has Y&nbsp;=&nbsp;1) and compared with CIEDE2000.</li>
         <li>Spectral path: light source and observer curves are summed over N equal bands; the 5&nbsp;nm grid is the reference. Adapted mode maps the source white to D65 with a Bradford transform.</li>
         <li>RGB baseline: the D65 sRGB color of the material times the sRGB color of the light. It is the negative control.</li>
@@ -67,7 +67,7 @@ export function spectrumMarkup({ defaults }) {
     <div class="sp-stage" aria-label="RGB baseline and spectral path compared on the 24 ColorChecker patches">
       <canvas class="sp-canvas" id="sp-canvas"></canvas>
       <span class="sp-tag sp-tag-left" id="sp-tag-l">RGB BASELINE</span><span class="sp-tag sp-tag-right" id="sp-tag-r">SPECTRAL PATH</span>
-      <span class="sp-cloth" id="sp-cloth-a">A &middot; measured</span><span class="sp-cloth" id="sp-cloth-b">B &middot; upsampled</span>
+      <span class="sp-cloth" id="sp-cloth-a">A &middot; Measured</span><span class="sp-cloth" id="sp-cloth-b">B &middot; Upsampled</span>
       <div class="sp-patch-tip" id="sp-patch-tip" role="status" aria-live="polite" hidden></div>
       <div class="sp-legend" id="sp-legend" hidden><span>0</span><i></i><span>10+ &Delta;E00</span></div>
       <div class="sp-bar" id="sp-bar" role="slider" aria-label="Split between RGB baseline and spectral path" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" tabindex="0"></div>

@@ -2,11 +2,12 @@ import * as THREE from 'three';
 import { showAssetRetryBanner } from '../core/assets.js';
 import { createJakobTable } from '../math/jakob.js';
 import { onThemeChange } from '../core/theme.js';
+import v1a from '../../data/spectrum/v1a.json';
 import lutUrl from '../../data/spectrum/jakob_srgb.bin?url';
 import { spectrumMarkup } from './spectrum/content.js';
 import { createStillLife, heatColour } from './spectrum/scene3d.js';
 import {
-  SOURCE_NAMES, bandError, comparePatches, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
+  BASELINE_NOTE, D65_NOTE, cctControl, metamerLabel, v1aRow, DE_DOMAIN, SOURCE_NAMES, bandError, comparePatches, deContext, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
 } from './spectrum/model.js';
 
 /**
@@ -17,6 +18,7 @@ import {
 // N = 40 is the smallest N in the lattice whose worst error against the 5 nm grid stays under 1 dE00 for every source (V3)
 // Unadapted F2 by default: Daylight is almost D65, where RGB and spectral agree by definition (largest dE00 about 1); F2 is where they differ most
 // and Adapted white-balances every light to D65, which hides most of what a light source does to the room
+const HEAT_TIP = 'Still life view: paint the spectral side with the color error of each material';
 const DEFAULTS = Object.freeze({ source: 'F2', cct: 5503, bands: 40, adapted: false });
 let cleanup = [];
 
@@ -62,12 +64,12 @@ export default {
     const v3 = verifyBandConvergence();
     $('#sp-verify').innerHTML = [
       ['V0 · sRGB → spectrum → XYZ (D65)', v0 ? `mean ${f(v0.mean, 3)} · max ${f(v0.max, 3)} ΔE00` : 'LUT unavailable', v0 && (v0.mean < 0.1 && v0.max < 0.5 ? 'pass' : 'fail')],
-      ['V1a · ColorChecker vs colour-science', 'checked in node --test'],
+      ['V1a · ColorChecker vs colour-science', v1aRow(v1a).text, v1aRow(v1a).pass ? 'pass' : 'fail'],
       ['V2 · xy of A, D50, D65, F2, F11', `max |Δ| ${v2.toFixed(5)}`, v2 < 5e-4 ? 'pass' : 'fail'],
       ['V3 · band convergence (max ΔE00 < 1)', `smallest N: ${v3.smallest ?? 'none'} · ${v3.table.map((r) => `${r.bands}: ${f(r.max)}`).join(' · ')}`, v3.smallest ? 'pass' : 'fail'],
       ['V1b · published sRGB values', 'not included'],
-      ...verifyBaseline().map((r) => [`V4 · RGB baseline vs spectral · ${r.source}`, `mean ${f(r.mean)} · max ${f(r.max)} ΔE00 · worst: ${r.worst.join(', ')}`]),
-    ].map(([k, v, cls]) => `<tr><td>${k}</td><td${cls ? ` class="${cls}"` : ''}>${v}</td></tr>`).join('');
+      ...verifyBaseline().map((r) => [`V4 · RGB baseline vs spectral · ${r.source}`, `mean ${f(r.mean)} · max ${f(r.max)} ΔE00 · ${r.source === 'D65' ? D65_NOTE : `worst: ${r.worst.join(', ')}`}`]),
+    ].map(([k, v, cls]) => `<tr><td>${k}</td><td${cls ? ` class="${cls}"` : ''}>${v}</td></tr>`).join('') + `<tr><td colspan="2">${BASELINE_NOTE} ${DE_DOMAIN}</td></tr>`;
 
     const bands = () => (state.integration === 'bands' ? state.bands : null);
     let result = null;
@@ -245,15 +247,16 @@ export default {
       $('#sp-tag-l').textContent = light ? 'D65 · SPECTRAL' : 'RGB BASELINE';
       $('#sp-tag-r').textContent = heat ? 'ΔE00 HEATMAP' : light ? `${state.source.toUpperCase()} · SPECTRAL` : 'SPECTRAL PATH';
       $('#sp-legend').hidden = !heat;
+      const sceneCtx = deContext({ scope: 'scene', adapted: state.adapted, bands: bands() });
       const worst = Object.entries(cur.materials).reduce((a, b) => (b[1].de > a[1].de ? b : a));
       const nice = { Mat_Cloth_Upsampled: 'cloth B', Mat_Cloth_Measured: 'cloth A' }[worst[0]] ?? worst[0].replace(/^Mat_/, '').replace(/[_.]/g, ' ');
       $('#sp-diff').textContent = light
         ? `Both halves are spectral: the right half is lit by ${state.source}, the left by D65.`
         : worst[1].de < 2
-          ? `Under ${state.source} the RGB baseline is almost exact here (largest error ΔE00 ${f(worst[1].de, 1)}, ${nice}). Try A or LED-RGB1${state.adapted ? ', or Unadapted,' : ''} to see where RGB fails.`
-          : `Largest RGB-vs-spectral error in this scene: ${nice}, ΔE00 ${f(worst[1].de, 1)} under ${state.source}. Plain surfaces stay close; saturated ones drift.`;
+          ? `Under ${state.source} the RGB baseline is almost exact here (largest error ΔE00 ${f(worst[1].de, 1)} (${sceneCtx}), ${nice}). Try A or LED-RGB1${state.adapted ? ', or Unadapted,' : ''} to see where RGB fails.`
+          : `Largest RGB-vs-spectral error in this scene: ${nice}, ΔE00 ${f(worst[1].de, 1)} (${sceneCtx}) under ${state.source}. Plain surfaces stay close; saturated ones drift.`;
       still.setLabeler((i, side) => {
-        const [name, material, kind] = i === 0 ? ['A', 'Mat_Cloth_Measured', 'measured'] : ['B', 'Mat_Cloth_Upsampled', 'upsampled'];
+        const [name, material, kind] = i === 0 ? ['A', 'Mat_Cloth_Measured', 'Measured'] : ['B', 'Mat_Cloth_Upsampled', 'Upsampled'];
         if (light) return `${name} · ${kind}`;
         if (side === 'left') return `${name} · RGB color`;
         return heat ? `${name} · ΔE00 ${f(lastScene.materials[material].de, 1)}` : `${name} · ${kind}`;
@@ -274,15 +277,19 @@ export default {
       gate($('#sp-heat'), !three || state.cmp === 'light');
       gate($('#sp-values'), three);
       gate($('#sp-bands-row'), state.integration !== 'bands');
-      $('#sp-cct-o').textContent = `${state.cct} K`;
+      const cct = cctControl(state.source, state.cct, result.cct);
+      $('#sp-cct').disabled = !cct.enabled;
+      $('#sp-sun').classList.toggle('sp-dim', !cct.enabled);
+      $('#sp-cct-o').textContent = cct.text;
+      $('#sp-heat').dataset.tip = !three ? 'Available in the Still life view only' : state.cmp === 'light' ? 'Not available while comparing D65 | Source: both halves are spectral' : HEAT_TIP;
       $('#sp-live').innerHTML = [
         ['Chromaticity x, y', `${f(result.xy[0], 4)}, ${f(result.xy[1], 4)}`],
         ['CCT (McCamy)', `${Math.round(result.cct)} K`],
-        ['RGB baseline vs spectral, mean / max ΔE00', `${f(result.mean)} / ${f(result.max)}`],
+        [`RGB baseline vs spectral, mean / max ΔE00 (${deContext({ scope: 'patches', adapted: state.adapted, bands: bands() })})`, `${f(result.mean)} / ${f(result.max)}`, state.adapted && !bands() ? null : 'Differs from V4 below only because V4 always uses Adapted and the 5 nm grid.'],
         ['Worst patch', `${titleCap(result.worst.name)} (${f(result.worst.de, 1)})`],
-        ...(pair ? [['Metamer pair (A vs B), spectral ΔE00', `${f(pair.current.de)} (D65: ${f(pair.d65.de)})`]] : []),
+        ...(pair ? [[metamerLabel(state.source), `${f(pair.current.de)} · D65: ${f(pair.d65.de)}`]] : []),
         [`Band error vs 5 nm (N = ${state.bands}), mean / max ΔE00`, `${f(band.mean)} / ${f(band.max)}`],
-      ].map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('');
+      ].map(([k, v, tip]) => `<tr><td${tip ? ` title="${tip}"` : ''}>${k}</td><td>${v}</td></tr>`).join('');
       drawSpd();
       updateScene();
       draw();
