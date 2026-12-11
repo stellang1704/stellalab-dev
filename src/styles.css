@@ -5047,3 +5047,10 @@ body[data-route="spectrum"]:has(.sp-stage[data-view="3d"]) #gl { visibility: vis
   .stages details > div { display: block !important; }
   .stages details, table.metrics tr { break-inside: avoid; }
 }
+
+/* Spatial accuracy table: the span rows carry a sentence, so the table keeps the panel width and wraps instead of widening the HUD. */
+body[data-route="spatial-imaging"] #si-metrics { table-layout: fixed; width: 100%; }
+body[data-route="spatial-imaging"] #si-metrics td:first-child:not([colspan]) { width: 38%; white-space: normal; }
+body[data-route="spatial-imaging"] #si-metrics td { overflow-wrap: anywhere; }
+body[data-route="spatial-imaging"] #si-metrics td:last-child:not([colspan]) { white-space: normal; }
+body[data-route="robotic-arm"] #ra-metrics td:first-child:not([colspan]) { white-space: normal; overflow-wrap: anywhere; }
