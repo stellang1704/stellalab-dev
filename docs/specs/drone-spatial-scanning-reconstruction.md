@@ -41,6 +41,7 @@ Upgrade Pillar 02 into a **60 FPS Real-Time Spatial Scanning & LiDAR Hologram La
    - Extend `pixelFootprint(D, K, tiltDeg, stride = 1)` in the pure math module so that effective lateral sample spacing scales linearly with `stride`:
      $$\text{footprint}(D, K, \theta, s) = \frac{D \cdot s}{f_x \cdot \max(\cos\theta, 10^{-6})}$$
    - When the user drags the **Scan Resolution / Stride** slider in Calibration or Scan mode, update the live point count (`pts`), effective pixel footprint (`m`), **point-to-plane RMSE** (which remains `< 1e-4 m` across all strides due to 32-bit `FloatType` depth), and reconstructed spans **$\Delta X$ (truth `4.0 m`)** and **$\Delta Y$ (truth `3.0 m`)** on the HUD table in real time.
+   - An optional **Sensor noise** toggle (calibration mode) adds seeded Gaussian depth noise with $\sigma = k z^2$ ($k = 2.4 \times 10^{-3}\,\mathrm{m^{-1}}$, stereo-style) and 16-bit (1 mm) quantization, and the table then reports clean and noisy RMSE side by side. Clean numbers and pass/fail thresholds are unchanged; the noise-free float depth remains a projection-invertibility check, not a sensor-accuracy claim.
 
 4. **Volumetric Laser Frustum Cone & Glowing Circular Spectral Point Cloud Shader:**
    - Replace the 120-meter `THREE.CameraHelper` with a custom **Volumetric Sensor Frustum Cone** attached to the drone's `sensor` camera node, truncated to a clean visual range (`5.0 m` in Calibration mode, `16.0 m` in Scan mode) with glowing cyan/violet corner rays, a subtle translucent additive frustum volume, and a sensor target reticle frame.

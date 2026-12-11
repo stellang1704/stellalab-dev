@@ -67,7 +67,6 @@ export default {
       ['V1a · ColorChecker vs colour-science', v1aRow(v1a).text, v1aRow(v1a).pass ? 'pass' : 'fail'],
       ['V2 · xy of A, D50, D65, F2, F11', `max |Δ| ${v2.toFixed(5)}`, v2 < 5e-4 ? 'pass' : 'fail'],
       ['V3 · band convergence (max ΔE00 < 1)', `smallest N: ${v3.smallest ?? 'none'} · ${v3.table.map((r) => `${r.bands}: ${f(r.max)}`).join(' · ')}`, v3.smallest ? 'pass' : 'fail'],
-      ['V1b · published sRGB values', 'not included'],
       ...verifyBaseline().map((r) => [`V4 · RGB baseline vs spectral · ${r.source}`, `mean ${f(r.mean)} · max ${f(r.max)} ΔE00 · ${r.source === 'D65' ? D65_NOTE : `worst: ${r.worst.join(', ')}`}`]),
     ].map(([k, v, cls]) => `<tr><td>${k}</td><td${cls ? ` class="${cls}"` : ''}>${v}</td></tr>`).join('') + `<tr><td colspan="2">${BASELINE_NOTE} ${DE_DOMAIN}</td></tr>`;
 
