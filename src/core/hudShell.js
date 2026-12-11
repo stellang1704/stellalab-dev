@@ -14,7 +14,7 @@ export const fmt = (x, digits = 4) =>
 
 export const isCompactOrPortrait = (w = window.innerWidth, h = window.innerHeight) => w <= 900 || h > w;
 
-export function caseStudy({ name, kicker, title, subtitle, stages, controls = '' }) {
+export function caseStudy({ name, kicker, title, subtitle, stages, controls = '', references = [] }) {
   const collapsed = typeof window !== 'undefined' && isCompactOrPortrait();
   const collapsedLabel = 'Info & Controls';
   const toggleLabel = collapsed ? collapsedLabel : 'Minimize HUD';
@@ -38,17 +38,20 @@ export function caseStudy({ name, kicker, title, subtitle, stages, controls = ''
         <button type="button" class="hud-sheet-handle" aria-label="Expand or shrink controls sheet" aria-expanded="false"><span></span></button>
       </div>
       <div class="hud-sheet-body">
-        <p class="kicker">${kicker}</p>
+        <div class="hud-kicker-row">
+          <p class="kicker">${kicker}</p>
+          <button type="button" class="hud-report" aria-label="Download report (PDF)" data-tip="Download report (PDF)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></button>
+        </div>
         <h1>${title}</h1>
         <p class="subtitle">${subtitle}</p>
         <p class="report-meta"></p>
-        <button type="button" class="hud-report">Download report (PDF)</button>
         ${controls ? `<div class="controls">${controls}</div>` : ''}
         <div class="stages">
           ${STAGES.map(
             (s, i) => `<details ${i === 0 ? 'open' : ''}><summary><span>0${i + 1}</span>${s}</summary><div>${stages[s] ?? '<p class="muted">Pending.</p>'}</div></details>`,
           ).join('')}
         </div>
+        ${references.length ? `<section class="report-refs"><h2>References</h2><ol>${references.map((r) => `<li>${r}</li>`).join('')}</ol></section>` : ''}
       </div>
     </section>
   </div>`;

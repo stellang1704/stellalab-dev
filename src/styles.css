@@ -5035,8 +5035,11 @@ body[data-route="spectrum"]:has(.sp-stage[data-view="3d"]) #gl { visibility: vis
 
 /* "Download report (PDF)": the HUD printed as a report. Controls drop out; stages, metrics and verification tables stay. */
 .report-meta { display: none; }
-.hud-report { margin: 4px 0 12px; padding: 6px 12px; font: 500 12px var(--font-mono); letter-spacing: 0.02em; color: var(--text-primary); background: transparent; border: var(--border-hairline); border-radius: 8px; cursor: pointer; }
-.hud-report:hover { border-color: var(--accent-primary); }
+.hud-kicker-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.hud-kicker-row .kicker { margin-bottom: 0; min-width: 0; }
+.hud-report { display: inline-flex; align-items: center; flex-shrink: 0; margin-top: -4px; padding: 6px; line-height: 0; color: var(--text-muted); background: transparent; border: var(--border-hairline); border-radius: 6px; cursor: pointer; }
+.hud-report:hover { color: var(--accent-primary); border-color: var(--accent-primary); }
+.report-refs { display: none; }
 @media print {
   @page { margin: 14mm; }
   html, body { background: #fff !important; color: #111 !important; height: auto !important; overflow: visible !important; }
@@ -5044,6 +5047,9 @@ body[data-route="spectrum"]:has(.sp-stage[data-view="3d"]) #gl { visibility: vis
   .controls > :not(.hud-section-divider):not(table.metrics) { display: none !important; }
   .hud-shell, .panel.case, .hud-sheet-body { position: static !important; transform: none !important; width: auto !important; max-width: none !important; height: auto !important; max-height: none !important; overflow: visible !important; background: none !important; box-shadow: none !important; backdrop-filter: none !important; border: 0 !important; }
   .report-meta { display: block; margin: 0 0 10px; font: 11px var(--font-mono); color: #555; }
+  .report-refs { display: block; margin-top: 18px; break-inside: avoid; }
+  .report-refs h2 { font-size: 13px; margin: 0 0 6px; }
+  .report-refs ol { margin: 0; padding-left: 18px; font-size: 10.5px; line-height: 1.5; color: #333; }
   .stages details > div { display: block !important; }
   .stages details, table.metrics tr { break-inside: avoid; }
 }

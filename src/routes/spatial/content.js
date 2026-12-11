@@ -2,9 +2,16 @@ import { caseStudy } from '../../core/ui.js';
 import { CAL_RANGE, SECTOR_LIST } from './constants.js';
 
 /** Case-study panel markup for Pillar 02. */
+/** Printed at the end of the PDF report. */
+const REFERENCES = [
+  'Hartley, R., Zisserman, A. (2004). <i>Multiple View Geometry in Computer Vision</i>, 2nd ed. Cambridge University Press (pinhole camera model).',
+  'Khoshelham, K., Elberink, S. O. (2012). Accuracy and resolution of Kinect depth data for indoor mapping applications. <i>Sensors</i> 12(2), 1437&ndash;1454 (depth noise growing with the square of distance).',
+];
+
 export function spatialMarkup() {
   return caseStudy({
     kicker: 'Pillar 02 // Spatial Imaging',
+    references: REFERENCES,
     name: 'Spatial Imaging',
     title: 'Drone Spatial Scanning & Reconstruction',
     subtitle: 'Real-time virtual depth sensor &rarr; 2D Z-depth feed &rarr; back-projected 3D point cloud over four city dioramas.',

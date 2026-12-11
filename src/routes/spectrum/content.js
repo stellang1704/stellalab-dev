@@ -14,10 +14,22 @@ const SOURCE_TIPS = {
 };
 
 /** Page markup for Pillar 01: the comparison stage plus the case-study HUD. */
+/** Printed at the end of the PDF report. */
+const REFERENCES = [
+  'CIE 15:2004. <i>Colorimetry</i>, 3rd ed. Commission Internationale de l&rsquo;&Eacute;clairage.',
+  'Sharma, G., Wu, W., Dalal, E. N. (2005). The CIEDE2000 color-difference formula: implementation notes, supplementary test data, and mathematical observations. <i>Color Research &amp; Application</i> 30(1), 21&ndash;30.',
+  'Jakob, W., Hanika, J. (2019). A low-dimensional function space for efficient spectral upsampling. <i>Computer Graphics Forum</i> 38(2).',
+  'Ohta, N. (1997). <i>The Basis of Color Reproduction Engineering</i>. Corona-sha (ColorChecker spectra).',
+  'Lam, K. M. (1985). <i>Metamerism and colour constancy</i>. PhD thesis, University of Bradford (Bradford chromatic adaptation).',
+  'McCamy, C. S. (1992). Correlated color temperature as an explicit function of chromaticity coordinates. <i>Color Research &amp; Application</i> 17(2), 142&ndash;144.',
+  'Colour Developers. <i>colour-science</i> 0.4.7 (Python), independent reference for V0&ndash;V2, https://www.colour-science.org.',
+];
+
 export function spectrumMarkup({ defaults }) {
   const on = (cond) => (cond ? ' class="on"' : '');
   const hud = caseStudy({
     kicker: 'Pillar 01 // Spectrum',
+    references: REFERENCES,
     name: 'Spectrum',
     title: 'RGB vs Spectral Rendering',
     subtitle: 'RGB versus spectral color under tabulated light sources &mdash; the 24 measured ColorChecker materials, band-integrated CIE colorimetry, CIEDE2000 color error, and a verification layer that checks each number against an independent reference.',

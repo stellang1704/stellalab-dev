@@ -3,9 +3,16 @@ import { ARM_SPEC, START_ANGLES_DEG } from '../../math/roboticArmFK.js';
 import { POSE_LABELS, POSE_TIPS } from './constants.js';
 
 /** Case-study panel markup for Pillar 03. */
+/** Printed at the end of the PDF report. */
+const REFERENCES = [
+  'Craig, J. J. (2005). <i>Introduction to Robotics: Mechanics and Control</i>, 3rd ed. Pearson.',
+  'Siciliano, B., Sciavicco, L., Villani, L., Oriolo, G. (2009). <i>Robotics: Modelling, Planning and Control</i>. Springer.',
+];
+
 export function roboticMarkup() {
   return caseStudy({
     kicker: 'Pillar 03 // Robotic Arm',
+    references: REFERENCES,
     name: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
     subtitle: 'A 4-DOF arm on an optical breadboard, with double-precision (Float64) forward and inverse kinematics, draggable stations, a cutaway view, and a per-link readout of gripper offset and static moment.',
