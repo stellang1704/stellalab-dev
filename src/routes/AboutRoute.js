@@ -54,7 +54,7 @@ export default {
               <span class="about-exp-date">Sep 2017 &ndash; Aug 2021</span>
             </div>
             <ul>
-              <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits; semester GPA 3.93 (1st semester 2020) and 3.85 (final semester) on the 4.30 scale. Integrated Graduation Project: A0.</li>
+              <li>CGPA 92.6 / 100 (3.52 / 4.30), 127 credits. Graduation project (Integrated Graduation Project): A0.</li>
               <li>Coursework taken in English and Korean, both non-native languages (transcript: English Certification, Advanced).</li>
               <li>Admission Scholarship for Excellent Foreign Student; Retirement Faculty Association Scholarship.</li>
               <li>More than four years in Seoul, including six months of work there.</li>
@@ -77,7 +77,7 @@ export default {
             </div>
             <div class="about-skill-item">
               <h3>Physics &amp; Electronics</h3>
-              <p>Physics of Waves and Optics Specialization, Rice University / Coursera: oscillators and waves, light and materials, geometrical and physical optics. Introduction to Electronics, Georgia Tech / Coursera. Covers oscillations and waves, electromagnetic plane waves, Fresnel equations and polarization, geometrical optics, interference and diffraction; applied, with colorimetry, the pinhole camera model, and static joint moments, in personal projects.</p>
+              <p>Physics of Waves and Optics Specialization, Rice University / Coursera: oscillators and waves, light and materials, geometrical and physical optics. <a href="https://www.coursera.org/account/accomplishments/specialization/COEX5IDQLM4K" target="_blank" rel="noopener">Certificate &#8599;</a> Basic Electronics, BITS Pilani / Coursera. <a href="https://www.coursera.org/account/accomplishments/verify/RTI09V0JZPO7" target="_blank" rel="noopener">Certificate &#8599;</a> Covers oscillations and waves, electromagnetic plane waves, Fresnel equations and polarization, geometrical optics, interference and diffraction; applied, with colorimetry, the pinhole camera model, and static joint moments, in personal projects.</p>
             </div>
           </div>
         </div>
