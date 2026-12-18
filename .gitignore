@@ -18,6 +18,10 @@ Thumbs.db
 # Python bytecode from the Blender scripts
 __pycache__/
 
+# Playwright e2e output
+playwright-report/
+test-results/
+
 # logs
 *.log
 npm-debug.log*
