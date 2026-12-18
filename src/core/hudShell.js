@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { printReport } from './report.js';
+import { openReport } from './report.js';
 
 /**
  * Deep HUD Shell & Viewport Framing module.
@@ -161,7 +161,7 @@ export function initHudShell(onLayoutChange = () => window.dispatchEvent(new Eve
 
   // Toggle button click (expand/collapse HUD)
   document.addEventListener('click', (e) => {
-    if (e.target?.closest?.('.hud-report')) { printReport(); return; }
+    if (e.target?.closest?.('.hud-report')) { openReport(); return; }
     const hudToggle = e.target?.closest?.('.hud-toggle');
     if (hudToggle) {
       const shell = hudToggle.closest('.hud-shell');
