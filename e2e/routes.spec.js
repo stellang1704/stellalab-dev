@@ -7,9 +7,9 @@ const UNKNOWN_ROUTE = '/__unknown-route__';
 
 // Derived from the canonical Route Manifest and CGI project data so the list cannot drift.
 const ROUTES = [
-  ...ROUTE_MANIFEST.map((route) => route.path),
-  ...CGI_PROJECTS.map((project) => `/cgi/${project.slug}`),
-  UNKNOWN_ROUTE,
+  ...ROUTE_MANIFEST.map(({ path, id }) => ({ path, id })),
+  ...CGI_PROJECTS.map(({ slug }) => ({ path: `/cgi/${slug}`, id: 'cgi-detail' })),
+  { path: UNKNOWN_ROUTE, id: 'not-found' },
 ];
 
 // Known harmless test-environment noise. Each pattern must explain why it is safe to ignore.
@@ -22,8 +22,8 @@ const ALLOWED_ERRORS = [
 
 const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
 
-for (const route of ROUTES) {
-  test(`${route} reaches READY without errors`, async ({ page, baseURL }) => {
+for (const { path, id } of ROUTES) {
+  test(`${path} reaches READY without errors`, async ({ page, baseURL }) => {
     const origin = new URL(baseURL).origin;
     const errors = [];
     const record = (message) => {
@@ -47,11 +47,13 @@ for (const route of ROUTES) {
       record(`same-origin HTTP ${response.status()}: ${response.url()}`);
     });
 
-    await page.goto(route);
+    await page.goto(path);
     await page.waitForFunction(() => !document.body.classList.contains('is-loading'), undefined, {
       timeout: 290_000,
     });
     await expect(page.locator('#app')).not.toBeEmpty();
+    await expect(page.locator('body')).toHaveAttribute('data-route', id);
+    await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });

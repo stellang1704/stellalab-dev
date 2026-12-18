@@ -32,7 +32,7 @@ export default defineConfig({
     : {
         command: 'npm run build && npm run preview -- --strictPort',
         url: 'http://localhost:4173',
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: false,
         timeout: 180_000,
       },
   projects: [
