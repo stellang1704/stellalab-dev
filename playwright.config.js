@@ -11,7 +11,61 @@ const softwareGlArgs = [
   '--ignore-gpu-blocklist',
 ];
 
-const viewport = { width: 1366, height: 768 };
+const smokeViewport = { width: 1366, height: 768 };
+
+const ENGINES = [
+  { name: 'chromium', device: devices['Desktop Chrome'], launchOptions: { args: softwareGlArgs } },
+  { name: 'firefox', device: devices['Desktop Firefox'] },
+  { name: 'webkit', device: devices['Desktop Safari'] },
+];
+
+// Viewport matrix from docs/specs/e2e-cross-platform-test-suite.md. Desktop and laptop setups are P0; mobile and tablet are P1.
+const VIEWPORTS = [
+  { tier: 'P0', size: '1366x768', width: 1366, height: 768, deviceScaleFactor: 1, hasTouch: false },
+  { tier: 'P0', size: '1536x864', width: 1536, height: 864, deviceScaleFactor: 1.25, hasTouch: false },
+  { tier: 'P0', size: '1440x900', width: 1440, height: 900, deviceScaleFactor: 2, hasTouch: false },
+  { tier: 'P0', size: '1920x1080', width: 1920, height: 1080, deviceScaleFactor: 1, hasTouch: false },
+  { tier: 'P1', size: '2560x1440', width: 2560, height: 1440, deviceScaleFactor: 1, hasTouch: false },
+  { tier: 'P1', size: '1024x768', width: 1024, height: 768, deviceScaleFactor: 2, hasTouch: true },
+  { tier: 'P1', size: '390x844', width: 390, height: 844, deviceScaleFactor: 3, hasTouch: true },
+  { tier: 'P1', size: '360x800', width: 360, height: 800, deviceScaleFactor: 3, hasTouch: true },
+  { tier: 'P1', size: '844x390', width: 844, height: 390, deviceScaleFactor: 3, hasTouch: true },
+];
+
+const smokeProjects = ENGINES.map((engine) => ({
+  name: engine.name,
+  testMatch: /routes\.spec\.js$/,
+  use: {
+    ...engine.device,
+    viewport: smokeViewport,
+    ...(engine.launchOptions ? { launchOptions: engine.launchOptions } : {}),
+  },
+}));
+
+const matrixProjects = ENGINES.flatMap((engine) =>
+  VIEWPORTS.map((viewport) => ({
+    name: `${engine.name}-${viewport.tier}-${viewport.size}`,
+    testMatch: /viewport-matrix\.spec\.js$/,
+    metadata: { engine: engine.name, tier: viewport.tier, viewport: viewport.size },
+    use: {
+      ...engine.device,
+      viewport: { width: viewport.width, height: viewport.height },
+      screen: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: viewport.deviceScaleFactor,
+      hasTouch: viewport.hasTouch,
+      // Firefox does not support isMobile: true; its touch viewports emulate size, DPR and coarse pointer only.
+      ...(viewport.hasTouch && engine.name !== 'firefox' ? { isMobile: true } : {}),
+      // Playwright's default headless Chromium shell cannot reach the host GPU, and forcing SwiftShader made heavy 3D cells time out.
+      // New headless Chromium uses hardware WebGL when available and falls back to SwiftShader through --enable-unsafe-swiftshader.
+      ...(engine.name === 'chromium'
+        ? {
+            channel: 'chromium',
+            launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
+          }
+        : {}),
+    },
+  }))
+);
 
 export default defineConfig({
   testDir: './e2e',
@@ -19,12 +73,13 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
+  workers: 4,
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   outputDir: 'test-results',
   use: {
     baseURL,
-    viewport,
+    viewport: smokeViewport,
     trace: 'retain-on-failure',
   },
   webServer: process.env.BASE_URL
@@ -35,22 +90,5 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 180_000,
       },
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport,
-        launchOptions: { args: softwareGlArgs },
-      },
-    },
-    {
-      name: 'firefox',
-      use: { ...devices['Desktop Firefox'], viewport },
-    },
-    {
-      name: 'webkit',
-      use: { ...devices['Desktop Safari'], viewport },
-    },
-  ],
+  projects: [...smokeProjects, ...matrixProjects],
 });
