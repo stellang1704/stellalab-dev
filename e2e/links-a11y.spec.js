@@ -1,0 +1,383 @@
+import { expect, test } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { ROUTE_MANIFEST } from '../src/core/routeManifest.js';
+import { CGI_PROJECTS } from '../src/data/cgiProjects.js';
+
+// One unknown URL exercises the 404 view in addition to the canonical routes.
+const UNKNOWN_ROUTE = '/__unknown-route__';
+const CV_PATH = '/Stella-Nguyen-CV.pdf';
+const READY_TIMEOUT_MS = 290_000;
+const EXTERNAL_TIMEOUT_MS = 5_000;
+// Upper bound on Tab presses while searching for one control; the Spectrum HUD sits late in the tab order.
+const TAB_LIMIT = 60;
+
+// Mirrors routes.spec.js so every route in the link, motion and axe checks stays in sync with the manifest.
+const ROUTES = [
+  ...ROUTE_MANIFEST.map(({ path, id }) => ({ path, id })),
+  ...CGI_PROJECTS.map(({ slug }) => ({ path: `/cgi/${slug}`, id: 'cgi-detail' })),
+  { path: UNKNOWN_ROUTE, id: 'not-found' },
+];
+
+const ROUTE_IDS = new Map(ROUTE_MANIFEST.map(({ path, id }) => [path, id]));
+const HUD_ROUTES = ROUTE_MANIFEST.filter(({ isHud }) => isHud);
+
+const NAV_SELECTORS = ['/spectrum', '/spatial-imaging', '/robotic-arm', '/cgi', '/about'].map(
+  (path) => `#primary-nav a[href="${path}"]`,
+);
+const THEME_SELECTOR = '#theme-toggle';
+const HUD_TOGGLE_SELECTOR = 'button.hud-toggle';
+
+// Known harmless test-environment noise. Each pattern must explain why it is safe to ignore.
+// Kept in line with routes.spec.js; extract to a shared helper if a third suite needs it.
+const ALLOWED_ERRORS = [
+  // Production builds request Vercel Analytics from its same-origin script path, which only the deployed host serves; the local preview returns 404.
+  /\/_vercel\/insights\/script\.js/,
+  // Firefox reports YouTube's rejected cross-site __Secure-YEC cookie from the embedded video iframe as a console error; third-party embed noise, not application code.
+  /__Secure-YEC.*youtube\.com\/embed\//,
+];
+
+const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
+
+// Internal targets already proven to render a valid route. Tests in this file run serially in one worker,
+// so this avoids reloading heavy 3D routes that many pages link to.
+const verifiedRouteTargets = new Set();
+
+/** Resolves an href to an http(s) URL, or null for hash-only, mailto:, tel:, javascript: and malformed hrefs. */
+function parseHttpUrl(href, base) {
+  if (!href || href.startsWith('#')) return null;
+  let url;
+  try {
+    url = new URL(href, base);
+  } catch {
+    return null;
+  }
+  return url.protocol === 'http:' || url.protocol === 'https:' ? url : null;
+}
+
+/** Returns the data-route id a pathname must render, or null when the path is not an app route. */
+function expectedRouteId(pathname) {
+  if (ROUTE_IDS.has(pathname)) return ROUTE_IDS.get(pathname);
+  const slug = pathname.match(/^\/cgi\/([^/]+)$/)?.[1];
+  if (slug && CGI_PROJECTS.some((project) => project.slug === slug)) return 'cgi-detail';
+  return null;
+}
+
+async function waitForReady(page) {
+  await page.waitForFunction(() => !document.body.classList.contains('is-loading'), undefined, {
+    timeout: READY_TIMEOUT_MS,
+  });
+  await expect(page.locator('#app')).not.toBeEmpty();
+  // Route entrance is a GSAP tween (inline opacity, cleared on completion). Wait for finite running
+  // Web Animations and inline opacity to settle so axe never samples mid-fade colours. Endless loader
+  // animations (cat SVG cycles) are ignored; they never finish by design. No fixed sleep.
+  await page.waitForFunction(
+    () =>
+      document
+        .getAnimations()
+        .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime))
+        .length === 0 &&
+      !document.querySelector('#app [style*="opacity"], .hud-shell [style*="opacity"]'),
+    undefined,
+    { timeout: READY_TIMEOUT_MS },
+  );
+}
+
+async function anchorHrefs(page) {
+  return page.$$eval('a[href]', (anchors) => anchors.map((anchor) => anchor.getAttribute('href')));
+}
+
+/** Records console errors, page errors and same-origin HTTP failures, minus the allowlist. */
+function trackErrors(page, origin) {
+  const errors = [];
+  const record = (message) => {
+    if (!isAllowed(message)) errors.push(message);
+  };
+
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return;
+    record(`console.error: ${message.text()}${message.location().url ? ` (${message.location().url})` : ''}`);
+  });
+  page.on('pageerror', (error) => record(`pageerror: ${error.message}`));
+  page.on('response', (response) => {
+    if (response.status() < 400) return;
+    let url;
+    try {
+      url = new URL(response.url());
+    } catch {
+      return;
+    }
+    if (url.origin !== origin) return;
+    record(`same-origin HTTP ${response.status()}: ${response.url()}`);
+  });
+
+  return errors;
+}
+
+// ---------------------------------------------------------------------------
+// AC1: internal links resolve to real routes (or real files) and CV is served as PDF.
+// ---------------------------------------------------------------------------
+
+/**
+ * Validates one internal pathname. App routes must reach READY and render the expected data-route
+ * (so a 404 view fails). Other paths must be real files: vite preview and Vercel both serve index.html
+ * for unknown paths with HTTP 200, so the text/html guard catches broken asset links.
+ */
+async function checkInternalTarget(page, request, pathname, origin) {
+  const routeId = expectedRouteId(pathname);
+
+  if (routeId) {
+    if (verifiedRouteTargets.has(pathname)) return null;
+    await page.goto(pathname);
+    await waitForReady(page);
+    const rendered = await page.evaluate(() => document.body.dataset.route);
+    if (rendered !== routeId) return `${pathname}: rendered data-route "${rendered}", expected "${routeId}"`;
+    verifiedRouteTargets.add(pathname);
+    return null;
+  }
+
+  const response = await request.get(new URL(pathname, origin).href);
+  if (response.status() !== 200) return `${pathname}: HTTP ${response.status()}`;
+  const contentType = response.headers()['content-type'] ?? '';
+  if (contentType.startsWith('text/html')) return `${pathname}: served the SPA HTML fallback (no such file)`;
+  return null;
+}
+
+test.describe('internal links', () => {
+  test.setTimeout(600_000);
+
+  for (const { path } of ROUTES) {
+    test(`${path} internal links resolve to valid routes or files`, async ({ page, request, baseURL }) => {
+      const origin = new URL(baseURL).origin;
+      await page.goto(path);
+      await waitForReady(page);
+
+      const targets = new Set();
+      for (const href of await anchorHrefs(page)) {
+        const url = parseHttpUrl(href, origin);
+        if (url && url.origin === origin) targets.add(url.pathname);
+      }
+
+      const failures = [];
+      for (const target of targets) {
+        const failure = await checkInternalTarget(page, request, target, origin);
+        if (failure) failures.push(failure);
+      }
+
+      expect(failures).toEqual([]);
+    });
+  }
+});
+
+test(`CV PDF ${CV_PATH} is served as application/pdf`, async ({ request }) => {
+  const response = await request.get(CV_PATH);
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^application\/pdf\b/);
+});
+
+// ---------------------------------------------------------------------------
+// AC2: external links are probed only on demand and only ever produce warnings.
+// ---------------------------------------------------------------------------
+
+/** Returns { ok, label } for an external URL. HEAD is tried first; GET is the fallback for hosts that reject HEAD. */
+async function probeExternal(request, url) {
+  try {
+    let response = await request.head(url, { timeout: EXTERNAL_TIMEOUT_MS });
+    if (response.status() === 405 || response.status() === 501) {
+      response = await request.get(url, { timeout: EXTERNAL_TIMEOUT_MS });
+    }
+    const status = response.status();
+    return { ok: status >= 200 && status < 400, label: `HTTP ${status}` };
+  } catch (error) {
+    return { ok: false, label: `request failed: ${error.message.split('\n')[0]}` };
+  }
+}
+
+test.describe('external links', () => {
+  // Off by default: external hosts are outside our control, so probing them would make CI flaky.
+  test.skip(process.env.E2E_CHECK_EXTERNAL !== '1', 'Set E2E_CHECK_EXTERNAL=1 to probe external links.');
+  test.setTimeout(600_000);
+
+  test('external links respond with 2xx or 3xx (warnings only)', async ({ page, request, baseURL }) => {
+    const origin = new URL(baseURL).origin;
+    const linkedFrom = new Map(); // external URL -> route paths that link to it
+
+    for (const { path } of ROUTES) {
+      await page.goto(path);
+      await waitForReady(page);
+      for (const href of await anchorHrefs(page)) {
+        const url = parseHttpUrl(href, origin);
+        if (!url || url.origin === origin) continue;
+        if (!linkedFrom.has(url.href)) linkedFrom.set(url.href, new Set());
+        linkedFrom.get(url.href).add(path);
+      }
+    }
+
+    for (const [url, pages] of linkedFrom) {
+      const { ok, label } = await probeExternal(request, url);
+      if (ok) continue;
+      // Warnings only: a flaky third-party host must not fail the suite.
+      test.info().annotations.push({
+        type: 'warning',
+        description: `${url} -> ${label} (linked from ${[...pages].join(', ')})`,
+      });
+    }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AC3: every route reaches READY with no console or page errors under reduced motion.
+// ---------------------------------------------------------------------------
+
+test.describe('reduced motion', () => {
+  test.use({ reducedMotion: 'reduce' });
+
+  for (const { path, id } of ROUTES) {
+    test(`${path} reaches READY without errors under reduced motion`, async ({ page, baseURL }) => {
+      const origin = new URL(baseURL).origin;
+      const errors = trackErrors(page, origin);
+
+      await page.goto(path);
+      expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
+      await waitForReady(page);
+      await expect(page.locator('body')).toHaveAttribute('data-route', id);
+      await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
+
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// AC4: keyboard reaches and activates nav links, theme toggle and HUD toggle, with a visible focus style.
+// ---------------------------------------------------------------------------
+
+/** Presses Tab until the element matching `selector` has focus. Returns false if the limit runs out. */
+async function tabUntil(page, selector) {
+  for (let i = 0; i <= TAB_LIMIT; i += 1) {
+    if (await page.evaluate((sel) => Boolean(document.activeElement?.matches(sel)), selector)) return true;
+    if (i < TAB_LIMIT) await page.keyboard.press('Tab');
+  }
+  return false;
+}
+
+/** Serialized into the page: the computed focus-ring signals plus whether keyboard focus is active. */
+function focusSignature(selector) {
+  const el = document.querySelector(selector);
+  if (!el) return null;
+  const style = getComputedStyle(el);
+  return {
+    outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
+    boxShadow: style.boxShadow,
+    focusVisible: el.matches(':focus-visible'),
+  };
+}
+
+async function expectVisibleFocus(page, selector, unfocused) {
+  await expect(page.locator(selector)).toBeFocused();
+  // Let CSS transitions settle so the computed box-shadow reflects the final focus style.
+  await page.waitForTimeout(300);
+  const focused = await page.evaluate(focusSignature, selector);
+  expect(focused.focusVisible, `${selector} should match :focus-visible after Tab`).toBe(true);
+  const differs = focused.outline !== unfocused.outline || focused.boxShadow !== unfocused.boxShadow;
+  expect(
+    differs,
+    `${selector} has no visible focus style (outline "${focused.outline}", box-shadow "${focused.boxShadow}")`,
+  ).toBe(true);
+}
+
+const readTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+test.describe('keyboard', () => {
+  test('home: Tab reaches each nav link and the theme toggle with a visible focus style', async ({ page }) => {
+    await page.goto('/');
+    await waitForReady(page);
+
+    const targets = [...NAV_SELECTORS, THEME_SELECTOR];
+    const unfocused = new Map();
+    for (const selector of targets) unfocused.set(selector, await page.evaluate(focusSignature, selector));
+
+    for (const selector of targets) {
+      expect(await tabUntil(page, selector), `Tab never reached ${selector}`).toBe(true);
+      await expectVisibleFocus(page, selector, unfocused.get(selector));
+    }
+  });
+
+  test('home: Enter on the About nav link navigates to About', async ({ page }) => {
+    await page.goto('/');
+    await waitForReady(page);
+
+    expect(await tabUntil(page, '#primary-nav a[href="/about"]')).toBe(true);
+    await page.keyboard.press('Enter');
+    await page.waitForURL('**/about');
+    await waitForReady(page);
+    await expect(page.locator('body')).toHaveAttribute('data-route', 'about');
+  });
+
+  test('home: Space and Enter both toggle the theme', async ({ page }) => {
+    await page.goto('/');
+    await waitForReady(page);
+
+    const initial = await page.evaluate(readTheme);
+    expect(await tabUntil(page, THEME_SELECTOR)).toBe(true);
+
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(readTheme)).not.toBe(initial);
+    await expect(page.locator(THEME_SELECTOR)).toHaveAttribute('aria-pressed', initial === 'light' ? 'true' : 'false');
+
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(readTheme)).toBe(initial);
+  });
+
+  for (const { path } of HUD_ROUTES) {
+    test(`${path}: Tab reaches the HUD toggle with a visible focus style`, async ({ page }) => {
+      await page.goto(path);
+      await waitForReady(page);
+
+      const unfocused = await page.evaluate(focusSignature, HUD_TOGGLE_SELECTOR);
+      expect(await tabUntil(page, HUD_TOGGLE_SELECTOR), 'Tab never reached the HUD toggle').toBe(true);
+      await expectVisibleFocus(page, HUD_TOGGLE_SELECTOR, unfocused);
+    });
+  }
+
+  test('spectrum: Enter and Space both toggle the HUD', async ({ page }) => {
+    await page.goto('/spectrum');
+    await waitForReady(page);
+
+    expect(await tabUntil(page, HUD_TOGGLE_SELECTOR)).toBe(true);
+    const toggle = page.locator(HUD_TOGGLE_SELECTOR);
+    const initial = await toggle.getAttribute('aria-expanded');
+
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', initial === 'true' ? 'false' : 'true');
+
+    await page.keyboard.press('Space');
+    await expect(toggle).toHaveAttribute('aria-expanded', initial);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// AC5: axe-core scan per route; fails only on serious or critical violations.
+// ---------------------------------------------------------------------------
+
+function summarizeViolation({ id, impact, help, nodes }) {
+  const targets = nodes.slice(0, 3).map((node) => node.target.join(' '));
+  return `${id} (${impact}): ${help}; ${nodes.length} node(s), e.g. ${targets.join(' | ')}`;
+}
+
+test.describe('axe accessibility', () => {
+  for (const { path } of ROUTES) {
+    test(`${path} has no serious or critical axe violations`, async ({ page }) => {
+      await page.goto(path);
+      await waitForReady(page);
+
+      const { violations } = await new AxeBuilder({ page })
+        // Third-party YouTube embed on CGI detail pages (src/routes/CgiDetailRoute.js). Its ARIA markup is
+        // generated by YouTube and out of our control; the iframe is the only node excluded from the scan.
+        .exclude('iframe.cgi-viewport-video[src^="https://www.youtube.com/embed/"]')
+        .analyze();
+      const blocking = violations.filter(({ impact }) => impact === 'serious' || impact === 'critical');
+
+      expect(blocking.map(summarizeViolation)).toEqual([]);
+    });
+  }
+});

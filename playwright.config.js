@@ -34,7 +34,11 @@ const VIEWPORTS = [
 
 const smokeProjects = ENGINES.map((engine) => ({
   name: engine.name,
-  testMatch: /(routes|pillar-interactions)\.spec\.js$/,
+  // Chromium also runs the links, reduced-motion, keyboard and axe suite; other engines keep the original smoke scope.
+  testMatch:
+    engine.name === 'chromium'
+      ? /(routes|pillar-interactions|links-a11y)\.spec\.js$/
+      : /(routes|pillar-interactions)\.spec\.js$/,
   use: {
     ...engine.device,
     viewport: smokeViewport,
