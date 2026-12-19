@@ -2899,7 +2899,6 @@ body[data-route="not-found"] #app {
 
 .site-footer-meta {
   color: var(--accent-secondary);
-  opacity: 0.75;
 }
 
 body[data-route="spectrum"] .site-footer,
@@ -3476,8 +3475,8 @@ button.theme-toggle {
 button.theme-toggle:focus-visible {
   border-color: var(--accent-primary);
   background: var(--bg-surface-elevated);
-  box-shadow: none;
-  outline: none;
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
 }
 
 @media (hover: hover) {
