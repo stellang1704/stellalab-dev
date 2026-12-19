@@ -34,7 +34,7 @@ const VIEWPORTS = [
 
 const smokeProjects = ENGINES.map((engine) => ({
   name: engine.name,
-  testMatch: /routes\.spec\.js$/,
+  testMatch: /(routes|pillar-interactions)\.spec\.js$/,
   use: {
     ...engine.device,
     viewport: smokeViewport,
@@ -42,30 +42,42 @@ const smokeProjects = ENGINES.map((engine) => ({
   },
 }));
 
+// Per-engine viewport settings shared by the matrix and pillar phone projects.
+const viewportUse = (engine, viewport) => ({
+  ...engine.device,
+  viewport: { width: viewport.width, height: viewport.height },
+  screen: { width: viewport.width, height: viewport.height },
+  deviceScaleFactor: viewport.deviceScaleFactor,
+  hasTouch: viewport.hasTouch,
+  // Firefox does not support isMobile: true; its touch viewports emulate size, DPR and coarse pointer only.
+  ...(viewport.hasTouch && engine.name !== 'firefox' ? { isMobile: true } : {}),
+  // Playwright's default headless Chromium shell cannot reach the host GPU, and forcing SwiftShader made heavy 3D cells time out.
+  // New headless Chromium uses hardware WebGL when available and falls back to SwiftShader through --enable-unsafe-swiftshader.
+  ...(engine.name === 'chromium'
+    ? {
+        channel: 'chromium',
+        launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
+      }
+    : {}),
+});
+
 const matrixProjects = ENGINES.flatMap((engine) =>
   VIEWPORTS.map((viewport) => ({
     name: `${engine.name}-${viewport.tier}-${viewport.size}`,
     testMatch: /viewport-matrix\.spec\.js$/,
     metadata: { engine: engine.name, tier: viewport.tier, viewport: viewport.size },
-    use: {
-      ...engine.device,
-      viewport: { width: viewport.width, height: viewport.height },
-      screen: { width: viewport.width, height: viewport.height },
-      deviceScaleFactor: viewport.deviceScaleFactor,
-      hasTouch: viewport.hasTouch,
-      // Firefox does not support isMobile: true; its touch viewports emulate size, DPR and coarse pointer only.
-      ...(viewport.hasTouch && engine.name !== 'firefox' ? { isMobile: true } : {}),
-      // Playwright's default headless Chromium shell cannot reach the host GPU, and forcing SwiftShader made heavy 3D cells time out.
-      // New headless Chromium uses hardware WebGL when available and falls back to SwiftShader through --enable-unsafe-swiftshader.
-      ...(engine.name === 'chromium'
-        ? {
-            channel: 'chromium',
-            launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
-          }
-        : {}),
-    },
+    use: viewportUse(engine, viewport),
   }))
 );
+
+// Phone viewport for the pillar interaction suite (narrow HUD and touch drag); desktop runs reuse the smoke projects.
+const PILLAR_PHONE_VIEWPORT = VIEWPORTS.find((viewport) => viewport.size === '390x844');
+const pillarPhoneProjects = ENGINES.map((engine) => ({
+  name: `${engine.name}-pillar-phone`,
+  testMatch: /pillar-interactions\.spec\.js$/,
+  metadata: { engine: engine.name, tier: PILLAR_PHONE_VIEWPORT.tier, viewport: PILLAR_PHONE_VIEWPORT.size },
+  use: viewportUse(engine, PILLAR_PHONE_VIEWPORT),
+}));
 
 export default defineConfig({
   testDir: './e2e',
@@ -90,5 +102,5 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 180_000,
       },
-  projects: [...smokeProjects, ...matrixProjects],
+  projects: [...smokeProjects, ...pillarPhoneProjects, ...matrixProjects],
 });
