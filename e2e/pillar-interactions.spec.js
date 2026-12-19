@@ -310,7 +310,8 @@ for (const pillar of PILLARS) {
 }
 
 test(`AC5: cycling ${CYCLE.map((r) => r.navLabel).join(' -> ')} ${CYCLE_COUNT} times stays error-free and reaches READY`, async ({ page, baseURL }) => {
-  test.setTimeout(900_000);
+  // Full-suite load can exceed 15 min on chromium; per-step waits stay at 290 s.
+  test.setTimeout(1_800_000);
   const errors = trackErrors(page, baseURL);
   const home = CYCLE[0];
   const visits = [];
