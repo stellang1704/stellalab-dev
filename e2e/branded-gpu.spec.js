@@ -18,6 +18,8 @@ const ALLOWED_ERRORS = [
   /\/_vercel\/insights\/script\.js/,
   // Edge/Chrome report YouTube's rejected cross-site __Secure-YEC cookie from the embedded video iframe as a console error; third-party embed noise, not application code.
   /__Secure-YEC.*youtube\.com\/embed\//,
+  // Google scripts loaded by YouTube embeds log a Components deprecation notice from google.com/js/th/*.js; third-party embed noise, not application code.
+  /The Components object is deprecated.*google\.com\/js\/th\//,
 ];
 
 // Headed branded browsers on a real GPU must not fall back to a software rasterizer.
