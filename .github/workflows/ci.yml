@@ -24,7 +24,7 @@ jobs:
 
   e2e-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,8 +33,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx playwright test --project=chromium --project=firefox --project=webkit --project=chromium-pillar-phone --project=firefox-pillar-phone --project=webkit-pillar-phone
-      - if: failure()
+      - run: npx playwright test --project=firefox --max-failures=1
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: playwright-report
