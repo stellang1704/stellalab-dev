@@ -7,9 +7,9 @@ Companion to [`docs/specs/e2e-cross-platform-test-suite.md`](../specs/e2e-cross-
 | Device class | Why automation cannot cover it |
 |---|---|
 | Real iPhone Safari | Playwright's WebKit build is not real Safari: it is not iOS Safari's browser shell or engine integration, Apple GPU/Metal WebGL path, dynamic Safari address bar and safe-area viewport behavior, or real touch hardware and finger gestures. |
-| Real macOS Safari | Playwright WebKit on Windows is not real Safari on macOS: it does not exercise Apple GPU/Metal WebGL, Retina DPR, native trackpad/wheel input, or Safari's own CSS and compositing behavior (`-webkit-backdrop-filter`, `100dvh`, native scrollbars). |
-| Laptop with integrated GPU | Default headless Chromium draws WebGL with SwiftShader (software GL), which is not representative of real integrated-GPU drivers, frame pacing, GPU memory, or real Windows display scaling (125–150%). The opt-in headed Edge/Chrome branded profile is local-only and does not replace the target laptop. |
-| Mid-range Android phone | Playwright device emulation is desktop Blink with synthetic touch and DPR; it cannot reproduce real touch hardware, Android Chrome's dynamic browser chrome/viewport, lower-end mobile GPU/CPU performance, or memory pressure. The low-end profile throttles desktop Chromium under software GL and records metrics only. |
+| Real macOS Safari | Playwright WebKit on Windows is not real Safari on macOS: it does not exercise Apple GPU/Metal WebGL, real macOS Retina/HiDPI display scaling and compositing, native trackpad/wheel input, or Safari's own CSS and compositing behavior (`-webkit-backdrop-filter`, `100dvh`, native scrollbars). |
+| Laptop with integrated GPU | Default smoke Chromium projects force SwiftShader (software GL); the viewport matrix, phone, and low-end Chromium projects use new headless Chromium (hardware WebGL when available, SwiftShader fallback). Neither path is the target laptop's real integrated-GPU driver, frame pacing, GPU memory, or Windows display scaling (125–150%). The opt-in headed Edge/Chrome branded profile is local-only and does not replace the target laptop. |
+| Mid-range Android phone | Playwright phone viewports are emulated on Chromium, Firefox, and WebKit (viewport sizes, DPR 1–3, synthetic touch), not a real phone: they cannot reproduce real touch hardware, Android Chrome's dynamic browser chrome/viewport, lower-end mobile GPU/CPU performance, or memory pressure. The low-end profile uses throttled new headless Chromium (hardware WebGL when available, SwiftShader fallback) and reports metrics only; the branded profile is local-only headed Edge/Chrome on a desktop GPU. |
 
 ## Pre-Submission Sequence
 
@@ -37,7 +37,7 @@ Unless a row says otherwise, every route below checks the same baseline: wait fo
 |---|---|
 | `/` | READY; CV button opens/downloads `/Stella-Nguyen-CV.pdf`. |
 | `/spectrum` | READY; still-life 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
-| `/spatial-imaging` | READY; drone/diorama 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
+| `/spatial-imaging` | READY; calibration target and drone 3D render; switch Mode → Diorama scan to check the diorama scan; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
 | `/robotic-arm` | READY; robotic arm 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
 | `/cgi` | READY; collection cards and thumbnails render; cards open detail routes. |
 | `/cgi/core-axis` | READY; YouTube media viewport, gallery drag/lightbox, and prev/next pager work. |
@@ -55,7 +55,7 @@ Unless a row says otherwise, every route below checks the same baseline: wait fo
 
 ### 2. Real macOS Safari
 
-**Why manual:** Real Safari on macOS with Apple GPU/Metal WebGL, Retina DPR, native trackpad/wheel input, and Safari's compositing/CSS behavior. Playwright WebKit is not real Safari.
+**Why manual:** Real Safari on macOS with Apple GPU/Metal WebGL, real macOS Retina/HiDPI display scaling and compositing, native trackpad/wheel input, and Safari's compositing/CSS behavior. Playwright WebKit is not real Safari.
 
 | Date | Device model | OS | Browser version | Result |
 |---|---|---|---|---|
@@ -65,7 +65,7 @@ Unless a row says otherwise, every route below checks the same baseline: wait fo
 |---|---|
 | `/` | READY; CV button opens/downloads `/Stella-Nguyen-CV.pdf`. |
 | `/spectrum` | READY; still-life 3D renders; drag/trackpad orbit; HUD panel toggles; theme switch inside the 3D scene. |
-| `/spatial-imaging` | READY; drone/diorama 3D renders; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
+| `/spatial-imaging` | READY; calibration target and drone 3D render; switch Mode → Diorama scan to check the diorama scan; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
 | `/robotic-arm` | READY; robotic arm 3D renders; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
 | `/cgi` | READY; collection cards and thumbnails render; cards open detail routes. |
 | `/cgi/core-axis` | READY; YouTube media viewport, gallery/lightbox, and prev/next pager work. |
@@ -85,7 +85,7 @@ Unless a row says otherwise, every route below checks the same baseline: wait fo
 
 Use a laptop with an integrated GPU (e.g., Intel/AMD iGPU), hardware acceleration enabled, in Edge or Chrome, at a typical laptop viewport (1366×768) and—if available—125–150% OS display scaling.
 
-**Why manual:** Real hardware WebGL2 through the integrated GPU driver, real display scaling/DPR, and real compositor performance; headless SwiftShader software GL is not representative.
+**Why manual:** Real hardware WebGL2 through the integrated GPU driver, real Windows display scaling (125–150%), and real compositor performance; default smoke Chromium forces SwiftShader software GL, and the new headless Chromium used by the viewport matrix and low-end profile (hardware WebGL when available, SwiftShader fallback) is not the target laptop.
 
 | Date | Device model | OS | Browser version | Result |
 |---|---|---|---|---|
@@ -95,7 +95,7 @@ Use a laptop with an integrated GPU (e.g., Intel/AMD iGPU), hardware acceleratio
 |---|---|
 | `/` | READY; CV button downloads `/Stella-Nguyen-CV.pdf`. |
 | `/spectrum` | READY; still-life 3D renders; mouse/trackpad orbit; HUD panel toggles; theme switch inside the 3D scene. |
-| `/spatial-imaging` | READY; drone/diorama 3D renders; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
+| `/spatial-imaging` | READY; calibration target and drone 3D render; switch Mode → Diorama scan to check the diorama scan; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
 | `/robotic-arm` | READY; robotic arm 3D renders; drag/wheel orbit and zoom; HUD panel toggles; theme switch inside the 3D scene. |
 | `/cgi` | READY; collection cards and thumbnails render; cards open detail routes. |
 | `/cgi/core-axis` | READY; YouTube media viewport, gallery/lightbox, and prev/next pager work. |
@@ -115,7 +115,7 @@ Use a laptop with an integrated GPU (e.g., Intel/AMD iGPU), hardware acceleratio
 
 Use a physical mid-range Android phone (360×800-class viewport) in Chrome, in portrait and at least one landscape check on the 3D Pillars.
 
-**Why manual:** Real touch hardware, real mid-range mobile GPU/CPU performance and memory limits, and Android Chrome's dynamic browser chrome/viewport. Emulated mobile viewports run on desktop Blink with software GL, and the low-end profile reports metrics only.
+**Why manual:** Real touch hardware, real mid-range mobile GPU/CPU performance and memory limits, and Android Chrome's dynamic browser chrome/viewport. Emulated phone viewports run on Chromium, Firefox, and WebKit with synthetic touch and DPR; the low-end profile throttles new headless Chromium (hardware WebGL when available, SwiftShader fallback) and reports metrics only.
 
 | Date | Device model | OS | Browser version | Result |
 |---|---|---|---|---|
@@ -125,7 +125,7 @@ Use a physical mid-range Android phone (360×800-class viewport) in Chrome, in p
 |---|---|
 | `/` | READY; CV button opens/downloads `/Stella-Nguyen-CV.pdf`. |
 | `/spectrum` | READY; still-life 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
-| `/spatial-imaging` | READY; drone/diorama 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
+| `/spatial-imaging` | READY; calibration target and drone 3D render; switch Mode → Diorama scan to check the diorama scan; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
 | `/robotic-arm` | READY; robotic arm 3D renders; touch-drag orbit; HUD drawer expands/collapses; theme switch inside the 3D scene. |
 | `/cgi` | READY; collection cards and thumbnails render; cards open detail routes. |
 | `/cgi/core-axis` | READY; YouTube media viewport, gallery drag/lightbox, and prev/next pager work. |
