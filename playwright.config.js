@@ -83,6 +83,48 @@ const pillarPhoneProjects = ENGINES.map((engine) => ({
   use: viewportUse(engine, PILLAR_PHONE_VIEWPORT),
 }));
 
+// Branded GPU smoke and low-end metrics are local-only opt-ins: default and CI runs never create these projects.
+const BRANDED_CHANNELS = ['msedge', 'chrome'];
+const BRANDED_VIEWPORTS = [
+  { size: '1366x768', width: 1366, height: 768 },
+  { size: '1920x1080', width: 1920, height: 1080 },
+];
+
+const brandedProjects =
+  !process.env.CI && process.env.E2E_BRANDED === '1'
+    ? BRANDED_CHANNELS.flatMap((channel) =>
+        BRANDED_VIEWPORTS.map(({ size, width, height }) => ({
+          name: `${channel}-${size}`,
+          testMatch: /branded-gpu\.spec\.js$/,
+          metadata: { engine: channel, tier: 'branded', viewport: size },
+          use: {
+            channel,
+            headless: false,
+            viewport: { width, height },
+            screen: { width, height },
+          },
+        }))
+      )
+    : [];
+
+const lowEndProjects =
+  !process.env.CI && process.env.E2E_LOW_END === '1'
+    ? [
+        {
+          name: 'low-end',
+          testMatch: /low-end\.spec\.js$/,
+          metadata: { engine: 'chromium', tier: 'low-end', viewport: '1366x768' },
+          use: {
+            ...devices['Desktop Chrome'],
+            viewport: smokeViewport,
+            channel: 'chromium',
+            launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
+            trace: 'off',
+          },
+        },
+      ]
+    : [];
+
 export default defineConfig({
   testDir: './e2e',
   testMatch: '**/*.spec.js',
@@ -106,5 +148,5 @@ export default defineConfig({
         reuseExistingServer: false,
         timeout: 180_000,
       },
-  projects: [...smokeProjects, ...pillarPhoneProjects, ...matrixProjects],
+  projects: [...smokeProjects, ...pillarPhoneProjects, ...matrixProjects, ...brandedProjects, ...lowEndProjects],
 });
