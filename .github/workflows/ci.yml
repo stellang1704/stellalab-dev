@@ -33,12 +33,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: which xvfb-run && ls /usr/lib/x86_64-linux-gnu/dri 2>/dev/null | head -20 || true
-      - run: xvfb-run -a npx playwright test --project=firefox --grep "/ reaches READY without errors" --headed --workers=1 --timeout=120000 || true
-      - run: npx playwright test --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=180000 || true
-      - run: xvfb-run -a npx playwright test --project=chromium --grep "/spectrum reaches READY without errors" --headed --workers=1 --timeout=180000 || true
-      - run: npx playwright test --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=180000 || true
-      - run: xvfb-run -a npx playwright test --project=webkit --grep "/spectrum reaches READY without errors" --headed --workers=1 --timeout=180000 || true
+      - run: npm run build
+      - run: |
+          npm run preview -- --strictPort > /tmp/preview.log 2>&1 &
+          PREVIEW_PID=$!
+          trap "kill $PREVIEW_PID" EXIT
+          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
+          for v in chromium-newheadless chromium-headed-gl chromium-headed-angle-gl firefox-headed webkit-headless webkit-headed; do
+            echo "=== $v ==="
+            timeout 200 xvfb-run -a node scripts/diag-spectrum.mjs "$v" || echo "EXIT $?"
+          done
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
