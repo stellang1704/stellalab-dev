@@ -89,7 +89,7 @@ The same suite runs against the local production preview by default and against 
 - A good test here asserts observable behavior a reviewer would notice: the page reached READY, nothing errored, nothing overflowed or overlapped, the canvas drew something, the control changed state, and the link resolved. It never asserts internal CSS class names beyond the existing public state signals, Three.js internals, or exact pixel values.
 - Covered surfaces: every route in the Route Manifest, the shared HUD shell and theme toggle, the loader READY signal, and the static assets (CV PDF, models, images) served from the public directory.
 - Prior art: the existing Playwright measurement script (READY detection via the `is-loading` class, SwiftShader launch flags, CDP network instrumentation) and the `node --test` unit suites for the router, loader, theme, and viewport helpers.
-- Known limits, stated honestly: headless runs use software GL (SwiftShader), so timing and GPU behavior are not representative. Playwright's WebKit on Windows is not real Safari. CPU throttling is Chromium-only and does not emulate core counts or GPUs. These gaps are covered by the manual real-device checklist.
+- Known limits, stated honestly: default smoke Chromium projects force software GL (SwiftShader), while the viewport matrix, phone, and low-end Chromium projects use new headless Chromium with hardware WebGL when available and SwiftShader fallback, so timing and GPU behavior are still not representative. Playwright's WebKit on Windows is not real Safari. CPU throttling is Chromium-only and does not emulate core counts or GPUs. These gaps are covered by the [manual real-device checklist](../testing/manual-real-device-checklist.md).
 
 ## Out of Scope
 
