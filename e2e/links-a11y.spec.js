@@ -28,7 +28,8 @@ const THEME_SELECTOR = '#theme-toggle';
 const HUD_TOGGLE_SELECTOR = 'button.hud-toggle';
 
 // Known harmless test-environment noise. Each pattern must explain why it is safe to ignore.
-// Kept in line with routes.spec.js; extract to a shared helper if a third suite needs it.
+// Mirrored in routes.spec.js and pillar-interactions.spec.js; extracting a shared helper is
+// deferred to a follow-up (issue #97 review round 1, B1:F2/B2:S-2).
 const ALLOWED_ERRORS = [
   // Production builds request Vercel Analytics from its same-origin script path, which only the deployed host serves; the local preview returns 404.
   /\/_vercel\/insights\/script\.js/,
@@ -62,11 +63,21 @@ function expectedRouteId(pathname) {
   return null;
 }
 
-async function waitForReady(page) {
-  await page.waitForFunction(() => !document.body.classList.contains('is-loading'), undefined, {
-    timeout: READY_TIMEOUT_MS,
-  });
-  await expect(page.locator('#app')).not.toBeEmpty();
+/** READY = expected route mounted, boot/navigation loader gone, app content present and no error alert. */
+async function waitForReady(page, id) {
+  await page.waitForFunction(
+    (routeId) => {
+      const app = document.getElementById('app');
+      return (
+        document.body.dataset.route === routeId &&
+        !document.body.classList.contains('is-loading') &&
+        !document.documentElement.classList.contains('is-404-boot') &&
+        Boolean(app && app.childElementCount > 0)
+      );
+    },
+    id,
+    { timeout: READY_TIMEOUT_MS },
+  );
   // Route entrance is a GSAP tween (inline opacity, cleared on completion). Wait for finite running
   // Web Animations and inline opacity to settle so axe never samples mid-fade colours. Endless loader
   // animations (cat SVG cycles) are ignored; they never finish by design. No fixed sleep.
@@ -80,6 +91,7 @@ async function waitForReady(page) {
     undefined,
     { timeout: READY_TIMEOUT_MS },
   );
+  await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
 }
 
 async function anchorHrefs(page) {
@@ -128,9 +140,13 @@ async function checkInternalTarget(page, request, pathname, origin) {
   if (routeId) {
     if (verifiedRouteTargets.has(pathname)) return null;
     await page.goto(pathname);
-    await waitForReady(page);
-    const rendered = await page.evaluate(() => document.body.dataset.route);
-    if (rendered !== routeId) return `${pathname}: rendered data-route "${rendered}", expected "${routeId}"`;
+    try {
+      await waitForReady(page, routeId);
+    } catch (error) {
+      const rendered = await page.evaluate(() => document.body.dataset.route);
+      if (rendered !== routeId) return `${pathname}: rendered data-route "${rendered}", expected "${routeId}"`;
+      throw error;
+    }
     verifiedRouteTargets.add(pathname);
     return null;
   }
@@ -145,11 +161,11 @@ async function checkInternalTarget(page, request, pathname, origin) {
 test.describe('internal links', () => {
   test.setTimeout(600_000);
 
-  for (const { path } of ROUTES) {
+  for (const { path, id } of ROUTES) {
     test(`${path} internal links resolve to valid routes or files`, async ({ page, request, baseURL }) => {
       const origin = new URL(baseURL).origin;
       await page.goto(path);
-      await waitForReady(page);
+      await waitForReady(page, id);
 
       const targets = new Set();
       for (const href of await anchorHrefs(page)) {
@@ -201,9 +217,9 @@ test.describe('external links', () => {
     const origin = new URL(baseURL).origin;
     const linkedFrom = new Map(); // external URL -> route paths that link to it
 
-    for (const { path } of ROUTES) {
+    for (const { path, id } of ROUTES) {
       await page.goto(path);
-      await waitForReady(page);
+      await waitForReady(page, id);
       for (const href of await anchorHrefs(page)) {
         const url = parseHttpUrl(href, origin);
         if (!url || url.origin === origin) continue;
@@ -238,9 +254,7 @@ test.describe('reduced motion', () => {
 
       await page.goto(path);
       expect(await page.evaluate(() => matchMedia('(prefers-reduced-motion: reduce)').matches)).toBe(true);
-      await waitForReady(page);
-      await expect(page.locator('body')).toHaveAttribute('data-route', id);
-      await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
+      await waitForReady(page, id);
 
       expect(errors).toEqual([]);
     });
@@ -260,29 +274,44 @@ async function tabUntil(page, selector) {
   return false;
 }
 
-/** Serialized into the page: the computed focus-ring signals plus whether keyboard focus is active. */
+/** Serialized into the page: the computed focus-style signals plus whether keyboard focus is active. */
 function focusSignature(selector) {
   const el = document.querySelector(selector);
   if (!el) return null;
   const style = getComputedStyle(el);
   return {
     outline: `${style.outlineStyle} ${style.outlineWidth} ${style.outlineColor}`,
-    boxShadow: style.boxShadow,
+    borderColor: style.borderColor,
+    backgroundColor: style.backgroundColor,
+    color: style.color,
     focusVisible: el.matches(':focus-visible'),
   };
 }
 
 async function expectVisibleFocus(page, selector, unfocused) {
   await expect(page.locator(selector)).toBeFocused();
-  // Let CSS transitions settle so the computed box-shadow reflects the final focus style.
-  await page.waitForTimeout(300);
-  const focused = await page.evaluate(focusSignature, selector);
-  expect(focused.focusVisible, `${selector} should match :focus-visible after Tab`).toBe(true);
-  const differs = focused.outline !== unfocused.outline || focused.boxShadow !== unfocused.boxShadow;
-  expect(
-    differs,
-    `${selector} has no visible focus style (outline "${focused.outline}", box-shadow "${focused.boxShadow}")`,
-  ).toBe(true);
+  // Focus styles transition in, and CSS transitions advance with animation frames. Under parallel-suite
+  // load frames can stall, so poll computed values instead of waiting for getAnimations() to settle.
+  // Any in-transition value differs from the unfocused baseline only if the focus rule targets a different value.
+  const structuralChange = (focused) =>
+    focused.outline !== unfocused.outline ||
+    focused.borderColor !== unfocused.borderColor ||
+    focused.backgroundColor !== unfocused.backgroundColor ||
+    focused.color !== unfocused.color;
+  await expect
+    .poll(
+      async () => {
+        const focused = await page.evaluate(focusSignature, selector);
+        if (!focused?.focusVisible) return 'not :focus-visible yet';
+        if (!structuralChange(focused)) {
+          // A box-shadow glow alone can be imperceptible; require a structural style change.
+          return `no structural change (outline "${focused.outline}", border "${focused.borderColor}", background "${focused.backgroundColor}", color "${focused.color}")`;
+        }
+        return 'visible';
+      },
+      { timeout: 20_000, message: `${selector} has no visible focus style after Tab` },
+    )
+    .toBe('visible');
 }
 
 const readTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
@@ -290,7 +319,7 @@ const readTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'da
 test.describe('keyboard', () => {
   test('home: Tab reaches each nav link and the theme toggle with a visible focus style', async ({ page }) => {
     await page.goto('/');
-    await waitForReady(page);
+    await waitForReady(page, 'home');
 
     const targets = [...NAV_SELECTORS, THEME_SELECTOR];
     const unfocused = new Map();
@@ -304,34 +333,35 @@ test.describe('keyboard', () => {
 
   test('home: Enter on the About nav link navigates to About', async ({ page }) => {
     await page.goto('/');
-    await waitForReady(page);
+    await waitForReady(page, 'home');
 
     expect(await tabUntil(page, '#primary-nav a[href="/about"]')).toBe(true);
     await page.keyboard.press('Enter');
     await page.waitForURL('**/about');
-    await waitForReady(page);
-    await expect(page.locator('body')).toHaveAttribute('data-route', 'about');
+    await waitForReady(page, 'about');
   });
 
   test('home: Space and Enter both toggle the theme', async ({ page }) => {
     await page.goto('/');
-    await waitForReady(page);
+    await waitForReady(page, 'home');
 
     const initial = await page.evaluate(readTheme);
     expect(await tabUntil(page, THEME_SELECTOR)).toBe(true);
 
     await page.keyboard.press('Space');
     await expect.poll(() => page.evaluate(readTheme)).not.toBe(initial);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('stellalab-theme'))).toBe('dark');
     await expect(page.locator(THEME_SELECTOR)).toHaveAttribute('aria-pressed', initial === 'light' ? 'true' : 'false');
 
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(readTheme)).toBe(initial);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem('stellalab-theme'))).toBe('light');
   });
 
-  for (const { path } of HUD_ROUTES) {
+  for (const { path, id } of HUD_ROUTES) {
     test(`${path}: Tab reaches the HUD toggle with a visible focus style`, async ({ page }) => {
       await page.goto(path);
-      await waitForReady(page);
+      await waitForReady(page, id);
 
       const unfocused = await page.evaluate(focusSignature, HUD_TOGGLE_SELECTOR);
       expect(await tabUntil(page, HUD_TOGGLE_SELECTOR), 'Tab never reached the HUD toggle').toBe(true);
@@ -341,7 +371,7 @@ test.describe('keyboard', () => {
 
   test('spectrum: Enter and Space both toggle the HUD', async ({ page }) => {
     await page.goto('/spectrum');
-    await waitForReady(page);
+    await waitForReady(page, 'spectrum');
 
     expect(await tabUntil(page, HUD_TOGGLE_SELECTOR)).toBe(true);
     const toggle = page.locator(HUD_TOGGLE_SELECTOR);
@@ -365,10 +395,10 @@ function summarizeViolation({ id, impact, help, nodes }) {
 }
 
 test.describe('axe accessibility', () => {
-  for (const { path } of ROUTES) {
+  for (const { path, id } of ROUTES) {
     test(`${path} has no serious or critical axe violations`, async ({ page }) => {
       await page.goto(path);
-      await waitForReady(page);
+      await waitForReady(page, id);
 
       const { violations } = await new AxeBuilder({ page })
         // Third-party YouTube embed on CGI detail pages (src/routes/CgiDetailRoute.js). Its ARIA markup is

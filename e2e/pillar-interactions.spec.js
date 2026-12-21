@@ -68,6 +68,21 @@ async function waitForReady(page, id) {
     id,
     { timeout: 290_000 },
   );
+  // The router fades #gl in and reveals content with GSAP inline opacity after the loader hides
+  // (clearProps on completion). Wait for those tweens to finish so canvas captures never sample a
+  // mid-fade frame and the router's serialized swap queue is idle before the next navigation;
+  // under parallel-suite load GSAP lag smoothing can stretch them across many slow frames.
+  await page.waitForFunction(
+    () => {
+      const gl = document.getElementById('gl');
+      return (
+        (!gl || (!gl.style.opacity && !gl.style.visibility)) &&
+        !document.querySelector('#app [style*="opacity"], .hud-shell [style*="opacity"]')
+      );
+    },
+    undefined,
+    { timeout: 290_000 },
+  );
   await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
 }
 
@@ -106,13 +121,16 @@ async function findCanvasPoint(page) {
 }
 
 // Captures only the WebGL canvas: DOM overlays are hidden with visibility (layout unchanged), so HUD pixels never count as scene pixels.
+// Keep the style injected for the page: toggling it around each screenshot can race WebKit/Firefox compositing under load and
+// capture overlays in one frame, which reads as idle drift. The rAF wait lets the hidden style paint before the first capture.
+const canvasOverlayHiddenPages = new WeakSet();
 async function captureCanvas(page) {
-  const style = await page.addStyleTag({ content: '#app, header.nav, #loader { visibility: hidden !important; }' });
-  try {
-    return await page.locator(GL_CANVAS).screenshot();
-  } finally {
-    await style.evaluate((node) => node.remove());
+  if (!canvasOverlayHiddenPages.has(page)) {
+    await page.addStyleTag({ content: '#app, header.nav, #loader { visibility: hidden !important; }' });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    canvasOverlayHiddenPages.add(page);
   }
+  return page.locator(GL_CANVAS).screenshot();
 }
 
 // A pixel is "background" when every RGB channel is within this many levels of the dominant color.
@@ -214,6 +232,29 @@ async function touchDrag(page, start, dx, dy) {
   await cdp.detach();
 }
 
+const AC2_IDLE_WINDOW_MS = 900;
+const AC2_IDLE_MAX_DRIFT = AC2_MIN_DRAG_CHANGE / 2;
+const AC2_IDLE_MAX_ATTEMPTS = 3;
+
+/**
+ * Captures two frames AC2_IDLE_WINDOW_MS apart and returns them as the idle baseline.
+ * Retries while the window still changes >= AC2_IDLE_MAX_DRIFT of pixels (intro camera
+ * tweens or late asset pop-in), so ambient entry motion is never counted as idle drift.
+ * Bounded by attempts, not wall-clock, because slow software-WebGL screenshots can take ~15s each.
+ */
+async function measureIdleBaseline(page) {
+  let previous = await captureCanvas(page);
+  let diff = null;
+  for (let attempt = 1; attempt <= AC2_IDLE_MAX_ATTEMPTS; attempt += 1) {
+    await page.waitForTimeout(AC2_IDLE_WINDOW_MS);
+    const next = await captureCanvas(page);
+    diff = (await analyzeFrames(page, previous, next)).diffFraction;
+    if (diff < AC2_IDLE_MAX_DRIFT) return { idleA: previous, idleB: next, idle: diff };
+    previous = next;
+  }
+  throw new Error(`no idle baseline: ${AC2_IDLE_MAX_ATTEMPTS} x ${AC2_IDLE_WINDOW_MS}ms windows each changed >= ${AC2_IDLE_MAX_DRIFT} of pixels (last ${diff})`);
+}
+
 const isNarrow = (page) => page.viewportSize().width <= 900;
 const isTouch = (testInfo) => Boolean(testInfo.project.use.hasTouch);
 const isChromium = (testInfo) => testInfo.project.name.startsWith('chromium');
@@ -248,15 +289,12 @@ for (const pillar of PILLARS) {
       await waitForReady(page, pillar.id);
       const start = await findCanvasPoint(page);
       // Frame A, idle wait, frame B: the drift the scene makes with no input at all.
-      const idleA = await captureCanvas(page);
-      await page.waitForTimeout(900);
-      const idleB = await captureCanvas(page);
+      const { idleA, idleB, idle: idle } = await measureIdleBaseline(page);
       if (isTouch(testInfo)) await touchDrag(page, start, -160, -70);
       else await mouseDrag(page, start, -160, -70);
       // Let OrbitControls damping and any tween settle before frame C is captured.
       await page.waitForTimeout(900);
       const dragC = await captureCanvas(page);
-      const idle = (await analyzeFrames(page, idleA, idleB)).diffFraction;
       const drag = (await analyzeFrames(page, idleB, dragC)).diffFraction;
       const input = isTouch(testInfo) ? 'touch' : 'pointer';
       testInfo.annotations.push({ type: 'ac2', description: JSON.stringify({ input, idle, drag }) });
