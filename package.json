@@ -22,7 +22,9 @@
     "measure:load": "node scripts/measure-load.mjs",
     "test:loader": "node --test tests/loader.test.js",
     "test": "node --test tests/**/*.test.js",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:branded": "node scripts/run-e2e-profile.mjs branded",
+    "test:e2e:low-end": "node scripts/run-e2e-profile.mjs low-end"
   },
   "dependencies": {
     "@vercel/analytics": "^2.0.1",
