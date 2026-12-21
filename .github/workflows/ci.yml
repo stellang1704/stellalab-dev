@@ -33,16 +33,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npm run build
-      - run: |
-          npm run preview -- --strictPort > /tmp/preview.log 2>&1 &
-          PREVIEW_PID=$!
-          trap "kill $PREVIEW_PID" EXIT
-          for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
-          for v in chromium-swiftshader chromium-newheadless chromium-headed-swiftshader chromium-headed-gl firefox-headed webkit-headless; do
-            echo "=== $v ==="
-            xvfb-run -a node scripts/diag-spectrum.mjs "$v" || echo "EXIT $?"
-          done
+      - run: npx playwright test e2e/routes.spec.js --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --reporter=line || true
+      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
+      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
+      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
+      - run: npx playwright test e2e/routes.spec.js --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --reporter=line || true
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:

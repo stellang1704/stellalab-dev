@@ -42,7 +42,12 @@ const smokeProjects = ENGINES.map((engine) => ({
   use: {
     ...engine.device,
     viewport: smokeViewport,
-    ...(engine.launchOptions ? { launchOptions: engine.launchOptions } : {}),
+    ...(engine.name === 'chromium'
+      ? {
+          channel: 'chromium',
+          launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
+        }
+      : {}),
   },
 }));
 
