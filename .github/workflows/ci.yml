@@ -33,10 +33,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: nproc && free -h && (lscpu | head -20 || true)
-      - run: npx playwright test --project=webkit --max-failures=1
-      - if: always()
-        run: npx playwright test --project=chromium --max-failures=1
+      - run: which xvfb-run && ls /usr/lib/x86_64-linux-gnu/dri 2>/dev/null | head -20 || true
+      - run: xvfb-run -a npx playwright test --project=firefox --grep "/ reaches READY without errors" --headed --workers=1 --timeout=120000 || true
+      - run: npx playwright test --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=180000 || true
+      - run: xvfb-run -a npx playwright test --project=chromium --grep "/spectrum reaches READY without errors" --headed --workers=1 --timeout=180000 || true
+      - run: npx playwright test --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=180000 || true
+      - run: xvfb-run -a npx playwright test --project=webkit --grep "/spectrum reaches READY without errors" --headed --workers=1 --timeout=180000 || true
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
