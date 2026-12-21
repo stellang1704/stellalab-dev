@@ -27,12 +27,13 @@ const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text))
 
 async function readWebGLRenderer(page) {
   return page.evaluate(() => {
-    const canvas = document.createElement('canvas');
+    const appCanvas = document.getElementById('gl');
+    const canvas = appCanvas || document.createElement('canvas');
     const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
     if (!gl) return '';
     const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
     const renderer = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (!appCanvas) gl.getExtension('WEBGL_lose_context')?.loseContext();
     return String(renderer ?? '');
   });
 }
@@ -69,6 +70,9 @@ for (const { path, id } of ROUTES) {
     await expect(page.locator('#app')).not.toBeEmpty();
     await expect(page.locator('body')).toHaveAttribute('data-route', id);
     await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
+    if (path === '/spectrum') {
+      await expect(page.locator('.sp-stage')).toHaveAttribute('data-view', '3d');
+    }
 
     const renderer = await readWebGLRenderer(page);
     test.info().annotations.push({ type: 'webgl-renderer', description: `${path}: ${renderer}` });

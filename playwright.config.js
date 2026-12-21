@@ -119,6 +119,7 @@ const lowEndProjects =
             viewport: smokeViewport,
             channel: 'chromium',
             launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
+            trace: 'off',
           },
         },
       ]
