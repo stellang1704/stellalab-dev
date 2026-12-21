@@ -39,9 +39,9 @@ jobs:
           PREVIEW_PID=$!
           trap "kill $PREVIEW_PID" EXIT
           for i in $(seq 1 30); do curl -sf http://localhost:4173 >/dev/null && break; sleep 1; done
-          for v in chromium-newheadless chromium-headed-gl chromium-headed-angle-gl firefox-headed webkit-headless webkit-headed; do
+          for v in chromium-swiftshader chromium-newheadless chromium-headed-swiftshader chromium-headed-gl firefox-headed webkit-headless; do
             echo "=== $v ==="
-            timeout 200 xvfb-run -a node scripts/diag-spectrum.mjs "$v" || echo "EXIT $?"
+            xvfb-run -a node scripts/diag-spectrum.mjs "$v" || echo "EXIT $?"
           done
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
