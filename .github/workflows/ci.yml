@@ -24,7 +24,33 @@ jobs:
 
   e2e-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: chromium-links-a11y
+            command: 'npx playwright test e2e/links-a11y.spec.js --project=chromium'
+          - name: chromium-pillar-ac5
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium --grep "AC5: cycling"'
+          - name: chromium-pillar-rest
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium --grep-invert "AC5: cycling"'
+          - name: chromium-routes
+            command: 'npx playwright test e2e/routes.spec.js --project=chromium'
+          - name: chromium-phone
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium-pillar-phone'
+          - name: firefox-routes-pillar-rest
+            command: 'npx playwright test e2e/routes.spec.js e2e/pillar-interactions.spec.js --project=firefox --grep-invert "AC5: cycling" --headed'
+          - name: firefox-pillar-ac5
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=firefox --grep "AC5: cycling" --headed'
+          - name: firefox-phone
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=firefox-pillar-phone --headed'
+          - name: webkit-routes-pillar-rest
+            command: 'npx playwright test e2e/routes.spec.js e2e/pillar-interactions.spec.js --project=webkit --grep-invert "AC5: cycling"'
+          - name: webkit-pillar-ac5
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=webkit --grep "AC5: cycling"'
+          - name: webkit-phone
+            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=webkit-pillar-phone'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -33,14 +59,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: npx playwright test e2e/routes.spec.js --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --reporter=line || true
-      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=chromium --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
-      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
-      - run: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --headed --reporter=line || true
-      - run: npx playwright test e2e/routes.spec.js --project=webkit --grep "/spectrum reaches READY without errors" --workers=1 --timeout=290000 --reporter=line || true
+      - run: xvfb-run -a ${{ matrix.command }}
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.name }}
           path: playwright-report/
           if-no-files-found: ignore

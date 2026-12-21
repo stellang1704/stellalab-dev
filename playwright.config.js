@@ -42,12 +42,7 @@ const smokeProjects = ENGINES.map((engine) => ({
   use: {
     ...engine.device,
     viewport: smokeViewport,
-    ...(engine.name === 'chromium'
-      ? {
-          channel: 'chromium',
-          launchOptions: { args: softwareGlArgs.filter((arg) => arg !== '--use-angle=swiftshader') },
-        }
-      : {}),
+    ...(engine.launchOptions ? { launchOptions: engine.launchOptions } : {}),
   },
 }));
 
@@ -136,7 +131,7 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: 4,
+  workers: process.env.CI ? 1 : 4,
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   outputDir: 'test-results',
