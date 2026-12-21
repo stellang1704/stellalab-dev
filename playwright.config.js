@@ -138,6 +138,7 @@ export default defineConfig({
   use: {
     baseURL,
     viewport: smokeViewport,
+    screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
   webServer: process.env.BASE_URL
