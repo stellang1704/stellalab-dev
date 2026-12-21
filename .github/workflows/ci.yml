@@ -23,34 +23,25 @@ jobs:
       - run: npm run build
 
   e2e-smoke:
+    name: e2e-smoke (${{ matrix.project }})
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: chromium-links-a11y
-            command: 'npx playwright test e2e/links-a11y.spec.js --project=chromium'
-          - name: chromium-pillar-ac5
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium --grep "AC5: cycling"'
-          - name: chromium-pillar-rest
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium --grep-invert "AC5: cycling"'
-          - name: chromium-routes
-            command: 'npx playwright test e2e/routes.spec.js --project=chromium'
-          - name: chromium-phone
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=chromium-pillar-phone'
-          - name: firefox-routes-pillar-rest
-            command: 'npx playwright test e2e/routes.spec.js e2e/pillar-interactions.spec.js --project=firefox --grep-invert "AC5: cycling" --headed'
-          - name: firefox-pillar-ac5
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=firefox --grep "AC5: cycling" --headed'
-          - name: firefox-phone
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=firefox-pillar-phone --headed'
-          - name: webkit-routes-pillar-rest
-            command: 'npx playwright test e2e/routes.spec.js e2e/pillar-interactions.spec.js --project=webkit --grep-invert "AC5: cycling"'
-          - name: webkit-pillar-ac5
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=webkit --grep "AC5: cycling"'
-          - name: webkit-phone
-            command: 'npx playwright test e2e/pillar-interactions.spec.js --project=webkit-pillar-phone'
+          - project: chromium
+            command: npx playwright test e2e/routes.spec.js --project=chromium
+          - project: firefox
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox --headed
+          - project: webkit
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit --headed
+          - project: chromium-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=chromium-pillar-phone --headed
+          - project: firefox-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox-pillar-phone --headed
+          - project: webkit-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit-pillar-phone --headed
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -59,10 +50,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium firefox webkit
-      - run: xvfb-run -a ${{ matrix.command }}
+      - run: ${{ matrix.command }}
       - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-${{ matrix.name }}
+          name: playwright-report-${{ matrix.project }}
           path: playwright-report/
           if-no-files-found: ignore

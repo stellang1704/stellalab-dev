@@ -78,7 +78,7 @@ const matrixProjects = ENGINES.flatMap((engine) =>
 const PILLAR_PHONE_VIEWPORT = VIEWPORTS.find((viewport) => viewport.size === '390x844');
 const pillarPhoneProjects = ENGINES.map((engine) => ({
   name: `${engine.name}-pillar-phone`,
-  testMatch: /pillar-interactions\.spec\.js$/,
+  testMatch: /(routes|pillar-interactions)\.spec\.js$/,
   metadata: { engine: engine.name, tier: PILLAR_PHONE_VIEWPORT.tier, viewport: PILLAR_PHONE_VIEWPORT.size },
   use: viewportUse(engine, PILLAR_PHONE_VIEWPORT),
 }));
