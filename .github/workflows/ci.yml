@@ -21,3 +21,39 @@ jobs:
       - run: npm test
       - run: npm run verify:math
       - run: npm run build
+
+  e2e-smoke:
+    name: e2e-smoke (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - project: chromium
+            command: npx playwright test e2e/routes.spec.js --project=chromium
+          - project: firefox
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox --headed
+          - project: webkit
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit --headed
+          - project: chromium-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=chromium-pillar-phone --headed
+          - project: firefox-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=firefox-pillar-phone --headed
+          - project: webkit-pillar-phone
+            command: xvfb-run -a npx playwright test e2e/routes.spec.js --project=webkit-pillar-phone --headed
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: ${{ matrix.command }}
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.project }}
+          path: playwright-report/
+          if-no-files-found: ignore

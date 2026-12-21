@@ -80,7 +80,7 @@ The same suite runs against the local production preview by default and against 
 - **External links:** Checked with a lightweight request and reported as warnings; never failing. Internal links and the CV PDF must return 200.
 - **No visual baselines:** Screenshots are attached to the report for human review only. No pixel-diff assertions are made.
 - **3D interaction depth:** Smoke plus basic interaction (canvas non-blank, pointer/touch drag orbit, HUD toggle on narrow viewports, theme switch inside a scene, repeated route cycling). Scene-specific logic (IK stations, Spectrum bands) remains covered by unit tests and `verify:math`.
-- **CI:** A new job runs the smoke subset (three bundled engines at 1366×768 and 390×844) on pull requests. The full matrix, branded GPU channels, and the low-end profile run locally.
+- **CI:** An `e2e-smoke` job runs the routes smoke (`e2e/routes.spec.js`) across the three bundled engines at 1366×768 (`chromium`, `firefox`, `webkit`) and their 390×844 phone projects (`chromium-pillar-phone`, `firefox-pillar-phone`, `webkit-pillar-phone`) on pull requests and pushes to main. `pillar-interactions.spec.js` and `links-a11y.spec.js` remain in local full runs; the full viewport matrix, branded GPU channels, and the low-end profile also stay local.
 - **Separation:** End-to-end tests use the `*.spec.js` suffix and a dedicated npm script, so the existing `node --test` glob for `*.test.js` never picks them up. The Playwright report and test-results output directories are git-ignored.
 - **Findings workflow:** The first full run produces a findings report in the local scratchpad (never committed). Bug issues are filed only after the maintainer approves the report. No fixes are made as part of this spec.
 

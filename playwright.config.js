@@ -78,7 +78,7 @@ const matrixProjects = ENGINES.flatMap((engine) =>
 const PILLAR_PHONE_VIEWPORT = VIEWPORTS.find((viewport) => viewport.size === '390x844');
 const pillarPhoneProjects = ENGINES.map((engine) => ({
   name: `${engine.name}-pillar-phone`,
-  testMatch: /pillar-interactions\.spec\.js$/,
+  testMatch: /(routes|pillar-interactions)\.spec\.js$/,
   metadata: { engine: engine.name, tier: PILLAR_PHONE_VIEWPORT.tier, viewport: PILLAR_PHONE_VIEWPORT.size },
   use: viewportUse(engine, PILLAR_PHONE_VIEWPORT),
 }));
@@ -131,13 +131,14 @@ export default defineConfig({
   timeout: 300_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
-  workers: 4,
+  workers: process.env.CI ? 1 : 4,
   forbidOnly: !!process.env.CI,
   reporter: [['list'], ['html', { open: 'never' }]],
   outputDir: 'test-results',
   use: {
     baseURL,
     viewport: smokeViewport,
+    screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
   webServer: process.env.BASE_URL
