@@ -1,4 +1,4 @@
-// Text for the accuracy table. Pure functions so the formatting is unit-tested.
+// Text for the projection consistency table. Pure functions so the formatting is unit-tested.
 const MINUS = '\u2212';
 
 /** Scientific notation with 2 significant digits; a value at float round-off is shown as a bound, never as a bare 0. */

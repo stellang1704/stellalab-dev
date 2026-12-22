@@ -468,7 +468,7 @@ def build_workcell():
     col_wc = ensure_collection("00_Workcell")
     root = create_empty("Workcell_Root", col_wc, (0.0, 0.0, 0.0), size=0.3)
 
-    # Optical Breadboard Table (top surface at exact Z = 0.00m, square 3.60 x 3.60m)
+    # Workbench table (top surface at exact Z = 0.00m, square 3.60 x 3.60m)
     bm = bmesh.new()
     add_box(bm, (0.0, 0.0, -0.07), (3.6, 3.6, 0.14))
     # Perimeter frame rail
@@ -482,7 +482,7 @@ def build_workcell():
             add_cylinder(bm, (lx, ly, -0.44), 0.09, 0.10, 0.60, 20)
     bm_to_object("Table_Optical_Breadboard", bm, col_wc, root, mats["shell"], bevel_width=0.004)
 
-    # M6 threaded hole matrix placeholder (artist-editable single source of truth)
+    # Workbench placeholder hole matrix (artist-editable single source of truth; app station grid is 0.10 m)
     bm = bmesh.new()
     station_xy = [(sx, sy) for (sx, sy, _) in STATIONS.values()]
     x = -1.65

@@ -16,7 +16,7 @@ import {
  */
 
 // N = 40 is the smallest N in the lattice whose worst error against the 5 nm grid stays under 1 dE00 for every source (V3)
-// Unadapted F2 by default: Daylight is almost D65, where RGB and spectral agree by definition (largest dE00 about 1); F2 is where they differ most
+// Unadapted F2 by default: Daylight is almost D65, where RGB and spectral agree only because the RGB baseline is not clipped (largest dE00 about 1); F2 is where they differ most
 // and Adapted white-balances every light to D65, which hides most of what a light source does to the room
 const HEAT_TIP = 'Still life view: paint the spectral side with the color error of each material';
 const DEFAULTS = Object.freeze({ source: 'F2', cct: 5503, bands: 40, adapted: false });
@@ -283,7 +283,7 @@ export default {
       $('#sp-heat').dataset.tip = !three ? 'Available in the Still life view only' : state.cmp === 'light' ? 'Not available while comparing D65 | Source: both halves are spectral' : HEAT_TIP;
       $('#sp-live').innerHTML = [
         ['Chromaticity x, y', `${f(result.xy[0], 4)}, ${f(result.xy[1], 4)}`],
-        ['CCT (McCamy)', `${Math.round(result.cct)} K`],
+        ['Approx. CCT (McCamy 1992)', `${Math.round(result.cct)} K`],
         [`RGB baseline vs spectral, mean / max ΔE00 (${deContext({ scope: 'patches', adapted: state.adapted, bands: bands() })})`, `${f(result.mean)} / ${f(result.max)}`, state.adapted && !bands() ? null : 'Differs from V4 below only because V4 always uses Adapted and the 5 nm grid.'],
         ['Worst patch', `${titleCap(result.worst.name)} (${f(result.worst.de, 1)})`],
         ...(pair ? [[metamerLabel(state.source), `${f(pair.current.de)} · D65: ${f(pair.d65.de)}`]] : []),

@@ -6,7 +6,7 @@ const SOURCE_TIPS = {
   Daylight: 'CIE daylight at the color temperature set below. Smooth spectrum',
   A: 'CIE A: tungsten filament, 2856 K. Smooth spectrum',
   D50: 'CIE D50: daylight, 5003 K. Smooth spectrum',
-  D65: 'CIE D65: average daylight, 6504 K. RGB and spectral agree here by definition',
+  D65: 'CIE D65: average daylight, 6504 K. RGB and spectral agree under D65 only because the RGB baseline is not clipped. With a clamped albedo, cyan differs by about 2.4 ΔE00 under D65.',
   F2: 'CIE F2: cool white fluorescent, about 4230 K. Spiky spectrum',
   F11: 'CIE F11: narrow tri-band fluorescent, 4000 K. Three sharp peaks',
   'LED-B3': 'CIE LED-B3: phosphor-converted blue LED, 4103 K',
@@ -20,9 +20,8 @@ const REFERENCES = [
   'Sharma, G., Wu, W., Dalal, E. N. (2005). The CIEDE2000 color-difference formula: implementation notes, supplementary test data, and mathematical observations. <i>Color Research &amp; Application</i> 30(1), 21&ndash;30.',
   'Jakob, W., Hanika, J. (2019). A low-dimensional function space for efficient spectral upsampling. <i>Computer Graphics Forum</i> 38(2).',
   'Ohta, N. (1997). <i>The Basis of Color Reproduction Engineering</i>. Corona-sha (ColorChecker spectra).',
-  'Lam, K. M. (1985). <i>Metamerism and colour constancy</i>. PhD thesis, University of Bradford (Bradford chromatic adaptation).',
   'McCamy, C. S. (1992). Correlated color temperature as an explicit function of chromaticity coordinates. <i>Color Research &amp; Application</i> 17(2), 142&ndash;144.',
-  'Colour Developers. <i>colour-science</i> 0.4.7 (Python), independent reference for V0&ndash;V2, https://www.colour-science.org.',
+  'Colour Developers. <i>colour-science</i> 0.4.7 (Python), independent cross-check for V1a, https://www.colour-science.org.',
 ];
 
 export function spectrumMarkup({ defaults }) {
@@ -31,8 +30,8 @@ export function spectrumMarkup({ defaults }) {
     kicker: 'Pillar 01 // Spectrum',
     references: REFERENCES,
     name: 'Spectrum',
-    title: 'RGB vs Spectral Rendering',
-    subtitle: 'RGB versus spectral color under tabulated light sources &mdash; the 24 measured ColorChecker materials, band-integrated CIE colorimetry, CIEDE2000 color error, and a verification layer that checks each number against an independent reference.',
+    title: 'RGB vs Spectral Colour Evaluation',
+    subtitle: 'Per-material RGB versus spectral color evaluation under tabulated light sources &mdash; the 24 measured ColorChecker materials, band-integrated CIE colorimetry, CIEDE2000 color error, and an in-page verification panel (V0&ndash;V4), with one independent colour-science cross-check (V1a) and internal band-convergence, baseline and round-trip checks.',
     controls: `
       <p class="hud-controls-hint mono"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg><span><span class="hint-fine">Drag orbit&nbsp;· <span class="hs">Right-drag</span> pan&nbsp;· Scroll zoom&nbsp;· Drag or arrow-key the white bar&nbsp;· <span class="hs">[&nbsp;]</span> step light sources</span><span class="hint-coarse">1-finger orbit&nbsp;· 2-finger pan &amp; zoom&nbsp;· Drag the white bar to compare</span></span></p>
       <p class="hud-controls-hint mono" id="sp-diff" aria-live="polite"></p>
@@ -60,10 +59,10 @@ export function spectrumMarkup({ defaults }) {
       <table class="metrics metrics-fit" id="sp-verify"></table>`,
     stages: {
       Problem: `<p>A renderer that multiplies three numbers per surface cannot represent how a spiky light source changes a color, so two materials that look identical under one light can look different under another.</p>
-        <p class="sp-explain"><b>Explain in 1 minute &middot; metamerism.</b> Two cloths can send the same R, G, B to your eye under daylight yet reflect different mixes of wavelengths. Under an LED that emits only three narrow bands, that hidden difference appears.</p>`,
-      Objective: '<p>Measure, with independent references, how far an RGB baseline is from a spectral color pipeline (per material) across eight light sources and the 24 measured ColorChecker materials, and show the one case where it matters most: a metamer pair.</p>',
+        <p class="sp-explain"><b>Explain in 1 minute &middot; metamerism.</b> Two cloths can have nearly equal CIE XYZ under D65 (CIE 1931 2&deg; observer) yet different reflectance spectra. Under a light source with only three narrow bands, that hidden difference appears.</p>`,
+      Objective: '<p>Measure how far an RGB baseline is from a spectral color pipeline (per material) across eight light sources and the 24 measured ColorChecker materials, with one independent colour-science cross-check (V1a), and illustrate a designed near-metamer pair: two materials that match under D65 separate under a spiky source.</p>',
       'Technical Approach': `<ul><li>CIE 1931 2&deg; observer on 380&ndash;780 nm; every color is relative (a perfect white diffuser has Y&nbsp;=&nbsp;1) and compared with CIEDE2000.</li>
-        <li>Spectral path: light source and observer curves are summed over N equal bands; the 5&nbsp;nm grid is the reference. Adapted mode maps the source white to D65 with a Bradford transform.</li>
+        <li>Spectral path: light source and observer curves are summed over N equal bands; the 5&nbsp;nm grid is the reference. Adapted mode maps the source white to D65 with a linear Bradford matrix.</li>
         <li>RGB baseline: the D65 sRGB color of the material times the sRGB color of the light. It is the negative control.</li>
         <li>Upsampled materials use the Jakob&ndash;Hanika sigmoid-polynomial reflectance model through a 32&sup3; lookup table.</li></ul>
         <p class="sp-explain"><b>Explain in 1 minute &middot; bands.</b> Splitting the spectrum into few wide bands is cheap but misses narrow spikes (fluorescent, LED). More bands cost more and converge on the 5&nbsp;nm answer.</p>`,
@@ -71,7 +70,7 @@ export function spectrumMarkup({ defaults }) {
       Evaluation: '<p>V0, V2 and V3 are recomputed in your browser when the page opens. V1a (ColorChecker against colour-science) is generated from the same computation the node tests assert; V4 (RGB baseline against the 5 nm spectral reference, per light source) is computed live.</p>',
       Limitations: `<ul><li>Relative colorimetry only: no fluorescence, polarization or absolute radiometry.</li>
         <li>Daylight is the CIE D-series at the color temperature you pick (4000&ndash;7600&nbsp;K); D50 (5003&nbsp;K) and D65 (6504&nbsp;K) are also listed as tabulated sources.</li>
-        <li>The spectral step is per material, not per pixel: each surface gets one spectrally computed color, and the browser shades it as usual. Textures keep their own RGB detail, and neutral surfaces (gray, white) never differ between the two halves.</li>
+        <li>The spectral step is per material, not per pixel: each surface gets one spectrally computed color, and the browser shades it as usual. Textures keep their own RGB detail. Neutral surfaces (gray, white) are nearly identical: ΔE00 ≤ about 0.02 for flat neutral colours, and ≤ 0.8 for measured neutral patches under spiky sources.</li>
         <li>The cyan patch lies outside sRGB under D65, so its displayed color is clipped.</li></ul>`,
     },
   });

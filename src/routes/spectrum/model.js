@@ -24,7 +24,11 @@ export const xyzToDisplay = (xyz) => xyzToLinearSrgb(xyz).map(encode);
 /** Spectral path XYZ: N-band render grid, or the 5 nm reference grid when bands is null. */
 const spectralXyz = (refl, spd, bands) => (bands ? xyzBands(refl, spd, bands) : xyzReference(refl, spd));
 
-/** RGB baseline XYZ: the D65 sRGB colour of the material times the sRGB colour of the light source's white (a x L). */
+/**
+ * RGB baseline XYZ: the D65 sRGB colour of the material times the sRGB colour of the light source's white (a x L).
+ * RGB and spectral agree under D65 only because this baseline is not clipped; with a clamped albedo,
+ * cyan differs by about 2.4 ΔE00 under D65.
+ */
 function baselineXyz(refl, white) {
   const albedo = xyzToLinearSrgb(xyzReference(refl, D65));
   const light = xyzToLinearSrgb(white);
@@ -143,7 +147,7 @@ export const v1aRow = ({ patches, mean, max }) => ({
   pass: mean < 0.05 && max < 0.05,
 });
 
-/** The CCT slider only drives Daylight: every other source is disabled and shows its own CCT (McCamy). */
+/** The CCT slider only drives Daylight: every other source is disabled and shows its own approximate CCT (McCamy 1992). */
 export const cctControl = (source, sliderCct, sourceCct) => (
   source === 'Daylight' ? { enabled: true, text: `${sliderCct} K` } : { enabled: false, text: `${Math.round(sourceCct)} K` });
 
@@ -153,7 +157,7 @@ export const metamerLabel = (source) => `Metamer pair (A vs B), ${source}`;
 /** Where ΔE00 is computed: renderPatch() takes Lab of the (adapted) XYZ, before xyzToDisplay clips to sRGB. */
 export const DE_DOMAIN = 'ΔE00 in CIELAB from scene-linear XYZ, before tone mapping and display clipping.';
 
-export const D65_NOTE = '≈ 0 by construction (RGB baseline is defined under D65)';
+export const D65_NOTE = 'RGB and spectral agree under D65 only because the RGB baseline is not clipped. With a clamped albedo, cyan differs by about 2.4 ΔE00 under D65.';
 
 /** V4: RGB baseline against the 5 nm spectral reference per tabulated source (Adapted): mean, max and the three worst patches. */
 export function verifyBaseline() {

@@ -85,7 +85,8 @@ test('V4 note states the settings verifyBaseline really uses', () => {
 });
 
 test('D65 row note matches what the baseline actually does under D65', () => {
-  assert.match(D65_NOTE, /by construction/);
+  assert.match(D65_NOTE, /not clipped/);
+  assert.match(D65_NOTE, /clamped albedo/);
   assert.ok(comparePatches({ source: 'D65', bands: null }).max < 0.5);
 });
 
