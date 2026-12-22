@@ -3484,7 +3484,6 @@ button.theme-toggle:focus-visible {
     border-color: var(--accent-primary);
     background: var(--bg-surface-elevated);
     box-shadow: none;
-    outline: none;
   }
 }
 

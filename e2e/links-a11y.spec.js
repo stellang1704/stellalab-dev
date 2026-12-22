@@ -320,6 +320,32 @@ async function expectVisibleFocus(page, selector, unfocused) {
 
 const readTheme = () => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
+/** Serialized into the page: focus/hover outline state plus the resolved accent token for #theme-toggle. */
+function themeToggleState() {
+  const el = document.querySelector('#theme-toggle');
+  if (!el) return null;
+  const style = getComputedStyle(el);
+  const probe = document.createElement('span');
+  probe.style.color = 'var(--accent-primary)';
+  document.body.append(probe);
+  const accentColor = getComputedStyle(probe).color;
+  probe.remove();
+  return {
+    theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+    focused: document.activeElement === el,
+    focusVisible: el.matches(':focus-visible'),
+    hovered: el.matches(':hover'),
+    switching: document.documentElement.classList.contains('is-theme-switching'),
+    accentColor,
+    borderColor: style.borderColor,
+    boxShadow: style.boxShadow,
+    outlineStyle: style.outlineStyle,
+    outlineWidth: style.outlineWidth,
+    outlineColor: style.outlineColor,
+    outlineOffset: style.outlineOffset,
+  };
+}
+
 test.describe('keyboard', () => {
   test('home: Tab reaches each nav link and the theme toggle with a visible focus style', async ({ page }) => {
     await page.goto('/');
@@ -360,6 +386,121 @@ test.describe('keyboard', () => {
     await page.keyboard.press('Enter');
     await expect.poll(() => page.evaluate(readTheme)).toBe(initial);
     await expect.poll(() => page.evaluate(() => localStorage.getItem('stellalab-theme'))).toBe('light');
+  });
+
+  test('home: theme toggle keeps its focus-visible outline while hovered', async ({ page }) => {
+    test.setTimeout(90_000);
+    test.skip(
+      !(await page.evaluate(() => matchMedia('(hover: hover)').matches)),
+      'Requires a hover-capable desktop pointer.',
+    );
+
+    await page.goto('/');
+    await waitForReady(page, 'home');
+
+    const toggle = page.locator(THEME_SELECTOR);
+    const state = () => page.evaluate(themeToggleState);
+    const hasFocusOutline = (current) =>
+      current.focused &&
+      current.focusVisible &&
+      current.outlineStyle === 'solid' &&
+      current.outlineWidth === '2px' &&
+      current.outlineOffset === '2px' &&
+      current.outlineColor === current.accentColor;
+    const outlineSummary = (current) =>
+      `focused=${current.focused} focusVisible=${current.focusVisible} outline=${current.outlineStyle} ${current.outlineWidth} ${current.outlineOffset} ${current.outlineColor} accent=${current.accentColor}`;
+
+    // Fresh contexts start in Light.
+    await expect.poll(async () => (await state()).theme).toBe('light');
+
+    const unfocused = await state();
+    expect(unfocused.hovered).toBe(false);
+    expect(unfocused.focusVisible).toBe(false);
+
+    // Normal pointer hover on an unfocused toggle still turns the border accent without an outline.
+    await toggle.hover();
+    await expect
+      .poll(
+        async () => {
+          const current = await state();
+          if (!current.hovered) return 'not :hover';
+          if (current.focusVisible) return 'unexpected :focus-visible';
+          if (current.borderColor !== current.accentColor) {
+            return `border ${current.borderColor} != accent ${current.accentColor}`;
+          }
+          if (current.boxShadow !== 'none') return `box-shadow ${current.boxShadow}`;
+          if (current.outlineStyle !== 'none') return `outline ${current.outlineStyle}`;
+          return 'ok';
+        },
+        { timeout: 15_000, message: 'theme toggle normal hover style changed' },
+      )
+      .toBe('ok');
+
+    await page.mouse.move(0, 0);
+    await expect
+      .poll(
+        async () => {
+          const current = await state();
+          if (current.hovered) return 'still hovered';
+          if (current.borderColor !== unfocused.borderColor) {
+            return `border ${current.borderColor} != baseline ${unfocused.borderColor}`;
+          }
+          return 'ok';
+        },
+        { timeout: 15_000, message: 'theme toggle did not leave hover style' },
+      )
+      .toBe('ok');
+
+    // Keyboard focus shows the 2px accent outline with a 2px offset.
+    expect(await tabUntil(page, THEME_SELECTOR), 'Tab never reached the theme toggle').toBe(true);
+    await expect
+      .poll(
+        async () => {
+          const current = await state();
+          return hasFocusOutline(current) ? 'ok' : outlineSummary(current);
+        },
+        { timeout: 15_000, message: 'theme toggle has no visible focus outline' },
+      )
+      .toBe('ok');
+
+    // Hovering the keyboard-focused toggle must not hide the focus outline (issue #125).
+    await toggle.hover();
+    const expectFocusedHoverOutline = async (theme) => {
+      await expect
+        .poll(
+          async () => {
+            const current = await state();
+            if (current.theme !== theme) return `theme ${current.theme} != ${theme}`;
+            if (current.switching) return 'theme switching';
+            if (!current.hovered) return 'not :hover';
+            if (!hasFocusOutline(current)) return outlineSummary(current);
+            return 'ok';
+          },
+          { timeout: 15_000, message: `theme toggle focus outline hidden while hovered in ${theme} theme` },
+        )
+        .toBe('ok');
+    };
+
+    await expectFocusedHoverOutline('light');
+
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(readTheme), { timeout: 15_000 }).toBe('dark');
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.contains('is-theme-switching')), {
+        timeout: 15_000,
+      })
+      .toBe(false);
+    await expectFocusedHoverOutline('dark');
+
+    // Toggling back leaves the profile in Light and re-checks the outline after the reverse transition.
+    await page.keyboard.press('Enter');
+    await expect.poll(() => page.evaluate(readTheme), { timeout: 15_000 }).toBe('light');
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.contains('is-theme-switching')), {
+        timeout: 15_000,
+      })
+      .toBe(false);
+    await expectFocusedHoverOutline('light');
   });
 
   for (const { path, id } of HUD_ROUTES) {
