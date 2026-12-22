@@ -25,9 +25,10 @@ export default {
           <p class="subtitle">
             Learns by taking on problems just beyond current knowledge: in 2026, completed CS50x and specializations in
             mathematics and in waves and optics while working full-time, and built three independent WebGL projects on spectral lighting,
-            depth sensing, and kinematics, each tested against analytical or independent references. Aims to build
+            depth sensing, and kinematics, each with documented numerical checks against analytical or independent references where available. Aims to build
             research-level depth in imaging and light for XR, and brings a proven strength: turning ideas
-            into working, well-tested real-time prototypes.
+            into working, well-tested real-time prototypes. The WebGL projects were built with AI coding assistants; I defined
+            the problems, directed the design and reviewed the results against numerical checks.
           </p>
           <div class="about-meta">
             <a href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV">stella.ng1704@gmail.com</a>
