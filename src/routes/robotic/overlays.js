@@ -190,7 +190,13 @@ export function buildKinematicOverlays() {
         world.background = null;
         world.overrideMaterial = depthOnly;
         armRoot.visible = false;
+        // Only solid parts may write depth: under the override, a Line2 turns into the 2 x 3 m quad of its
+        // instance template at the origin, which would hide the chain like an invisible wall.
+        const seeThrough = [];
+        world.traverseVisible((o) => { if (o.material?.transparent) seeThrough.push(o); });
+        for (const o of seeThrough) o.visible = false;
         renderer.render(world, camera);
+        for (const o of seeThrough) o.visible = true;
         armRoot.visible = true;
         world.overrideMaterial = null;
         world.background = background;
