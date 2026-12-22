@@ -169,12 +169,12 @@ export const STATION_DEFAULTS = Object.freeze({
   Inspect: Object.freeze([0.75, 1.45, -0.65]),
 });
 
-/** Breadboard placement constraints shared by IK validation, drag-snap UI, and tests. */
+/** Workbench placement constraints shared by IK validation, drag-snap UI, and tests. */
 export const STATION_CONSTRAINTS = Object.freeze({
   minBaseRadius: 0.55,
   maxReachRadius: 1.85,
   minStationSpacing: 0.3,
-  gridPitch: 0.1,
+  gridPitch: 0.1, // 0.10 m placeholder grid
   // Stations snap to the centre of a hole cell, half a pitch off the holes.
   gridOffset: 0.05,
   tableBounds: Object.freeze({ minX: -1.75, maxX: 1.75, minZ: -1.75, maxZ: 1.75 }),
@@ -224,7 +224,7 @@ export function armPoints(anglesDeg, spec = ARM_SPEC) {
 }
 
 const COLLISION_MESSAGES = {
-  table_collision: 'The arm would hit the breadboard',
+  table_collision: 'The arm would hit the workbench',
   self_collision: 'The arm would hit its own base or upper arm',
 };
 
@@ -925,7 +925,7 @@ export function solveArmIK(targetXYZ, { referenceDeg = ARM_POSES_DEG.Reach, stat
   };
 }
 
-/** Snaps (x, z) to the nearest breadboard cell centre within table bounds. */
+/** Snaps (x, z) to the nearest workbench grid cell centre within table bounds. */
 export function snapToBreadboardGrid(x, z, constraints = STATION_CONSTRAINTS) {
   const { gridPitch, gridOffset, tableBounds } = constraints;
   const snap = (v, min, max) =>

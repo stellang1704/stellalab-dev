@@ -6,7 +6,7 @@ import { CMF_X, CMF_Y, CMF_Z, D65 } from './spectralData.js';
 export const GRID = { min: 380, max: 780, step: 5, count: 81 };
 export { D65 };
 
-// IEC 61966-2-1 XYZ (D65) to linear sRGB
+// XYZ (D65) to linear sRGB matrix (hard-coded coefficients, 7 decimal places)
 const XYZ_TO_RGB = [
   [3.2404542, -1.5371385, -0.4985314],
   [-0.969266, 1.8760108, 0.041556],
@@ -62,7 +62,7 @@ export function xyzToLinearSrgb(xyz) {
   return XYZ_TO_RGB.map((row) => dot(row, xyz));
 }
 
-// IEC 61966-2-1 linear sRGB to XYZ (D65)
+// Linear sRGB to XYZ (D65) matrix (hard-coded coefficients, 7 decimal places)
 const RGB_TO_XYZ = [
   [0.4124564, 0.3575761, 0.1804375],
   [0.2126729, 0.7151522, 0.072175],

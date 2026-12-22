@@ -188,7 +188,7 @@ export function synthesizePlaneDepth(K, cameraMatrixWorld, plane) {
   return depth;
 }
 
-/** Rewrites optical-axis depth as Euclidean ray length, in place: the wrong convention the accuracy test exposes. */
+/** Rewrites optical-axis depth as Euclidean ray length, in place: the wrong convention the projection consistency test exposes. */
 export function opticalToRayDepth(depth, K) {
   const { width, height, fx, fy, cx, cy } = K;
   for (let v = 0; v < height; v++) {
@@ -197,13 +197,13 @@ export function opticalToRayDepth(depth, K) {
   return depth;
 }
 
-/** Approximate pixel footprint (m) on a surface at optical depth D — the sampling limit for span accuracy. */
+/** Approximate pixel footprint (m) on a surface at optical depth D — the sampling limit for span agreement. */
 export function pixelFootprint(D, K, tiltDeg = 0, stride = 1) {
   return (D * stride) / K.fx / Math.max(Math.cos(tiltDeg * DEG2RAD), 1e-6);
 }
 
 /**
- * Sensor noise model for the optional noisy accuracy check.
+ * Sensor noise model for the optional noisy projection consistency check.
  * k: stereo-style depth noise sigma = k * z^2 (1/m). From sigma_z = z^2 * dd / (f * B) with a 0.1 m baseline, f = 208 px
  * (320x240, 60 deg FOV) and 0.05 px of disparity noise: 0.05 / (208 * 0.1) = 2.4e-3.
  * step: 16-bit depth in millimetres (uint16, as common depth cameras report), so 65.535 m full range.

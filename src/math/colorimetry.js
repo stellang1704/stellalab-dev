@@ -5,7 +5,7 @@ import { GRID, xyzReference } from './spectral.js';
 
 export { SOURCES };
 
-const C2 = 1.4388e-2; // second radiation constant (m K), the value that defines CIE illuminant A and D65 = 6504 K
+const C2 = 1.4388e-2; // second radiation constant; C2 = 1.4388e-2 m K (ITS-90). The tabulated CIE A is Planck at 2848 K with c2 = 1.4350e-2.
 const wavelengths = Array.from({ length: GRID.count }, (_, i) => GRID.min + i * GRID.step);
 const ONES = new Array(GRID.count).fill(1);
 const normaliseY = (spd) => {
@@ -48,13 +48,14 @@ export function cctMcCamy([x, y]) {
   return -449 * n ** 3 + 3525 * n ** 2 - 6823.3 * n + 5520.33;
 }
 
+// Linear Bradford matrix (XYZ to cone-like response) and its inverse.
 const BRADFORD = [[0.8951, 0.2664, -0.1614], [-0.7502, 1.7135, 0.0367], [0.0389, -0.0685, 1.0296]];
 const BRADFORD_INV = [[0.9869929, -0.1470543, 0.1599627], [0.4323053, 0.5183603, 0.0492912], [-0.0085287, 0.0400428, 0.9684867]];
 const apply = (m, v) => m.map((row) => row[0] * v[0] + row[1] * v[1] + row[2] * v[2]);
 
 export { BRADFORD, BRADFORD_INV };
 
-/** Adapted mode: Bradford chromatic adaptation that maps the source white onto the D65 white. */
+/** Adapted mode: linear Bradford matrix adaptation that maps the source white onto the D65 white. */
 export function adaptToD65(xyz, sourceWhite, d65White = whitePoint(SOURCES.D65)) {
   const [rs, gs, bs] = apply(BRADFORD, sourceWhite);
   const [rd, gd, bd] = apply(BRADFORD, d65White);
