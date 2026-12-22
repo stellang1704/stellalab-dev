@@ -161,7 +161,7 @@ export default {
           <h2>Full 3D/CG Pipeline &amp; Languages</h2>
           <div class="about-stack-grid">
             <div class="about-stack-card">
-              <h3>Real-Time Graphics, Shaders &amp; XR</h3>
+              <h3>Real-Time Graphics &amp; Shaders</h3>
               <p>Three.js / WebGL 2, custom GLSL shaders; Unity (URP, Shader Graph), Unreal Engine 5; real-time optimization (draw calls, polygon and texture budgets, glTF / Draco asset pipelines).</p>
             </div>
             <div class="about-stack-card">
