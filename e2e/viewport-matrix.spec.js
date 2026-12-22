@@ -245,3 +245,71 @@ for (const { path, id, isHud } of ROUTES) {
     await attachScreenshot(page, testInfo, path, 'dark');
   });
 }
+
+test('home pillar cards keep their 1920x1080 copy rhythm', async ({ page }) => {
+  const viewport = page.viewportSize();
+  test.skip(viewport?.width !== 1920 || viewport?.height !== 1080, 'Copy fit contract is pinned to 1920x1080');
+  await waitForReady(page, '/', 'home');
+  await waitForSettledContent(page);
+  await page.evaluate(() => document.fonts.ready);
+  await page.waitForFunction(() => {
+    const cards = [...document.querySelectorAll('.pillars .card')];
+    return (
+      cards.length === 4 &&
+      cards.every((card) => {
+        const style = getComputedStyle(card);
+        return style.visibility === 'visible' && Number(style.opacity) >= 0.99 && style.transform === 'none';
+      })
+    );
+  });
+
+  const metrics = await page.evaluate(() => {
+    const round = (value) => Math.round(value * 100) / 100;
+    const cards = [...document.querySelectorAll('.pillars .card')];
+    const lineCount = (el) => {
+      const lineHeight = parseFloat(getComputedStyle(el).lineHeight);
+      return Math.round(el.getBoundingClientRect().height / lineHeight);
+    };
+    const lastLineFill = (el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const rects = [...range.getClientRects()].filter((rect) => rect.width > 0.5 && rect.height > 0.5);
+      return rects[rects.length - 1].width / el.getBoundingClientRect().width;
+    };
+    return cards.map((card) => {
+      const title = card.querySelector('h3');
+      const body = card.querySelector('p');
+      const bar = card.querySelector('.bar');
+      const titleRect = title.getBoundingClientRect();
+      const bodyRect = body.getBoundingClientRect();
+      return {
+        titleLines: lineCount(title),
+        bodyLines: lineCount(body),
+        titleHeight: round(titleRect.height),
+        titleTop: round(titleRect.top),
+        bodyTop: round(bodyRect.top),
+        bodyBottom: round(bodyRect.bottom),
+        barTop: round(bar.getBoundingClientRect().top),
+        barBottom: round(bar.getBoundingClientRect().bottom),
+        lastLineFill: round(lastLineFill(body)),
+      };
+    });
+  });
+
+  const spread = (values) => Math.max(...values) - Math.min(...values);
+  expect(metrics).toHaveLength(4);
+  expect(metrics.map((card) => card.titleLines)).toEqual([1, 2, 1, 1]);
+  expect(metrics.map((card) => card.bodyLines)).toEqual([4, 3, 4, 4]);
+  expect(spread(metrics.map((card) => card.titleTop))).toBeLessThanOrEqual(1);
+  expect(spread([metrics[0].bodyTop, metrics[2].bodyTop, metrics[3].bodyTop])).toBeLessThanOrEqual(1);
+  const oneTitleLine = metrics[0].titleHeight / metrics[0].titleLines;
+  expect(Math.abs(metrics[1].bodyTop - metrics[0].bodyTop - oneTitleLine)).toBeLessThanOrEqual(1);
+  // A 2-line title + 3-line body leaves card 2's body bottom ~1.9 px lower than the others; bars stay pixel-aligned.
+  expect(spread(metrics.map((card) => card.bodyBottom))).toBeLessThanOrEqual(2.5);
+  expect(spread(metrics.map((card) => card.barTop))).toBeLessThanOrEqual(1);
+  expect(spread(metrics.map((card) => card.barBottom))).toBeLessThanOrEqual(1);
+  // Lowest accepted baseline last-line fill is 0.721 (Spatial); 0.70 rejects orphan lines across engines.
+  metrics.forEach((card, index) => {
+    expect(card.lastLineFill, `card ${index + 1} last-line fill`).toBeGreaterThanOrEqual(0.7);
+  });
+});
