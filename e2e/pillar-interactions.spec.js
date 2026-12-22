@@ -29,16 +29,53 @@ const ALLOWED_ERRORS = [
 
 const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
 
+// #124: under full-suite load headless WebKit/software GL briefly logged "WebGL: context lost." from the
+// app bundle on /spatial-imaging; the trace shows THREE.WebGLRenderer logged Context Lost then Context
+// Restored, and the pixel assertions passed (an isolated rerun also passed). Only WebKit /spatial-imaging
+// pillar tests may ignore that exact console error, and only after THREE logs Context Restored from the
+// same app bundle; page errors, HTTP failures, other console errors and other URLs still fail.
+const APP_BUNDLE_PATH = /^\/assets\/index-[A-Za-z0-9_-]+\.js$/;
+const CONTEXT_LOST_CONSOLE_ERROR = /^console\.error: WebGL: context lost\. \(([^)]+)\)$/;
+const CONTEXT_RESTORED_LOG = 'THREE.WebGLRenderer: Context Restored.';
+const isAppBundleUrl = (url, origin) => {
+  try {
+    const parsed = new URL(url);
+    return parsed.origin === origin && APP_BUNDLE_PATH.test(parsed.pathname);
+  } catch {
+    return false;
+  }
+};
+
 /** Collects console errors, uncaught page errors and same-origin HTTP failures for the whole test. */
-function trackErrors(page, baseURL) {
+function trackErrors(page, baseURL, { allowTransientContextLoss = false } = {}) {
   const origin = new URL(baseURL).origin;
   const errors = [];
+  const pendingContextLosses = [];
   const record = (message) => {
     if (!isAllowed(message)) errors.push(message);
   };
   page.on('console', (message) => {
+    if (
+      allowTransientContextLoss &&
+      message.type() === 'log' &&
+      message.text() === CONTEXT_RESTORED_LOG &&
+      isAppBundleUrl(message.location().url, origin)
+    ) {
+      // Context recovered before the assertions: drop the tolerated loss console error if it was recorded.
+      for (const pending of pendingContextLosses) {
+        const index = errors.indexOf(pending);
+        if (index !== -1) errors.splice(index, 1);
+      }
+      pendingContextLosses.length = 0;
+      return;
+    }
     if (message.type() !== 'error') return;
-    record(`console.error: ${message.text()}${message.location().url ? ` (${message.location().url})` : ''}`);
+    const text = `console.error: ${message.text()}${message.location().url ? ` (${message.location().url})` : ''}`;
+    if (allowTransientContextLoss) {
+      const match = CONTEXT_LOST_CONSOLE_ERROR.exec(text);
+      if (match && isAppBundleUrl(match[1], origin)) pendingContextLosses.push(text);
+    }
+    record(text);
   });
   page.on('pageerror', (error) => record(`pageerror: ${error.message}`));
   page.on('response', (response) => {
@@ -262,11 +299,16 @@ async function measureIdleBaseline(page) {
 const isNarrow = (page) => page.viewportSize().width <= 900;
 const isTouch = (testInfo) => Boolean(testInfo.project.use.hasTouch);
 const isChromium = (testInfo) => testInfo.project.name.startsWith('chromium');
+const isWebKit = (testInfo) => testInfo.project.name.startsWith('webkit');
 
 for (const pillar of PILLARS) {
   test.describe(`${pillar.navLabel} pillar`, () => {
+    const errorTrackingOptions = (testInfo) => ({
+      allowTransientContextLoss: isWebKit(testInfo) && pillar.id === 'spatial-imaging',
+    });
+
     test('AC1: the WebGL canvas is not a single uniform color', async ({ page, baseURL }, testInfo) => {
-      const errors = trackErrors(page, baseURL);
+      const errors = trackErrors(page, baseURL, errorTrackingOptions(testInfo));
       await page.goto(pillar.path);
       await waitForReady(page, pillar.id);
       if (pillar.id === 'spectrum') {
@@ -288,7 +330,7 @@ for (const pillar of PILLARS) {
         isTouch(testInfo) && !isChromium(testInfo),
         'Touch drag needs CDP Input.dispatchTouchEvent, which only Chromium exposes; Playwright has no touch-drag API for Firefox or WebKit.',
       );
-      const errors = trackErrors(page, baseURL);
+      const errors = trackErrors(page, baseURL, errorTrackingOptions(testInfo));
       await page.goto(pillar.path);
       await waitForReady(page, pillar.id);
       const start = await findCanvasPoint(page);
@@ -310,9 +352,9 @@ for (const pillar of PILLARS) {
       expect(errors).toEqual([]);
     });
 
-    test('AC3: the HUD toggle flips aria-expanded and collapses the panel on narrow viewports', async ({ page, baseURL }) => {
+    test('AC3: the HUD toggle flips aria-expanded and collapses the panel on narrow viewports', async ({ page, baseURL }, testInfo) => {
       test.skip(!isNarrow(page), 'Narrow-viewport HUD collapse is only meaningful below the 900px compact breakpoint.');
-      const errors = trackErrors(page, baseURL);
+      const errors = trackErrors(page, baseURL, errorTrackingOptions(testInfo));
       await page.goto(pillar.path);
       await waitForReady(page, pillar.id);
       const toggle = page.locator('#app .hud-toggle');
@@ -332,8 +374,8 @@ for (const pillar of PILLARS) {
       expect(errors).toEqual([]);
     });
 
-    test('AC4: toggling theme inside the Pillar produces no console or page errors', async ({ page, baseURL }) => {
-      const errors = trackErrors(page, baseURL);
+    test('AC4: toggling theme inside the Pillar produces no console or page errors', async ({ page, baseURL }, testInfo) => {
+      const errors = trackErrors(page, baseURL, errorTrackingOptions(testInfo));
       await page.goto(pillar.path);
       await waitForReady(page, pillar.id);
       await ensureNavOpen(page);
