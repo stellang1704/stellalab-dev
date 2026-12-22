@@ -27,8 +27,7 @@ export default {
             mathematics and in waves and optics while working full-time, and built three independent WebGL projects on spectral lighting,
             depth sensing, and kinematics, each with documented numerical checks against analytical or independent references where available. Aims to build
             research-level depth in imaging and light for XR, and brings a proven strength: turning ideas
-            into working, well-tested real-time prototypes. The WebGL projects were built with AI coding assistants; I defined
-            the problems, directed the design and reviewed the results against numerical checks.
+            into working, well-tested real-time prototypes.
           </p>
           <div class="about-meta">
             <a href="mailto:stella.ng1704@gmail.com?subject=Inquiry%20%E2%80%94%20STELLALAB.DEV">stella.ng1704@gmail.com</a>
