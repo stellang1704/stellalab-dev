@@ -4,7 +4,8 @@ import { createJakobTable } from '../math/jakob.js';
 import { onThemeChange } from '../core/theme.js';
 import v1a from '../../data/spectrum/v1a.json';
 import lutUrl from '../../data/spectrum/jakob_srgb.bin?url';
-import { spectrumMarkup } from './spectrum/content.js';
+import { REFERENCES, spectrumMarkup } from './spectrum/content.js';
+import { spectrumPaper } from './spectrum/paper.js';
 import { createStillLife, heatColour } from './spectrum/scene3d.js';
 import {
   BASELINE_NOTE, D65_NOTE, cctControl, metamerLabel, v1aRow, DE_DOMAIN, SOURCE_NAMES, bandError, comparePatches, deContext, metamerPair, sceneColours, verifyBandConvergence, verifyBaseline, verifyChromaticity, verifyRoundTrip,
@@ -41,6 +42,8 @@ export default {
 
     const lut = await fetch(lutUrl).then((r) => r.arrayBuffer()).catch(() => null);
     if (lut) state.table = createJakobTable(lut);
+    // The PDF report has its own text and figures; core/report.js picks it up from the shell.
+    $('.hud-shell').reportPaper = () => spectrumPaper({ lut: state.table, v1a, references: REFERENCES, commit: __COMMIT__ });
 
     // Zero pop-in: the still life is awaited here, so the route is revealed with the final scene.
     let still = null;

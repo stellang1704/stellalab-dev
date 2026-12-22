@@ -7,7 +7,8 @@ import { ARM_SPEC } from '../math/roboticArmFK.js';
 import { createGltfLoader } from '../three/gltf.js';
 import { createArm } from './robotic/arm.js';
 import { buildOpticalBreadboard } from './robotic/breadboard.js';
-import { roboticMarkup } from './robotic/content.js';
+import { REFERENCES, roboticMarkup } from './robotic/content.js';
+import { roboticPaper } from './robotic/paper.js';
 import { createEnvironment } from './robotic/environment.js';
 import { clampOrbitToTable, frameWorkcell, zoomOutLimit } from './robotic/framing.js';
 import { createInspector } from './robotic/inspector.js';
@@ -68,6 +69,14 @@ export default {
     const motion = createMotion({ root, angles, arm, stations, overlays, inspector });
     cleanup.push(() => motion.dispose());
     bindOverlayToggles({ root, arm, overlays });
+    // Measures a test pose on the live scene graph, then puts the arm back where it was.
+    const measure = (pose) => {
+      arm.setAngles(pose);
+      const result = arm.measure(pose);
+      arm.setAngles(angles);
+      return result;
+    };
+    root.querySelector('.hud-shell').reportPaper = () => roboticPaper({ measure, references: REFERENCES, commit: __COMMIT__ });
 
     const view = {};
     const pointer = createPointerControls({ root, renderer, view, arm, stations, motion, inspector });

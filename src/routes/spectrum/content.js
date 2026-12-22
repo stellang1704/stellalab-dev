@@ -13,9 +13,8 @@ const SOURCE_TIPS = {
   'LED-RGB1': 'CIE LED-RGB1: red, green and blue LEDs mixed, 2840 K. Three separate peaks',
 };
 
-/** Page markup for Pillar 01: the comparison stage plus the case-study HUD. */
 /** Printed at the end of the PDF report. */
-const REFERENCES = [
+export const REFERENCES = [
   'CIE 15:2004. <i>Colorimetry</i>, 3rd ed. Commission Internationale de l&rsquo;&Eacute;clairage.',
   'Sharma, G., Wu, W., Dalal, E. N. (2005). The CIEDE2000 color-difference formula: implementation notes, supplementary test data, and mathematical observations. <i>Color Research &amp; Application</i> 30(1), 21&ndash;30.',
   'Jakob, W., Hanika, J. (2019). A low-dimensional function space for efficient spectral upsampling. <i>Computer Graphics Forum</i> 38(2).',
@@ -24,6 +23,7 @@ const REFERENCES = [
   'Colour Developers. <i>colour-science</i> 0.4.7 (Python), independent cross-check for V1a, https://www.colour-science.org.',
 ];
 
+/** Page markup for Pillar 01: the comparison stage plus the case-study HUD. */
 export function spectrumMarkup({ defaults }) {
   const on = (cond) => (cond ? ' class="on"' : '');
   const hud = caseStudy({

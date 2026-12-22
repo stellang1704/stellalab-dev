@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,11 +24,21 @@ const assetStamp = () => ({
   </head>`),
 });
 
+// Printed in the PDF report so that its numbers can be traced to a revision.
+function commitHash() {
+  try {
+    return execSync('git rev-parse --short HEAD').toString().trim();
+  } catch {
+    return 'unknown';
+  }
+}
+
 // 3D binary formats served as static assets (never inlined as base64).
 const ASSET_3D = /\.(glb|gltf|hdr|exr|ktx2|bin)$/i;
 
 export default defineConfig({
   plugins: [assetStamp()],
+  define: { __COMMIT__: JSON.stringify(commitHash()) },
   // Treat 3D formats as assets so `import url from './scene.glb?url'` works and they get hashed.
   assetsInclude: ['**/*.glb', '**/*.gltf', '**/*.hdr', '**/*.exr', '**/*.ktx2', '**/*.bin'],
   // Files in public/ (models, CV, favicon) are copied verbatim to dist/.

@@ -9,7 +9,8 @@ import { hudFreeAspect, responsiveCameraDistanceScale, scaleCameraFromTarget } f
 import { createGltfLoader } from '../three/gltf.js';
 import { createCalibrationTarget } from './spatial/calibrationTarget.js';
 import { CAL_CAM_POS, CAL_CAM_TARGET, CAL_CENTER_Y, CAL_DIST } from './spatial/constants.js';
-import { spatialMarkup } from './spatial/content.js';
+import { REFERENCES, spatialMarkup } from './spatial/content.js';
+import { spatialPaper } from './spatial/paper.js';
 import { bindControls } from './spatial/controls.js';
 import { createDioramas } from './spatial/dioramas.js';
 import { createDroneRig } from './spatial/droneRig.js';
@@ -124,6 +125,7 @@ export default {
     scanner.calibrate(30);
     scanner.calibrate(0);
     scanner.renderMetrics();
+    root.querySelector('.hud-shell').reportPaper = () => spatialPaper({ live: [state.calib[0], state.calib[30]], references: REFERENCES, commit: __COMMIT__ });
 
     // Load drone.glb & 4-sector .glb dioramas from public/models/spatial/
     // Decoders live until unmount so that Retry can still decode.
