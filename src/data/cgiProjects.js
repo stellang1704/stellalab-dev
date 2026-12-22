@@ -18,14 +18,14 @@ const themedRender = (name) => ({ imageUrl: `${BREAKDOWN_DIR}/${name}-light.webp
 
 // Measured from the shipped files (tests/cgi.test.js checks them); budgets of the drone and dioramas come from export_spatial_glb.py.
 const BREAKDOWN_ASSETS = [
-  { id: 'still-life', name: 'Still Life', file: '/models/spectrum/still_life.glb', triangles: 124921, budget: null, target: 'Detail-first', drawCalls: 96, sizeKB: 12389 },
+  { id: 'still-life', name: 'Still Life', file: '/models/spectrum/still_life.glb', triangles: 124921, budget: null, target: 'Detail-first', drawCalls: 96, sizeKB: 7943 },
   { id: 'drone', name: 'Drone', file: '/models/spatial/drone.glb', triangles: 37340, budget: 60000, drawCalls: 15, sizeKB: 215 },
   { id: 'sector-fi', name: 'Diorama FI', file: '/models/spatial/sector_fi.glb', triangles: 27250, budget: 35000, drawCalls: 14, sizeKB: 249 },
   { id: 'sector-fr', name: 'Diorama FR', file: '/models/spatial/sector_fr.glb', triangles: 25432, budget: 35000, drawCalls: 19, sizeKB: 280 },
   { id: 'sector-be', name: 'Diorama BE', file: '/models/spatial/sector_be.glb', triangles: 30088, budget: 35000, drawCalls: 14, sizeKB: 283 },
   { id: 'sector-jp', name: 'Diorama JP', file: '/models/spatial/sector_jp.glb', triangles: 31394, budget: 35000, drawCalls: 15, sizeKB: 259 },
-  { id: 'robotic-arm', name: 'Robotic Arm', file: '/models/robotic/robotic_arm.glb', triangles: 200170, budget: null, target: 'Detail-first', drawCalls: 34, sizeKB: 2091 },
-  { id: 'workcell', name: 'Workcell', file: '/models/robotic/workcell.glb', triangles: 44714, budget: null, target: 'Detail-first', drawCalls: 26, sizeKB: 1553 },
+  { id: 'robotic-arm', name: 'Robotic Arm', file: '/models/robotic/robotic_arm.glb', triangles: 200170, budget: null, target: 'Detail-first', drawCalls: 34, sizeKB: 1156 },
+  { id: 'workcell', name: 'Workcell', file: '/models/robotic/workcell.glb', triangles: 44714, budget: null, target: 'Detail-first', drawCalls: 26, sizeKB: 266 },
 ];
 const breakdownTotal = (key) => BREAKDOWN_ASSETS.reduce((sum, a) => sum + a[key], 0);
 

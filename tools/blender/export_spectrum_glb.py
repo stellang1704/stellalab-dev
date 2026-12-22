@@ -4,6 +4,7 @@ Opens assets_src/spectrum/still_life.blend, checks the contract (names, unit sca
 shrinks the textures in memory, adds a plain camera that copies the hero camera and exports public/models/spectrum/still_life.glb.
 Only the Still_Root hierarchy is exported: the FX collection (volume, dust), the lights and the world never are.
 Run: npm run export:spectrum (or exec this file through Blender MCP and call export(); the .blend is never saved).
+Through MCP, also run `python tools/optimize_glb_textures.py spectrum` afterwards; the npm script already does.
 """
 
 import json
