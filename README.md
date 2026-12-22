@@ -10,7 +10,7 @@ Repository: [github.com/stellang1704/stellalab-dev](https://github.com/stellang1
 
 ## Overview
 
-STELLALAB.DEV showcases the convergence of spatial design, real-time rendering architecture, computational imaging, and interactive graphics systems. Each project is engineered with mathematical rigor, custom shaders, and transparent numerical validation. They were built with AI coding assistants; I defined the problems, directed the design and reviewed the results against numerical checks.
+STELLALAB.DEV showcases the convergence of spatial design, real-time rendering architecture, computational imaging, and interactive graphics systems. Each project is engineered with mathematical rigor, custom shaders, and transparent numerical validation. Built with AI coding assistants; problem definition, design direction and numerical review by the author.
 
 
 | No. | Project | Domain | Core Technical Highlights |
