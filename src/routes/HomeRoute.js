@@ -21,8 +21,8 @@ const PROJECTS = [
     href: '/spectrum',
     no: '01',
     domain: 'Spectrum',
-    title: 'RGB vs Spectral Colour Evaluation',
-    text: 'Band-integrated CIE colorimetry of 24 measured materials and a 3D still life under eight light sources, with a designed near-metamer pair, RGB control, and CIEDE2000 error.',
+    title: 'RGB vs Spectral Evaluation',
+    text: 'Band-integrated CIE colorimetry of 24 materials and a 3D still life under eight light sources, with a designed near-metamer pair, RGB control, and CIEDE2000 error.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M10.6 6L4.35 22h12.5z" fill="var(--icon-fill)" />
       <path d="M3.6 14h3.1" stroke="var(--text-primary)" />
@@ -54,7 +54,7 @@ const PROJECTS = [
     no: '03',
     domain: 'Robotic Arm',
     title: 'Articulated Robotic Arm',
-    text: 'A 4-DOF arm on a workbench with a 0.10 m placeholder grid and double-precision (Float64) FK/IK, draggable stations, collision-checked paths and per-link moment telemetry.',
+    text: '4-DOF arm on a workbench with a 0.10 m placeholder grid, double-precision (Float64) FK/IK, stations, collision-checked paths and per-link moment telemetry.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M13 25l1.2-3.2h5.6L21 25z" fill="var(--bg-surface)" />
       <rect x="8.5" y="25" width="16.5" height="3.2" rx="1.6" fill="var(--icon-fill)" />
