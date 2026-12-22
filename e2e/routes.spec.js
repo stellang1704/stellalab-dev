@@ -24,8 +24,14 @@ const ALLOWED_ERRORS = [
 
 const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
 
+const READY_TIMEOUT_MS = 290_000;
+const SPECTRUM_READY_TIMEOUT_MS = 540_000; // Linux WebKit software-GL CI took ~4.9m on main (run 50871773098) and >290s twice on PR #126 (run 50895475192); needs headroom without changing assertions.
+const SPECTRUM_TEST_TIMEOUT_MS = 600_000;
+
 for (const { path, id } of ROUTES) {
   test(`${path} reaches READY without errors`, async ({ page, baseURL }) => {
+    if (path === '/spectrum') test.setTimeout(SPECTRUM_TEST_TIMEOUT_MS);
+
     const origin = new URL(baseURL).origin;
     const errors = [];
     const record = (message) => {
@@ -51,7 +57,7 @@ for (const { path, id } of ROUTES) {
 
     await page.goto(path);
     await page.waitForFunction(() => !document.body.classList.contains('is-loading'), undefined, {
-      timeout: 290_000,
+      timeout: path === '/spectrum' ? SPECTRUM_READY_TIMEOUT_MS : READY_TIMEOUT_MS,
     });
     await expect(page.locator('#app')).not.toBeEmpty();
     await expect(page.locator('body')).toHaveAttribute('data-route', id);
