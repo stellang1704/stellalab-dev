@@ -46,7 +46,7 @@ export function roboticPaper({ measure, references, commit = 'unknown' }) {
   const stretched = moment([0, 90, 0, 0])[1].staticTorqueNm;
   const top = Math.ceil(stretched / 20) * 20;
 
-  const abstract = `A robotic-arm visualiser is only trustworthy if the pose it draws is the pose it computes. This report describes the kinematics of a self-defined 4-DOF arm and checks them. Pure-JavaScript forward kinematics agrees with the rendered scene graph to <b>${sci(fkMax)}&nbsp;m</b>. A closed-form inverse solver reaches ${ik.reachable} of ${ik.count} test targets with a residual of at most <b>${sci(ik.max)}&nbsp;m</b>. With a ${f(NOMINAL_PAYLOAD_N / 9.81, 1)}&nbsp;kg payload the static shoulder moment peaks at <b>${f(stretched, 1)}&nbsp;N&middot;m</b> with the arm stretched out.`;
+  const abstract = `A robotic-arm visualizer is only trustworthy if the pose it draws is the pose it computes. This report describes the kinematics of a self-defined 4-DOF arm and checks them. Pure-JavaScript forward kinematics agrees with the rendered scene graph to <b>${sci(fkMax)}&nbsp;m</b>. A closed-form inverse solver reaches ${ik.reachable} of ${ik.count} test targets with a residual of at most <b>${sci(ik.max)}&nbsp;m</b>. With a ${f(NOMINAL_PAYLOAD_N / 9.81, 1)}&nbsp;kg payload the static shoulder moment peaks at <b>${f(stretched, 1)}&nbsp;N&middot;m</b> with the arm stretched out.`;
 
   const sections = [
     { heading: 'Introduction', html: '<p>An articulated arm chains local transforms, so an error in any frame propagates to the gripper [1]. Placing the gripper on a target requires the inverse problem, which can have several solutions or none.</p><p>This report asks whether two separately written implementations of the forward chain agree, whether the inverse solutions reproduce their targets, and how the load on the joints changes with pose.</p>' },
@@ -65,6 +65,6 @@ ${figure(2, lineChart({ label: 'Shoulder moment', xTitle: 'Shoulder angle Î¸1 (Â
     { heading: 'Open questions and next steps', html: '<ul><li>How large is the moment once the weight of the links is included?</li><li>How would the solver change if the tool orientation also had to be controlled?</li><li>How far would a real arm deviate from this model because of backlash and compliance?</li></ul>' },
     { heading: 'Reproducibility', html: `<p>Source: <code>github.com/stellang1704/stellalab-dev</code>, commit <code>${commit}</code>. The computations are in <code>src/math/roboticArmFK.js</code> and <code>armCollision.js</code>; the ${IK_TEST_TARGETS.length} targets are defined there. <code>npm test</code> and <code>npm run verify:math</code> check them.</p>` },
   ];
-  const highlight = `${figure(1, workspaceChart(), 'Gripper positions sampled with the base fixed (side view). Violet poses pass the collision check without stations; grey poses hit the table or the arm itself. A violet point can cover a grey one.')}`;
+  const highlight = `${figure(1, workspaceChart(), 'Gripper positions sampled with the base fixed (side view). Violet poses pass the collision check without stations; gray poses hit the table or the arm itself. A violet point can cover a gray one.')}`;
   return { abstract, highlight, sections, references };
 }

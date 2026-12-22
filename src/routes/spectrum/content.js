@@ -30,7 +30,7 @@ export function spectrumMarkup({ defaults }) {
     kicker: 'Pillar 01 // Spectrum',
     references: REFERENCES,
     name: 'Spectrum',
-    title: 'RGB vs Spectral Colour Evaluation',
+    title: 'RGB vs Spectral Evaluation',
     subtitle: 'Per-material RGB versus spectral color evaluation under tabulated light sources &mdash; the 24 measured ColorChecker materials, band-integrated CIE colorimetry, CIEDE2000 color error, and an in-page verification panel (V0&ndash;V4), with one independent colour-science cross-check (V1a) and internal band-convergence, baseline and round-trip checks.',
     controls: `
       <p class="hud-controls-hint mono"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5v2M8 11.5v2M2.5 8h2M11.5 8h2"/></svg><span><span class="hint-fine">Drag orbit&nbsp;· <span class="hs">Right-drag</span> pan&nbsp;· Scroll zoom&nbsp;· Drag or arrow-key the white bar&nbsp;· <span class="hs">[&nbsp;]</span> step light sources</span><span class="hint-coarse">1-finger orbit&nbsp;· 2-finger pan &amp; zoom&nbsp;· Drag the white bar to compare</span></span></p>
@@ -70,7 +70,7 @@ export function spectrumMarkup({ defaults }) {
       Evaluation: '<p>V0, V2 and V3 are recomputed in your browser when the page opens. V1a (ColorChecker against colour-science) is generated from the same computation the node tests assert; V4 (RGB baseline against the 5 nm spectral reference, per light source) is computed live.</p>',
       Limitations: `<ul><li>Relative colorimetry only: no fluorescence, polarization or absolute radiometry.</li>
         <li>Daylight is the CIE D-series at the color temperature you pick (4000&ndash;7600&nbsp;K); D50 (5003&nbsp;K) and D65 (6504&nbsp;K) are also listed as tabulated sources.</li>
-        <li>The spectral step is per material, not per pixel: each surface gets one spectrally computed color, and the browser shades it as usual. Textures keep their own RGB detail. Neutral surfaces (gray, white) are nearly identical: ΔE00 ≤ about 0.02 for flat neutral colours, and ≤ 0.8 for measured neutral patches under spiky sources.</li>
+        <li>The spectral step is per material, not per pixel: each surface gets one spectrally computed color, and the browser shades it as usual. Textures keep their own RGB detail. Neutral surfaces (gray, white) are nearly identical: ΔE00 ≤ about 0.02 for flat neutral colors, and ≤ 0.8 for measured neutral patches under spiky sources.</li>
         <li>The cyan patch lies outside sRGB under D65, so its displayed color is clipped.</li></ul>`,
     },
   });
