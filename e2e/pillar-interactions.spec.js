@@ -15,6 +15,16 @@ const CYCLE = [
 const GL_CANVAS = '#gl';
 const CYCLE_COUNT = 5;
 
+// Default READY wait for routes other than /spectrum.
+const READY_TIMEOUT_MS = 290_000;
+// #123: ticket #101 live full-suite load made Firefox /spectrum AC2 waitForReady exceed 290s while still loading
+// still_life.glb (isolation rerun passed in 12.5s). 540s matches the routes.spec.js #122 precedent; timeout only.
+const SPECTRUM_READY_TIMEOUT_MS = 540_000;
+// #123: ticket #101 live full-suite Chromium /spectrum AC1/AC2 hit the default 300s test timeout while software-GL
+// canvas screenshots were pending (traces show ~361s/~338s of real work; reported ~7.1m/6.5m with teardown).
+// 20m covers the 540s READY wait(s) plus software-GL screenshot, drag and analysis budget (live full-suite real work was ~6m); pass/fail rules unchanged.
+const SPECTRUM_TEST_TIMEOUT_MS = 1_200_000;
+
 // Known harmless test-environment noise. Mirrors e2e/routes.spec.js; each pattern must explain why it is safe to ignore.
 const ALLOWED_ERRORS = [
   // Production builds request Vercel Analytics from its same-origin script path, which only the deployed host serves; the local preview returns 404.
@@ -94,6 +104,7 @@ function trackErrors(page, baseURL, { allowTransientContextLoss = false } = {}) 
 
 /** READY = the route module has mounted (data-route set), the boot/navigation loader is gone and the route content is in place. */
 async function waitForReady(page, id) {
+  const timeout = id === 'spectrum' ? SPECTRUM_READY_TIMEOUT_MS : READY_TIMEOUT_MS;
   await page.waitForFunction(
     (routeId) => {
       const app = document.getElementById('app');
@@ -107,7 +118,7 @@ async function waitForReady(page, id) {
       );
     },
     id,
-    { timeout: 290_000 },
+    { timeout },
   );
   // The router fades #gl in and reveals content with GSAP inline opacity after the loader hides
   // (clearProps on completion). Wait for those tweens to finish so canvas captures never sample a
@@ -122,7 +133,7 @@ async function waitForReady(page, id) {
       );
     },
     undefined,
-    { timeout: 290_000 },
+    { timeout },
   );
   await expect(page.locator('#app [role="alert"]')).toHaveCount(0);
 }
@@ -140,7 +151,7 @@ async function ensureNavOpen(page) {
 async function navigateViaNav(page, path, id) {
   await ensureNavOpen(page);
   await page.locator(`header.nav a[href="${path}"]`).click();
-  await page.waitForFunction((routeId) => document.body.dataset.route === routeId, id, { timeout: 290_000 });
+  await page.waitForFunction((routeId) => document.body.dataset.route === routeId, id, { timeout: READY_TIMEOUT_MS });
   await waitForReady(page, id);
 }
 
@@ -303,6 +314,9 @@ const isWebKit = (testInfo) => testInfo.project.name.startsWith('webkit');
 
 for (const pillar of PILLARS) {
   test.describe(`${pillar.navLabel} pillar`, () => {
+    // #123: /spectrum pillar tests AC1–AC4 wait on the heavy still-life READY and software-GL canvas captures under
+    // full-suite load; widen their per-test budget only. Assertions and thresholds are unchanged.
+    if (pillar.id === 'spectrum') test.beforeEach(() => test.setTimeout(SPECTRUM_TEST_TIMEOUT_MS));
     const errorTrackingOptions = (testInfo) => ({
       allowTransientContextLoss: isWebKit(testInfo) && pillar.id === 'spatial-imaging',
     });
@@ -394,7 +408,7 @@ for (const pillar of PILLARS) {
 }
 
 test(`AC5: cycling ${CYCLE.map((r) => r.navLabel).join(' -> ')} ${CYCLE_COUNT} times stays error-free and reaches READY`, async ({ page, baseURL }) => {
-  // Full-suite load can exceed 15 min on chromium; per-step waits stay at 290 s.
+  // Full-suite load can exceed 15 min on chromium; route-attribute waits stay at 290 s while waitForReady uses 290 s (540 s for /spectrum).
   test.setTimeout(1_800_000);
   const errors = trackErrors(page, baseURL);
   const home = CYCLE[0];
@@ -412,7 +426,7 @@ test(`AC5: cycling ${CYCLE.map((r) => r.navLabel).join(' -> ')} ${CYCLE_COUNT} t
     if (cycle < CYCLE_COUNT - 1) {
       await ensureNavOpen(page);
       await page.locator('header.nav a.brand').click();
-      await page.waitForFunction((id) => document.body.dataset.route === id, home.id, { timeout: 290_000 });
+      await page.waitForFunction((id) => document.body.dataset.route === id, home.id, { timeout: READY_TIMEOUT_MS });
       await waitForReady(page, home.id);
       visits.push(home.id);
     }
