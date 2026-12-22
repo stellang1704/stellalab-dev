@@ -43,28 +43,38 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 ├── package.json                 # Project dependencies & verification scripts
 ├── public/
 │   ├── images/cgi/              # Curated CGI gallery drop-zone per project slug
-│   ├── models/                  # Draco-compressed .glb 3D assets (spatial, robotic)
+│   ├── models/                  # Draco-compressed .glb 3D assets (spectrum, spatial, robotic)
 │   ├── Stella-Nguyen-CV.pdf     # Downloadable CV linked from hero CTA
 │   └── favicon.svg              # Vector brand favicon
 ├── scripts/
+│   ├── measure-load.mjs         # First-load transfer and time-to-ready per route
 │   ├── run-blender.mjs          # Headless Blender runner for asset build/export
 │   └── verify-math.mjs          # Numerical checks behind `npm run verify:math`
 ├── tools/
-│   └── blender/                 # Parametric bpy builders & GLB exporters (01–03) + _common.py
+│   ├── blender/                 # Parametric bpy builders & GLB exporters (01–03) + _common.py
+│   ├── spectrum/                # Offline generators for the spectral reference data
+│   └── optimize_glb_textures.py # Per-texture WebP pass run after the GLB exports
 └── src/
     ├── main.js                  # Application entry point
     ├── styles.css               # Global theme & typography styles
     ├── core/
     │   ├── assets.js            # GLB loading with retry and the retry banner
     │   ├── backToTop.js         # Responsive floating & bottom-safe back-to-top helper
+    │   ├── compass.js           # WASD compass and touch virtual joystick
+    │   ├── freshness.js         # Reloads tabs still running an older deployment
     │   ├── heldKeys.js          # Held-key tracking that releases on focus loss
+    │   ├── hudShell.js          # HUD shell layout and viewport framing
     │   ├── LoaderController.js  # Boot choreography & debounced route task tracking
     │   ├── loaderFormatters.js  # Preloader status & HUD progress formatters
     │   ├── notFoundView.js      # Shared 404 and route-error markup
+    │   ├── paperKit.js          # Figures, tables, equations and charts for the written reports
+    │   ├── report.js            # "Download report (PDF)" page built from the live HUD
+    │   ├── routeManifest.js     # Route metadata, titles and nav labels
     │   ├── Router.js            # History API SPA router with GSAP transitions
     │   ├── SceneManager.js      # Shared WebGLRenderer lifecycle, DPR sync & loop
     │   ├── telemetry.js         # In-browser WebGL and numerical telemetry collector
     │   ├── theme.js             # Light/dark theme state, persistence & view transitions
+    │   ├── tooltips.js          # Global tooltips and touch long-press
     │   ├── ui.js                # Reusable case-study layout & collapsible HUD helpers
     │   └── viewport.js          # Capped DPR & rect-relative NDC pointer helpers
     ├── three/                   # Shared Three.js helpers: GLTF/Draco loader, floor grid, surface maps
@@ -79,9 +89,9 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
     │   ├── colorCheckerData.js  # Generated ColorChecker N Ohta spectra
     │   └── spatialImagingMath.js# Camera intrinsics, back-projection, calibration metrics
     └── routes/                  # One entry per route; 3D routes keep their modules in a folder
-        ├── spectrum/            # Pillar 01 modules (model, markup)
-        ├── spatial/             # Pillar 02 modules (drone rig, depth scanner, dioramas, flight, ...)
-        ├── robotic/             # Pillar 03 modules (arm, stations, motion, pointer, inspector, ...)
+        ├── spectrum/            # Pillar 01 modules (model, scene, markup, report)
+        ├── spatial/             # Pillar 02 modules (drone rig, depth scanner, dioramas, flight, report, ...)
+        ├── robotic/             # Pillar 03 modules (arm, stations, motion, pointer, inspector, report, ...)
         ├── HomeRoute.js         # / (Overview & project index)
         ├── SpectrumRoute.js     # /spectrum (01 · Spectrum)
         ├── SpatialImagingRoute.js # /spatial-imaging (02 · Spatial Imaging)
@@ -98,8 +108,9 @@ STELLALAB.DEV showcases the convergence of spatial design, real-time rendering a
 
 ### Prerequisites
 
-- Node.js (v18+ recommended)
+- Node.js 20.19+ or 22.12+ (CI uses 24)
 - npm
+- Only for re-exporting 3D assets: Blender, and Python with Pillow for the texture pass
 
 ### Installation & Setup
 

@@ -51,3 +51,6 @@ CLAUDE.md
 
 # Spectrum offline reference environment
 tools/spectrum/.venv/
+
+# Personal backlog (kept locally)
+TODO.md
