@@ -45,6 +45,12 @@ test('SceneManager.setBackdrop paints theme clear color, repaints on resize, and
   assert.equal(sm._backdrop, false);
   assert.deepEqual(calls.loops, ['start', 'stop', 'start']);
 
+  sm.pause();
+  assert.equal(sm._looping, false);
+  assert.notEqual(sm.view, null);
+  assert.deepEqual(calls.loops, ['start', 'stop', 'start', 'stop']);
+  assert.equal(calls.clears, 2);
+
   sm.clearView();
   assert.equal(sm.view, null);
   assert.deepEqual(calls.loops, ['start', 'stop', 'start', 'stop']);

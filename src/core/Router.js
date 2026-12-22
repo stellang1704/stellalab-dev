@@ -165,6 +165,8 @@ export class Router {
     }
 
     if (this.current) {
+      // Freeze the last 3D frame so heavy WebGL loops do not stutter the 0.2s exit fade.
+      this.sm?.pause?.();
       if (typeof gsap !== 'undefined' && this.root && typeof document !== 'undefined' && !reducedMotion) {
         const glCanvas = document.getElementById('gl');
         const exitTargets = getRevealTargets();
@@ -233,8 +235,11 @@ export class Router {
 
       if (typeof gsap !== 'undefined' && this.root && !isInitialBoot404) {
         const enterTargets = getRevealTargets();
-        if (enterTargets.length) {
-          gsap.set(enterTargets, {
+        const stageTargets = enterTargets.filter((el) => el.classList?.contains('sp-stage'));
+        const uiTargets = enterTargets.filter((el) => !el.classList?.contains('sp-stage'));
+        if (stageTargets.length) gsap.set(stageTargets, { opacity: 0 });
+        if (uiTargets.length) {
+          gsap.set(uiTargets, {
             opacity: 0,
             ...(isHudRoute ? { y: -10 } : {}),
           });
@@ -281,9 +286,18 @@ export class Router {
     if (typeof gsap !== 'undefined' && typeof document !== 'undefined') {
       const glCanvas = document.getElementById('gl');
       const isProjectHudRoute = isHudRouteId(this.current?.id);
+      const allTargets = this.root ? getRevealTargets() : [];
+      const stageTargets = allTargets.filter((el) => el.classList?.contains('sp-stage'));
+      const uiTargets = allTargets.filter((el) => !el.classList?.contains('sp-stage'));
 
-      if (glCanvas) {
-        const glTween = gsap.to(glCanvas, {
+      if (stageTargets.length && this.root) {
+        // Reveal the root before fading #gl so full-viewport overlays (e.g. .sp-stage) fade in lockstep with the 3D canvas.
+        gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
+      }
+
+      const canvasTargets = [glCanvas, ...stageTargets].filter(Boolean);
+      if (canvasTargets.length) {
+        const glTween = gsap.to(canvasTargets, {
           autoAlpha: 1,
           duration: reducedMotion ? 0 : 0.28,
           ease: 'power2.out',
@@ -294,16 +308,15 @@ export class Router {
         }
       }
       if (this.root) {
-        const targets = getRevealTargets();
         gsap.set(this.root, { autoAlpha: 1, clearProps: 'opacity,visibility,transform,clipPath' });
         if (!this.loader?.isBooting) {
           this.current?.onReveal?.(reducedMotion);
         }
         if (isInitialBoot404 || reducedMotion) {
-          gsap.set(targets, { opacity: 1, clearProps: 'opacity,transform' });
-        } else {
+          gsap.set(uiTargets, { opacity: 1, clearProps: 'opacity,transform' });
+        } else if (uiTargets.length) {
           await gsap.fromTo(
-            targets,
+            uiTargets,
             { opacity: 0, ...(isProjectHudRoute ? { y: -10 } : {}) },
             {
               opacity: 1,

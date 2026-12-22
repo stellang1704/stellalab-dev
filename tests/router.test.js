@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Router } from '../src/core/Router.js';
+import { getHudRevealTargets } from '../src/core/hudShell.js';
 import { BOOT_ROUTE_TITLES, resolveNavLabel } from '../src/core/routeManifest.js';
 
 test('Router.normalize redirects /home (case-insensitive) and empty paths to /', () => {
@@ -78,4 +79,15 @@ test('routeManifest matches index.html pre-paint titles and resolves dynamic CGI
   }
   assert.equal(resolveNavLabel('/cgi'), 'CGI');
   assert.equal(resolveNavLabel('/cgi/core-axis'), 'CORE AXIS');
+});
+
+test('getHudRevealTargets includes .sp-stage alongside HUD shell children', () => {
+  const toggle = { id: 'toggle' };
+  const panel = { id: 'panel' };
+  const stage = { id: 'stage' };
+  const root = {
+    querySelector: (s) => (s === '.hud-shell' ? { children: [toggle, panel] } : null),
+    querySelectorAll: (s) => (s.includes('.sp-stage') ? [stage] : []),
+  };
+  assert.deepEqual(getHudRevealTargets(root), [toggle, panel, stage]);
 });

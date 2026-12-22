@@ -142,7 +142,7 @@ export function getHudRevealTargets(root) {
   if (!root || typeof root.querySelector !== 'function') return null;
   const hudShell = root.querySelector('.hud-shell');
   if (!hudShell?.children?.length) return null;
-  const extras = typeof root.querySelectorAll === 'function' ? [...root.querySelectorAll('.si-depth-pip')] : [];
+  const extras = typeof root.querySelectorAll === 'function' ? [...root.querySelectorAll('.si-depth-pip, .sp-stage')] : [];
   return [...hudShell.children, ...extras];
 }
 
