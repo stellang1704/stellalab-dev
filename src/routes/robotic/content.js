@@ -39,7 +39,7 @@ export function roboticMarkup() {
         </div>
       </div>
       <p id="ra-cutaway-note" class="muted mono" style="margin:6px 0 0;font-size:11px;color:var(--text-subtle)" hidden>Illustrative internals, not an engineering design.</p>
-      <div class="hud-section-divider">// KINEMATIC &amp; SCENE GRAPH VALIDATION</div>
+      <div class="hud-section-divider">// KINEMATIC &amp; IMPLEMENTATION CONSISTENCY</div>
       <table class="metrics" id="ra-metrics"></table>
       <table class="metrics metrics-fit" id="ra-hud"><tr><td colspan="2" class="muted">Select a link on the arm to inspect it</td></tr></table>`,
     stages: {
@@ -47,7 +47,7 @@ export function roboticMarkup() {
       Objective: '<p>Build a studio-lit 4-DOF arm visualizer combining an implementation consistency check (pure-JS FK against the Three.js scene graph), closed-form 4-DOF IK over draggable stations, a cutaway view with kinematic overlays, and per-link telemetry.</p>',
       'Technical Approach': `<ul><li><code>T0n = T01 &middot; T12 &middot; &hellip; &middot; T(n&minus;1)n</code>, <code>T = Translate(offset) &middot; Rot(axis, &theta;)</code>, Float64 pure JS. The residual <code>e = &Vert;P_FK &minus; P_three&Vert;<sub>2</sub></code> is an implementation consistency check (pure-JS FK against the Three.js scene graph); the arm is self-defined, not checked against a robot datasheet or DH table.</li>
         <li>Closed-form positional IK (<code>solveArmIK</code>, <code>&le; 10<sup>&minus;9</sup> m</code>) for a shoulder set <code>0.30 m</code> behind the yaw axis. It considers both elbow branches, yaw in either direction (one full turn each way) and grasp angles from straight down to horizontal, for stations on the <code>0.10 m</code> placeholder grid between radius <code>0.55 m</code> and <code>1.85 m</code>.</li>
-        <li>A short collision-free motion is chosen from a fixed set of candidate paths, checked against a simplified model at &le; 0.05&deg; samples. A dragged station&rsquo;s clamping fork turns and slides to the tapped hole that points most nearly away from the arm.</li>
+        <li>A short collision-free motion is chosen from a fixed set of candidate paths, checked against a simplified model at &le; 0.05&deg; samples. A dragged station&rsquo;s clamping fork turns and slides to the placeholder hole that points most nearly away from the arm.</li>
         <li>The cutaway removes the covers: pinions turn at their drive ratios, jaws ride their racks, and the joint chain is drawn in its own plane with the three pitch axes crossing it. Selecting a link reports its gripper offset <code>L_&perp;,i</code> (the horizontal lever arm) and nominal static moment <code>&tau;_i = |a_i &middot; (r_i &times; F)|</code> (a nominal <code>2.5 kg</code> at the gripper, without the arm&rsquo;s own weight; <code>0 N&middot;m</code> on the vertical base yaw axis).</li></ul>`,
       Implementation: '<p class="muted">Arm and workbench workcell modelled in Blender and shipped as Draco <code>.glb</code> files with a baked ambient-occlusion atlas, themed PBR surfaces, studio image-based lighting (PMREM), violet/emerald FK overlays, and GSAP + IK trajectory animation.</p>',
       Evaluation: '<p>Live FK-vs-<code>matrixWorld</code> consistency residual, IK reachability status, and per-link gripper-offset and static-moment telemetry are shown above and exported to <code>window.__STELLALAB_TELEMETRY__</code>. They are checked by <code>npm run verify:math</code> and <code>node --test</code>.</p>',

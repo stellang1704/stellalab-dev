@@ -22,7 +22,7 @@ const PROJECTS = [
     no: '01',
     domain: 'Spectrum',
     title: 'RGB vs Spectral Colour Evaluation',
-    text: 'Band-integrated CIE colorimetry of 24 measured materials and a 3D still life under eight light sources, with a metamer pair, RGB control, and CIEDE2000 error.',
+    text: 'Band-integrated CIE colorimetry of 24 measured materials and a 3D still life under eight light sources, with a designed near-metamer pair, RGB control, and CIEDE2000 error.',
     icon: `<svg width="52" height="52" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M10.6 6L4.35 22h12.5z" fill="var(--icon-fill)" />
       <path d="M3.6 14h3.1" stroke="var(--text-primary)" />
