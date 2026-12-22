@@ -78,10 +78,18 @@
         justify-content: center;
         background-color: #F8F8F8;
         color: #111111;
+        --cat-1: #646470;
+        --cat-2: #9E9EA8;
+        --cat-3: #3A3A44;
+        --cat-4: #BDBDC6;
       }
       html[data-theme="dark"] #loader {
         background-color: #141416;
         color: #F4F4F6;
+        --cat-1: #826DF6;
+        --cat-2: #A899FA;
+        --cat-3: #5E47D9;
+        --cat-4: #BCB0FC;
       }
     </style>
   </head>
@@ -91,7 +99,7 @@
       <div class="loader-card">
         <!-- 4-Cat Track + Glowing Ground Line (static body + 2 compositor-only frame layers per cat) -->
         <div id="loader-cat-track" class="mode-loop">
-  <div class="cat-anim-wrapper cat-lead" style="--cat-color: #5B46D6; --cat-delay: 0s; --bounce-delay: 0s;">
+  <div class="cat-anim-wrapper cat-lead" style="--cat-color: var(--cat-1); --cat-delay: 0s; --bounce-delay: 0s;">
     <div class="cat-svg-slot">
       <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
         <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
@@ -134,7 +142,7 @@
       </svg>
     </div>
   </div>
-  <div class="cat-anim-wrapper cat-middle" style="--cat-color: #826DF6; --cat-delay: -0.18s; --bounce-delay: 0s;">
+  <div class="cat-anim-wrapper cat-middle" style="--cat-color: var(--cat-2); --cat-delay: -0.18s; --bounce-delay: 0s;">
     <div class="cat-svg-slot">
       <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
         <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
@@ -177,7 +185,7 @@
       </svg>
     </div>
   </div>
-  <div class="cat-anim-wrapper cat-rear" style="--cat-color: #A899FA; --cat-delay: 0s; --bounce-delay: -0.18s;">
+  <div class="cat-anim-wrapper cat-rear" style="--cat-color: var(--cat-3); --cat-delay: 0s; --bounce-delay: -0.18s;">
     <div class="cat-svg-slot">
       <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
         <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />
@@ -220,7 +228,7 @@
       </svg>
     </div>
   </div>
-  <div class="cat-anim-wrapper cat-fourth" style="--cat-color: #C4B5FD; --cat-delay: -0.18s; --bounce-delay: -0.18s;">
+  <div class="cat-anim-wrapper cat-fourth" style="--cat-color: var(--cat-4); --cat-delay: -0.18s; --bounce-delay: -0.18s;">
     <div class="cat-svg-slot">
       <svg width="24" height="16" viewBox="0 0 24 16" fill="none" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges" class="pixel-cat-svg" aria-hidden="true">
         <rect x="13" y="1" width="2" height="1" fill="var(--cat-color)" />

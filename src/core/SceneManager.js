@@ -115,6 +115,11 @@ export class SceneManager {
     this._paintBackdrop();
   }
 
+  /** Stops the render loop while keeping the last rendered frame on screen (e.g. during route exit fade). */
+  pause() {
+    this._stopLoop();
+  }
+
   clearView() {
     this._clearBackdrop();
     this.view = null;

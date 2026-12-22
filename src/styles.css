@@ -3622,22 +3622,6 @@ html.is-theme-switching *::after {
 }
 
 /* Light Theme: Full Greyscale Preloader following the dark theme's left-to-right order (dark to light) */
-:root:not([data-theme="dark"]) #loader .cat-lead {
-  --cat-color: #111111 !important;
-}
-
-:root:not([data-theme="dark"]) #loader .cat-middle {
-  --cat-color: #4A4A52 !important;
-}
-
-:root:not([data-theme="dark"]) #loader .cat-fourth {
-  --cat-color: #9A9AA4 !important;
-}
-
-:root:not([data-theme="dark"]) #loader .cat-rear {
-  --cat-color: #7A7A84 !important;
-}
-
 :root:not([data-theme="dark"]) #loader .cat-svg-slot {
   filter: drop-shadow(0 2px 4px rgba(17, 17, 17, 0.16));
 }
