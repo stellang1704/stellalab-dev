@@ -127,6 +127,22 @@ async function readLayout(page) {
     const navRect = nav ? toRect(nav.getBoundingClientRect()) : null;
     const headingRect = isVisible(heading) ? toRect(heading.getBoundingClientRect()) : null;
     const hudRect = isVisible(hudPanel) ? toRect(hudPanel.getBoundingClientRect()) : null;
+    const hudOverflows = [];
+    if (hudShell && hudRect) {
+      for (const el of hudShell.querySelectorAll('button, .panel.case, .controls, table.metrics')) {
+        if (!isVisible(el)) continue;
+        if (el.clientWidth > 0 && el.scrollWidth > el.clientWidth + 2) {
+          const text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+          hudOverflows.push({
+            tag: el.tagName.toLowerCase(),
+            id: el.id || null,
+            text,
+            scrollWidth: el.scrollWidth,
+            clientWidth: el.clientWidth,
+          });
+        }
+      }
+    }
 
     return {
       scrollWidth: document.documentElement.scrollWidth,
@@ -139,6 +155,7 @@ async function readLayout(page) {
       hudCollapsed: hudShell ? hudToggle?.getAttribute('aria-expanded') !== 'true' : null,
       headingOverlap: overlap(navRect, headingRect),
       hudOverlap: overlap(navRect, hudRect),
+      hudOverflows,
     };
   });
 }
@@ -169,6 +186,12 @@ async function assertLayout(page, path, theme, projectName, expectHud) {
       .soft(layout.hudCollapsed, `${label}: HUD is still collapsed while measuring navigation overlap`)
       .toBe(false);
     expect.soft(layout.hudRect, `${label}: HUD panel is not visible`).not.toBeNull();
+    expect
+      .soft(
+        layout.hudOverflows,
+        `${label}: HUD controls or telemetry overflow horizontally (${JSON.stringify(layout.hudOverflows)})`,
+      )
+      .toEqual([]);
   }
   expectNoHorizontalOverflow(layout, label);
   expect
