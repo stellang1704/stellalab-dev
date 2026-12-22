@@ -18,12 +18,22 @@ const ALLOWED_ERRORS = [
   /\/_vercel\/insights\/script\.js/,
   // Firefox reports YouTube's rejected cross-site __Secure-YEC cookie from the embedded video iframe as a console error; third-party embed noise, not application code.
   /__Secure-YEC.*youtube\.com\/embed\//,
+  // Google scripts loaded by YouTube embeds log a Components deprecation notice from google.com/js/th/*.js; third-party embed noise, not application code.
+  /The Components object is deprecated.*google\.com\/js\/th\//,
+  // YouTube's embedded player logs a Permissions-Policy notice for compute-pressure from its own player script; third-party embed noise, not application code.
+  /Permissions policy violation: compute-pressure is not allowed in this document\. \(https:\/\/www\.youtube\.com\/s\/player\//,
 ];
 
 const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
 
+const READY_TIMEOUT_MS = 290_000;
+const SPECTRUM_READY_TIMEOUT_MS = 540_000; // Linux WebKit software-GL CI took ~4.9m on main (run 50871773098) and >290s twice on PR #126 (run 50895475192); needs headroom without changing assertions.
+const SPECTRUM_TEST_TIMEOUT_MS = 600_000;
+
 for (const { path, id } of ROUTES) {
   test(`${path} reaches READY without errors`, async ({ page, baseURL }) => {
+    if (path === '/spectrum') test.setTimeout(SPECTRUM_TEST_TIMEOUT_MS);
+
     const origin = new URL(baseURL).origin;
     const errors = [];
     const record = (message) => {
@@ -49,7 +59,7 @@ for (const { path, id } of ROUTES) {
 
     await page.goto(path);
     await page.waitForFunction(() => !document.body.classList.contains('is-loading'), undefined, {
-      timeout: 290_000,
+      timeout: path === '/spectrum' ? SPECTRUM_READY_TIMEOUT_MS : READY_TIMEOUT_MS,
     });
     await expect(page.locator('#app')).not.toBeEmpty();
     await expect(page.locator('body')).toHaveAttribute('data-route', id);

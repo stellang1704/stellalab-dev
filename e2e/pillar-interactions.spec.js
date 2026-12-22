@@ -21,6 +21,10 @@ const ALLOWED_ERRORS = [
   /\/_vercel\/insights\/script\.js/,
   // Firefox reports YouTube's rejected cross-site __Secure-YEC cookie from the embedded video iframe as a console error; third-party embed noise, not application code.
   /__Secure-YEC.*youtube\.com\/embed\//,
+  // Google scripts loaded by YouTube embeds log a Components deprecation notice from google.com/js/th/*.js; third-party embed noise, not application code.
+  /The Components object is deprecated.*google\.com\/js\/th\//,
+  // YouTube's embedded player logs a Permissions-Policy notice for compute-pressure from its own player script; third-party embed noise, not application code.
+  /Permissions policy violation: compute-pressure is not allowed in this document\. \(https:\/\/www\.youtube\.com\/s\/player\//,
 ];
 
 const isAllowed = (text) => ALLOWED_ERRORS.some((pattern) => pattern.test(text));
