@@ -13,7 +13,7 @@ export default {
         <div class="panel">
           <div class="hud-kicker-row">
             <p class="kicker">01 // Profile</p>
-            <button type="button" class="hud-report" aria-label="Download CV (PDF)" data-tip="Download CV (PDF)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></button>
+            <button type="button" class="cv-download" aria-label="Download CV (PDF)" data-tip="Download CV (PDF)"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v8M4.5 7 8 10.5 11.5 7M3 13.5h10"/></svg></button>
           </div>
           <div class="about-title-row">
             <h1>Stella Nguyen</h1>
@@ -203,7 +203,7 @@ export default {
 
     gsap.set('.about .panel', { y: 24, autoAlpha: 0 });
 
-    root.querySelector('.hud-report')?.addEventListener('click', () => window.open('/Stella-Nguyen-CV.pdf', '_blank', 'noopener'));
+    root.querySelector('.cv-download')?.addEventListener('click', () => window.open('/Stella-Nguyen-CV.pdf', '_blank', 'noopener'));
 
     backToTop = attachBackToTop(root, '#about-top-btn', () => root.querySelector('.about .panel:last-child'));
 
