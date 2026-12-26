@@ -1,6 +1,8 @@
 import { gsap } from 'gsap';
 import { renderBackToTopButton, attachBackToTop } from '../core/backToTop.js';
 
+const CV_ARROW = `<svg class="btn-hero-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 11.5L11.5 4.5M6 4.5h5.5V10" /></svg>`;
+
 let backToTop;
 
 export default {
@@ -37,6 +39,9 @@ export default {
             <span>+84 904 832 876</span>
             <span aria-hidden="true">&middot;</span>
             <span>Ho Chi Minh City, Vietnam</span>
+          </div>
+          <div class="hero-actions">
+            <a class="btn-hero" href="/Stella-Nguyen-CV.pdf" target="_blank" rel="noopener"><span class="btn-hero-label">View CV (PDF)</span>${CV_ARROW}</a>
           </div>
           <p class="timeline">Interior Architecture (Yonsei University) &rarr; Product CGI &amp; Mixed Reality &rarr; Real-Time 3D &amp; Technical Art &rarr; Imaging &amp; Light for XR</p>
         </div>
