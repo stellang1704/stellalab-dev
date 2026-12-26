@@ -181,7 +181,7 @@ export const CGI_PROJECTS = [
     videoUrl: 'https://www.youtube.com/watch?v=AJRtTJXODgQ',
     featured: true,
     accent: '#C4B5FD',
-    overview: `A series of commercial TVCs for tech gadgets and consumer products, with an emphasis on composition, lighting and visual storytelling.`,
+    overview: `A series of commercial TVCs for tech gadgets and consumer products, with an emphasis on composition, lighting and visual storytelling. Produced at Love Tech & Magic Studio as CG Generalist (core team), owning shots end to end from engineering CAD models through lighting, rendering and compositing.`,
     challenge: `Delivering ultra-clean specular highlights on precision metals, glass, and coated surfaces while maintaining dramatic pacing and brand-consistent color harmony.`,
     technicalApproach: `Camera movement, material realism and visual effects are designed around each product and its brand identity.`,
     specs: {
@@ -232,7 +232,7 @@ export const CGI_PROJECTS = [
     videoUrl: 'https://www.youtube.com/watch?v=EMbGsNPq8a4',
     featured: false,
     accent: '#6FD3FF',
-    overview: `A series of mixed-reality commercials and visual pieces where CGI elements are composited directly onto live-action footage. Each shot is carefully designed to match lighting, perspective, and camera movement, ensuring the CG feels naturally part of the real scene.`,
+    overview: `A series of mixed-reality commercials and visual pieces where CGI elements are composited directly onto live-action footage. Each shot is carefully designed to match lighting, perspective, and camera movement, ensuring the CG feels naturally part of the real scene. Produced at Love Tech & Magic Studio as CG Generalist (core team), placing CGI into real footage and matching light, perspective, camera motion and color.`,
     challenge: `Matching real-world camera lens distortion, handheld motion parallax, and ambient street lighting so CG assets sit convincingly inside the photographed plate.`,
     technicalApproach: `Attention to material realism, shadows, and reflections creates a cohesive and believable visual experience, while cinematic framing emphasizes scale, depth, and context.`,
     specs: {
